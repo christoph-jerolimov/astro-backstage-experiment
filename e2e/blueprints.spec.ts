@@ -39,12 +39,16 @@ const BLUEPRINT_POSTS = [
   'form-decorator-blueprint',
   'scaffolder-template-filter-blueprint',
   'scaffolder-template-outputs-blueprint',
+  'addon-blueprint',
+  // Posts of the series about extensions that are not created from a blueprint.
+  'techdocs-empty-state',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
   await page.goto(`/blog/${post}/`);
   const app = page.locator(`[data-backstage-app="${title}"]`);
-  await expect(app.getByRole('heading', { level: 1 })).toBeVisible();
+  // The documentation of the TechDocs apps has a title of its own.
+  await expect(app.getByRole('heading', { level: 1 }).first()).toBeVisible();
   return app;
 }
 
@@ -947,5 +951,79 @@ test.describe('scaffolderTemplateOutputsBlueprint', () => {
     await expect(app.getByRole('heading', { level: 2, name: 'New website' })).toBeVisible();
     await expect(app.getByRole('button', { name: 'Pipeline' })).toBeVisible();
     await expect(nextSteps).toHaveCount(0);
+  });
+});
+
+test.describe('AddonBlueprint', () => {
+  test('renders an addon above the page and one that changes the page', async ({ page }) => {
+    const app = await openApp(page, 'addon-blueprint', 'TechDocs addons app');
+
+    const article = app.locator('article.md-typeset');
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText('Shop API');
+    await expect(app.getByRole('status')).toHaveText('84 words, about 1 min to read');
+    await expect(article.getByRole('heading', { level: 2 })).toHaveText([
+      '1. Getting started',
+      '2. Getting help',
+    ]);
+
+    // Another page of the documentation is rendered into the same reader.
+    await app.getByRole('link', { name: 'Deployments' }).click();
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText('Deployments');
+    await expect(app.getByRole('status')).toHaveText('34 words, about 1 min to read');
+    await expect(article.getByRole('heading', { level: 2 })).toHaveText(['1. Rollbacks']);
+    await expect(page).toHaveURL(/\/blog\/addon-blueprint\/$/);
+  });
+
+  test('a page of the documentation does not scroll the post', async ({ page }) => {
+    const app = await openApp(page, 'addon-blueprint', 'TechDocs addons app');
+    const article = app.locator('article.md-typeset');
+    await expect(article.getByRole('heading', { level: 2 })).toHaveCount(2);
+
+    // The reader of TechDocs scrolls the window to the top for a new page.
+    await page.evaluate(() => window.scrollTo({ top: 400 }));
+    await app.getByRole('link', { name: 'Deployments' }).click();
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText('Deployments');
+    await expect(app.getByRole('status')).toHaveText('34 words, about 1 min to read');
+    // It scrolls a moment after the page is there.
+    await page.waitForTimeout(500);
+
+    expect(await page.evaluate(() => window.scrollY)).toBe(400);
+  });
+
+  test('the addons are used in the tab of the entity page as well', async ({ page }) => {
+    const app = await openApp(page, 'addon-blueprint', 'TechDocs addons app');
+
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Shop API' }).first().click();
+    await app.getByText('TechDocs', { exact: true }).click();
+
+    await expect(app.getByRole('status')).toHaveText('84 words, about 1 min to read');
+    await expect(app.getByRole('heading', { level: 2, name: '2. Getting help' })).toBeVisible();
+  });
+});
+
+test.describe('TechDocs empty state', () => {
+  test('replaces the message for an entity without documentation', async ({ page }) => {
+    const app = await openApp(page, 'techdocs-empty-state', 'TechDocs empty state app');
+
+    await expect(
+      app.getByRole('heading', { level: 2, name: 'Shop frontend has no documentation yet' }),
+    ).toBeVisible();
+    await expect(app.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveCount(3);
+    await expect(app.getByText('Missing Annotation')).toHaveCount(0);
+
+    await app.getByRole('link', { name: 'See the documentation of the Shop API' }).click();
+    await expect(app.getByRole('heading', { level: 2, name: 'Getting started' })).toBeVisible();
+  });
+
+  test('an entity with documentation shows it in the tab', async ({ page }) => {
+    const app = await openApp(page, 'techdocs-empty-state', 'TechDocs empty state app');
+
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Shop API' }).first().click();
+    await app.getByText('TechDocs', { exact: true }).click();
+
+    await expect(app.getByRole('heading', { level: 2, name: 'Getting started' })).toBeVisible();
+    await expect(app.getByText('has no documentation yet')).toHaveCount(0);
   });
 });

@@ -201,6 +201,14 @@ The scaffolder plugin has four blueprints. The apps of these posts have the real
 | `scaffolder-template-filter-blueprint`  | `template-filters/`     | Experimental templates, hidden until a viewer asks    |
 | `scaffolder-template-outputs-blueprint` | `template-outputs/`     | A component for the output of the tasks of a template |
 
+TechDocs has one blueprint, and an extension that is created without one. The apps of these
+posts have the real `@backstage/plugin-techdocs`, with documentation from memory:
+
+| Post                   | App in `src/backstage/` | The app shows                                              |
+| :--------------------- | :---------------------- | :--------------------------------------------------------- |
+| `addon-blueprint`      | `techdocs-addons/`      | An addon above the documentation, and one that changes it  |
+| `techdocs-empty-state` | `techdocs-empty-state/` | An override for the tab of an entity without documentation |
+
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
   replaces the search API with one that searches a list of documents, and a small FAQ plugin.
@@ -209,6 +217,10 @@ The scaffolder plugin has four blueprints. The apps of these posts have the real
 - `src/backstage/scaffolder/` has a scaffolder API that knows the templates of an app and
   completes every task right away, and a wrapper that keeps the forms of the scaffolder from
   scrolling the post to the top.
+- `src/backstage/techdocs/` has the TechDocs APIs for the documentation of one entity. Its
+  pages are rendered the way MkDocs does it, their stylesheet is in `public/techdocs/`. A
+  wrapper keeps the reader of TechDocs from scrolling the post to the top. The TechDocs
+  plugin reads `process.env.HAS_REACT_DOM_CLIENT`, `astro.config.ts` defines it.
 - The catalog plugin exports entities with `csv-stringify`, a library for Node.js.
   `astro.config.ts` has an alias to its build for browsers.
 - Some components of Backstage use an imported SVG file as the `src` of an image, Astro turns

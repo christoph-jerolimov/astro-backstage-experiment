@@ -1,0 +1,72 @@
+---
+title: 'AddonBlueprint: addons for the documentation'
+description: Two addons for TechDocs. One shows the reading time of a page, the other one numbers its sections.
+pubDate: 2026-12-09T10:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TechDocsAddonsApp from '../../backstage/techdocs-addons/TechDocsAddonsApp.astro';
+import appSource from '../../backstage/techdocs-addons/TechDocsAddonsApp.tsx?raw';
+import moduleSource from '../../backstage/techdocs-addons/readingAddonsModule.tsx?raw';
+import techdocsSource from '../../backstage/techdocs/inMemoryTechDocs.ts?raw';
+
+TechDocs shows the documentation that teams write next to their code. The pages are built
+with MkDocs, TechDocs loads them and renders them into its reader. An addon is a component
+that the reader renders with a page. It can show something next to the page, and it can
+change the page. `AddonBlueprint` from `@backstage/plugin-techdocs-react/alpha` adds one:
+
+<AppFrame>
+  <TechDocsAddonsApp />
+</AppFrame>
+
+Two addons are at work here. The first one shows the number of words and the reading time
+above the page. The second one puts a number in front of every section. Select
+**Deployments**: both addons work with the new page.
+
+## The addons
+
+An addon has a name, a location and a component. The location says where the reader
+renders the component:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The reader renders a page into a shadow root, so the styles of the app and the styles of the
+documentation don't change each other. `useShadowRootElements` gives an addon the elements
+of the page, and calls the component again when the reader shows another page.
+
+## TechDocs without a backend
+
+The TechDocs plugin asks two APIs for the documentation: one for the pages, one for what the
+backend knows about them. In this app both answer from memory. The pages have the elements
+and the class names that MkDocs writes, because the reader looks for them:
+
+<Code code={techdocsSource} lang="ts" themes={codeThemes} />
+
+## The app
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The extension attaches to the `addons` input of `api:techdocs/addons`. Its ID is
+  `addon:techdocs/reading-time`. The addons of this API are used by the reader page and by
+  the documentation tab of an entity page.
+- `page:techdocs/reader` and `entity-content:techdocs` have an `addons` input as well. An
+  addon that attaches to one of them is only rendered there.
+- The locations are `Header`, `Subheader`, `Settings`, `PrimarySidebar`, `SecondarySidebar`
+  and `Content`. A `Settings` addon is an item in the settings menu of the reader.
+- The components of the sidebars and of `Content` are rendered into the page, inside the
+  shadow root. The styles of the app don't reach them.
+- A `Content` addon that only changes the page returns `null`. It is called more than once
+  for a page, so it has to check what it did already.
+- `useShadowRootSelection` from `@backstage/plugin-techdocs-react` gives an addon the text
+  that a reader selected. The addon to report an issue for a selected text uses it.
+- `@backstage/plugin-techdocs-module-addons-contrib` has addons that are ready to use: for
+  the text size, for images that open in a lightbox, and more.
+- The reader removes `style` and `script` elements from a page, and all stylesheets but the
+  one of the MkDocs theme. An addon is the way to add behavior to the documentation.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).
