@@ -16,6 +16,11 @@ export interface EmbeddedBackstageAppProps {
    * configures extensions. Keep the array stable between renders.
    */
   extensions?: JsonValue[];
+  /**
+   * The value of `app.routes.bindings`: external routes of plugins, and the routes that they
+   * lead to. Keep the object stable between renders.
+   */
+  routeBindings?: { [externalRoute: string]: string | false };
   /** The path of the page that the app shows first, `/` by default. */
   initialPath?: string;
 }
@@ -33,6 +38,7 @@ export default function EmbeddedBackstageApp({
   title,
   features,
   extensions = noExtensions,
+  routeBindings,
   initialPath,
 }: EmbeddedBackstageAppProps) {
   const [root, setRoot] = useState<JSX.Element>();
@@ -51,6 +57,7 @@ export default function EmbeddedBackstageApp({
               // Without a sign-in page everybody is a guest. Later entries win, an app can
               // turn the sign-in page on again.
               extensions: [{ 'sign-in-page:app': false }, ...extensions],
+              ...(routeBindings && { routes: { bindings: routeBindings } }),
             },
             backend: { baseUrl: window.location.origin },
             embedded: { initialPath },
@@ -59,7 +66,7 @@ export default function EmbeddedBackstageApp({
       },
     });
     setRoot(app.createRoot());
-  }, [title, features, extensions, initialPath]);
+  }, [title, features, extensions, routeBindings, initialPath]);
 
   // `isolation` keeps the z-indexes that are used in the app from leaking into the page.
   return (

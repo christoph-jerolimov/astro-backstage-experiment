@@ -7,6 +7,7 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'Routes between plugins: external routes and their bindings',
       'The app visualizer: every extension of a running app',
       'app.extensions: the config of the extensions, in depth',
       'page:catalog: the list of the catalog, in pages or replaced',

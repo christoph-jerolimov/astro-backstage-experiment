@@ -57,6 +57,8 @@ const BLUEPRINT_POSTS = [
   // Posts about the tools around the extensions.
   'app-visualizer',
   'app-extensions-config',
+  // Posts about what connects the plugins of an app.
+  'route-bindings',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1398,6 +1400,80 @@ test.describe('app.extensions', () => {
       "Invalid configuration for extension 'sub-page:settings/profile'",
     );
     await expect(app).toContainText("Expected a string, but received number at 'title'");
+    await expect(nav(app)).toHaveCount(0);
+  });
+});
+
+test.describe('route bindings', () => {
+  const POST = 'route-bindings';
+  const TITLE = 'Route bindings app';
+  const links = (app: Locator) =>
+    app.getByRole('list', { name: 'Links of the orders plugin' }).getByRole('link');
+
+  async function choose(page: Page, label: string): Promise<Locator> {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    return page.locator(`[data-backstage-app="${TITLE}"]`);
+  }
+
+  test('uses the default target of an external route without bindings', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await expect(page.getByLabel('app-config.yaml')).toHaveText(
+      'app:\n  routes:\n    bindings: {}',
+    );
+    await expect(links(app)).toHaveText(['Read the handbook']);
+
+    await links(app).click();
+    await expect(app.getByRole('status')).toHaveText(
+      'The handbook explains how orders are shipped. This page is at /handbook.',
+    );
+  });
+
+  test('binds the same external route to pages of different plugins', async ({ page }) => {
+    await openApp(page, POST, TITLE);
+
+    let app = await choose(page, 'Support');
+    await expect(page.getByLabel('app-config.yaml')).toContainText('orders.help: support.root');
+    await expect(links(app)).toHaveText(['Ask for help', 'Read the handbook']);
+    await links(app).first().click();
+    await expect(app.getByRole('status')).toContainText('This page is at /support.');
+
+    app = await choose(page, 'Help desk');
+    await links(app).first().click();
+    await expect(app.getByRole('status')).toHaveText(
+      'The help desk is open from nine to five. This page is at /helpdesk.',
+    );
+  });
+
+  test('follows a page that the config moves to another path', async ({ page }) => {
+    await openApp(page, POST, TITLE);
+
+    const app = await choose(page, 'Another path');
+    await expect(page.getByLabel('app-config.yaml')).toContainText('path: /contact');
+    await links(app).first().click();
+    await expect(app.getByRole('status')).toHaveText(
+      'The support team answers within a day. This page is at /contact.',
+    );
+  });
+
+  test('takes the default target away with the value false', async ({ page }) => {
+    await openApp(page, POST, TITLE);
+
+    const app = await choose(page, 'No handbook');
+    await expect(page.getByLabel('app-config.yaml')).toContainText('orders.handbook: false');
+    await expect(links(app)).toHaveText(['Ask for help']);
+  });
+
+  test('does not start with a binding to a route that no plugin has', async ({ page }) => {
+    await openApp(page, POST, TITLE);
+
+    const app = await choose(page, 'A mistake');
+    await expect(app.getByRole('heading', { name: 'App startup failed' })).toBeVisible();
+    await expect(app).toContainText("'support.start' is not a valid route");
     await expect(nav(app)).toHaveCount(0);
   });
 });
