@@ -16,6 +16,23 @@
     'Liberation Mono', 'Courier New', monospace;
 }
 
+/*
+ * The layout breaks long words, see Layout.astro. A column of a table is at least as wide as
+ * its longest word, which is what a table should do as long as it fits. Below the width of
+ * the layout it may not fit, there a table breaks words to make its columns narrower.
+ */
+@media (width < 48rem) {
+  table {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Embedded Backstage apps keep their own wrapping. */
+[data-backstage-app],
+[data-backstage-app] table {
+  overflow-wrap: normal;
+}
+
 /* Code blocks are rendered with a light and a dark Shiki theme, see `src/code-themes.ts`. */
 .astro-code {
   @apply border border-slate-200 dark:border-slate-800;

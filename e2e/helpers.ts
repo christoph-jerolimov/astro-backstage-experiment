@@ -1,4 +1,16 @@
+import { readdirSync } from 'node:fs';
 import { expect, type Locator, type Page } from '@playwright/test';
+
+const posts = readdirSync(new URL('../src/content/blog', import.meta.url))
+  .filter((file) => /\.mdx?$/.test(file))
+  .map((file) => file.replace(/\.mdx?$/, ''))
+  .sort();
+
+/** The home page and every post. New posts are picked up automatically. */
+export const pages = [
+  { name: 'home', path: '/' },
+  ...posts.map((id) => ({ name: `blog-${id}`, path: `/blog/${id}/` })),
+];
 
 /** Waits until all React components on the page are interactive. */
 export async function hydrated(page: Page) {
