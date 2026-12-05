@@ -7,6 +7,10 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'FormFieldBlueprint: fields for the forms of templates',
+      'FormDecoratorBlueprint: add values and secrets to a template',
+      'ScaffolderTemplateFilterBlueprint: which templates a viewer sees',
+      'scaffolderTemplateOutputsBlueprint: what a finished task shows',
       'HomePageWidgetBlueprint: widgets for the home page',
       'HomePageLayoutBlueprint: another layout for the home page',
       'EntityCardBlueprint: cards on the pages of the catalog',

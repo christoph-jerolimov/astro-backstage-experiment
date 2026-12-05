@@ -1,0 +1,64 @@
+---
+title: 'ScaffolderTemplateFilterBlueprint: which templates a viewer sees'
+description: A module that hides experimental templates from the list of the scaffolder, until the viewer asks for them.
+pubDate: 2026-12-08T10:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TemplateFiltersApp from '../../backstage/template-filters/TemplateFiltersApp.astro';
+import appSource from '../../backstage/template-filters/TemplateFiltersApp.tsx?raw';
+import moduleSource from '../../backstage/template-filters/experimentalFilterModule.tsx?raw';
+import templatesSource from '../../backstage/template-filters/templates.ts?raw';
+
+The scaffolder lists all templates of the catalog. Not every template is for everybody:
+some are for one team, some are not ready. `ScaffolderTemplateFilterBlueprint` from
+`@backstage/plugin-scaffolder-react/alpha` adds a filter that can be different for every
+viewer. This app has three templates, and one of them is experimental:
+
+<AppFrame>
+  <TemplateFiltersApp />
+</AppFrame>
+
+Turn on **Experimental templates**: the list now has the **New worker**.
+
+## The filter
+
+The parameter of the blueprint is a hook that returns the filter. A hook can use state,
+context and utility APIs, and the list is rendered again when one of them changes:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+In this app the viewer decides with a switch. The switch is a
+[header action](../plugin-header-action-blueprint/) of the scaffolder plugin, and a
+[plugin wrapper](../plugin-wrapper-blueprint/) shares its state with the hook. A real
+filter would rather ask the identity API for the groups of the user, or check a feature
+flag.
+
+## The templates
+
+The filter gets the entity of a template. This one looks at the tags:
+
+<Code code={templatesSource} lang="ts" themes={codeThemes} />
+
+## The app
+
+The app has the scaffolder plugin without a backend, see the post about the
+[FormFieldBlueprint](../form-field-blueprint/). It starts with the list of templates:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The extension attaches to the `templateFilter` input of `sub-page:scaffolder/templates`.
+  Its ID is `scaffolder-template-filter:scaffolder`. The input takes one filter.
+- The config of `sub-page:scaffolder/templates` has a `templateFilter` as well, a
+  predicate that is the same for everybody. A template has to pass both.
+- The filter hides cards. The number next to **All** still counts all templates, it comes
+  from the catalog.
+- The filter is not a permission. The form of a hidden template can still be opened with
+  its address. Templates that a user must not run need the permission framework.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

@@ -191,11 +191,24 @@ The home plugin has two blueprints. The apps of these posts have the real
 | `home-page-widget-blueprint` | `home-widgets/`         | Widgets with actions, shared state and settings      |
 | `home-page-layout-blueprint` | `home-layouts/`         | A fixed layout in place of the grid of the home page |
 
+The scaffolder plugin has four blueprints. The apps of these posts have the real
+`@backstage/plugin-scaffolder`, and run their templates without a backend:
+
+| Post                                    | App in `src/backstage/` | The app shows                                         |
+| :-------------------------------------- | :---------------------- | :---------------------------------------------------- |
+| `form-field-blueprint`                  | `form-fields/`          | A field with options and its own validation           |
+| `form-decorator-blueprint`              | `form-decorators/`      | A decorator that adds the user and a secret           |
+| `scaffolder-template-filter-blueprint`  | `template-filters/`     | Experimental templates, hidden until a viewer asks    |
+| `scaffolder-template-outputs-blueprint` | `template-outputs/`     | A component for the output of the tasks of a template |
+
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
   replaces the search API with one that searches a list of documents, and a small FAQ plugin.
 - `src/backstage/home/` has the config that turns off the widgets of the home plugin that
   need a backend or show the current time.
+- `src/backstage/scaffolder/` has a scaffolder API that knows the templates of an app and
+  completes every task right away, and a wrapper that keeps the forms of the scaffolder from
+  scrolling the post to the top.
 - The catalog plugin exports entities with `csv-stringify`, a library for Node.js.
   `astro.config.ts` has an alias to its build for browsers.
 - Some components of Backstage use an imported SVG file as the `src` of an image, Astro turns
