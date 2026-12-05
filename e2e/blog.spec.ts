@@ -7,6 +7,10 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'page:catalog: the list of the catalog, in pages or replaced',
+      'page:catalog/entity: groups for the tabs of an entity',
+      'sub-page:scaffolder/templates: groups of templates',
+      'page:techdocs/reader: the reader without its header',
       'app: the extension around everything',
       'app/root: the router, the sign-in page and what is around the layout',
       'app/layout: where the navigation and the content go',
