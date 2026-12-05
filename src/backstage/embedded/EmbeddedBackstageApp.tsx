@@ -3,6 +3,7 @@ import { createApp } from '@backstage/frontend-defaults';
 import type { FrontendFeature } from '@backstage/frontend-plugin-api';
 import type { JsonValue } from '@backstage/types';
 import { useEffect, useState, type JSX } from 'react';
+import { SWRConfig } from 'swr';
 import { EMBEDDED_APP_ATTRIBUTE, installBackstageUiStyles } from './backstageUiStyles';
 import { embeddedAppModule } from './embeddedAppModule';
 
@@ -26,6 +27,8 @@ export interface EmbeddedBackstageAppProps {
 }
 
 const noExtensions: JsonValue[] = [];
+
+let createdApps = 0;
 
 /**
  * Renders a complete Backstage app, built with the new frontend system, into the place where
@@ -65,7 +68,14 @@ export default function EmbeddedBackstageApp({
         }),
       },
     });
-    setRoot(app.createRoot());
+    setRoot(
+      // The permission hooks of Backstage keep their answers in a cache of SWR, which all
+      // apps of a page share. A cache for every app keeps the answers for one viewer away
+      // from the next app.
+      <SWRConfig key={++createdApps} value={{ provider: () => new Map() }}>
+        {app.createRoot()}
+      </SWRConfig>,
+    );
   }, [title, features, extensions, routeBindings, initialPath]);
 
   // `isolation` keeps the z-indexes that are used in the app from leaking into the page.

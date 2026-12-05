@@ -242,10 +242,11 @@ Two posts are about the tools around the extensions:
 The last posts are about what connects the plugins of an app, and about extensions for some
 viewers:
 
-| Post                     | App in `src/backstage/` | The app shows                                                |
-| :----------------------- | :---------------------- | :----------------------------------------------------------- |
-| `route-bindings`         | `route-bindings/`       | External routes of a plugin, bound by `app.routes.bindings`  |
-| `conditional-extensions` | `conditional/`          | Extensions with `if`, and a page that turns feature flags on |
+| Post                     | App in `src/backstage/` | The app shows                                                                           |
+| :----------------------- | :---------------------- | :-------------------------------------------------------------------------------------- |
+| `route-bindings`         | `route-bindings/`       | External routes of a plugin, bound by `app.routes.bindings`                             |
+| `conditional-extensions` | `conditional/`          | Extensions with `if`, and a page that turns feature flags on                            |
+| `permissions`            | `permissions/`          | A plugin for viewers with different permissions, and a permission API without a backend |
 
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that

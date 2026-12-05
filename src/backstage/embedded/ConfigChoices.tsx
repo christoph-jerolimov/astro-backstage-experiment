@@ -14,11 +14,11 @@ export interface ConfigChoicesProps {
   selected: number;
   onSelect: (index: number) => void;
   /** The config of the selected choice, shown as it looks in an `app-config.yaml`. */
-  config: JsonObject;
+  config?: JsonObject;
 }
 
 /**
- * Buttons that choose between configs of an app, above the app. This is a part of the blog
+ * Buttons that choose between configs or viewers of an app, above the app. This is a part of the blog
  * and not of the Backstage app: it uses the styles of the blog.
  */
 export default function ConfigChoices({
@@ -48,12 +48,14 @@ export default function ConfigChoices({
         ))}
       </div>
       <p className="mt-3 text-slate-600 dark:text-slate-300">{choices[selected].description}</p>
-      <pre
-        aria-label="app-config.yaml"
-        className="mt-3 overflow-x-auto rounded-md bg-slate-100 p-3 font-mono text-xs text-slate-800 dark:bg-slate-900 dark:text-slate-200"
-      >
-        {toYaml(config)}
-      </pre>
+      {config && (
+        <pre
+          aria-label="app-config.yaml"
+          className="mt-3 overflow-x-auto rounded-md bg-slate-100 p-3 font-mono text-xs text-slate-800 dark:bg-slate-900 dark:text-slate-200"
+        >
+          {toYaml(config)}
+        </pre>
+      )}
     </div>
   );
 }
