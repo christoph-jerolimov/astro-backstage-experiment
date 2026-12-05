@@ -13,7 +13,17 @@ export default defineConfig({
   // every operating system, so they are taken and compared on Linux (like in CI) only.
   snapshotPathTemplate: '{testDir}/screenshots/{projectName}/{arg}{ext}',
   ignoreSnapshots: process.platform !== 'linux',
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Render text independent of the font settings of the machine, otherwise the
+        // screenshots of two Linux machines differ in the smoothing of every letter.
+        launchOptions: { args: ['--font-render-hinting=none', '--disable-lcd-text'] },
+      },
+    },
+  ],
   // The tests run against the production build. `--ignore-lock` keeps the preview server in
   // the foreground, even when the tests are started by a coding agent.
   webServer: {
