@@ -5,12 +5,13 @@ pubDate: 2026-12-04
 ---
 
 import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import TemperatureConverter from '../../components/TemperatureConverter.tsx';
 import source from '../../components/TemperatureConverter.tsx?raw';
 
 Type a temperature into one of the fields and the other one follows:
 
-<div class="not-prose my-6 rounded-lg border border-slate-200 p-6">
+<div class="not-prose my-6 rounded-lg border border-slate-200 p-6 dark:border-slate-800">
   <TemperatureConverter initialCelsius={20} client:visible />
 </div>
 
@@ -36,4 +37,4 @@ it('updates fahrenheit when celsius changes', () => {
 
 ## Source code
 
-<Code code={source} lang="tsx" theme="github-dark" />
+<Code code={source} lang="tsx" themes={codeThemes} />

@@ -15,20 +15,58 @@ A simple blog built with [Astro](https://astro.build), Tailwind CSS, MDX and Rea
 | `npm run build`    | Build the static site to `./dist/`                          |
 | `npm run preview`  | Preview the build locally                                   |
 
+`npm run test:e2e:update` runs the end-to-end tests and updates the screenshots.
+
 The end-to-end tests need a browser, install it once with `npx playwright install chromium`.
+
+## Light and dark theme
+
+The site follows the light or dark preference of the system. The button in the header
+switches the theme, this choice is stored in the browser and wins over the system
+preference from then on.
+
+The theme is a `dark` class on the `<html>` element, set by a small inline script in
+`src/layouts/Layout.astro` before the first paint. Style the dark theme with the `dark:`
+variant of Tailwind CSS, for example `class="text-slate-900 dark:text-slate-100"`. Code
+blocks are highlighted with the two Shiki themes from `src/code-themes.ts`.
+
+## Screenshot tests
+
+The end-to-end tests take a full-page screenshot of the home page and of every post, in
+both themes, and compare them with the images in `e2e/screenshots`. A layout change makes
+the tests (and with them the CI workflow) fail. The workflow then uploads a
+`playwright-report` artifact, its HTML report shows the expected and the actual screenshot
+and their difference.
+
+After an intended change, and for every new post, update the screenshots and commit them:
+
+```sh
+npm run test:e2e:update
+```
+
+Text is rendered slightly different on every operating system. The screenshots are
+therefore only taken and compared on Linux, as in CI, on macOS and Windows the comparison
+is skipped. To update them there, run the command in the Playwright container (use the
+tag of the installed `@playwright/test` version):
+
+```sh
+docker run --rm --ipc=host -v "$PWD":/work -v /work/node_modules -w /work \
+  mcr.microsoft.com/playwright:v1.65.2-noble sh -c "npm ci && npm run test:e2e:update"
+```
 
 ## Structure
 
 ```text
 e2e/                  End-to-end tests (Playwright)
+└── screenshots/      Expected screenshots of all pages
 src/
 ├── backstage/        Backstage apps with their own plugins, see below
-├── components/       React components (TSX) and their unit tests
+├── components/       React components (TSX), the theme toggle and unit tests
 │   └── backstage/    Tiny Backstage app used by the BackstageApp component
 ├── content/blog/     Blog posts as .md and .mdx files
 ├── layouts/          Page layout
 ├── pages/            Home page and blog post route
-├── styles/           Tailwind CSS entry point
+├── styles/           Tailwind CSS entry point, fonts and code block themes
 └── content.config.ts Schema of the blog post frontmatter
 ```
 

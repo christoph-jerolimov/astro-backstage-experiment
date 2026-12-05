@@ -34,7 +34,8 @@ export default function TemperatureConverter({ initialCelsius = 20 }: Temperatur
     }
   };
 
-  const inputClass = 'w-24 rounded border border-slate-300 px-2 py-1 font-mono';
+  const inputClass =
+    'w-24 rounded border border-slate-300 bg-white px-2 py-1 font-mono dark:border-slate-700 dark:bg-slate-900';
 
   return (
     <div className="flex flex-wrap items-center gap-3">

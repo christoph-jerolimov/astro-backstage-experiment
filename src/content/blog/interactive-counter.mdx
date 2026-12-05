@@ -5,13 +5,14 @@ pubDate: 2026-12-03
 ---
 
 import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import Counter from '../../components/Counter.tsx';
 import source from '../../components/Counter.tsx?raw';
 
 MDX files can import components and use them between the paragraphs of a post. The
 counter below is a React component that is hydrated in the browser:
 
-<div class="not-prose my-6 rounded-lg border border-slate-200 p-6">
+<div class="not-prose my-6 rounded-lg border border-slate-200 p-6 dark:border-slate-800">
   <Counter client:load />
 </div>
 
@@ -24,7 +25,7 @@ JavaScript for this component:
 
 Components accept props as usual, this one starts at 10 and counts in steps of 5:
 
-<div class="not-prose my-6 rounded-lg border border-slate-200 p-6">
+<div class="not-prose my-6 rounded-lg border border-slate-200 p-6 dark:border-slate-800">
   <Counter initialCount={10} step={5} client:load />
 </div>
 
@@ -37,4 +38,4 @@ Components accept props as usual, this one starts at 10 and counts in steps of 5
 This is the complete source of the component, imported directly from
 `src/components/Counter.tsx`, so it can never get out of sync with the demo:
 
-<Code code={source} lang="tsx" theme="github-dark" />
+<Code code={source} lang="tsx" themes={codeThemes} />

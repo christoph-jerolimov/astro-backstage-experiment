@@ -1,6 +1,8 @@
 ---
 import '../styles/global.css';
+import ThemeToggle from '../components/ThemeToggle.astro';
 import { withBase } from '../paths';
+import { THEME_STORAGE_KEY } from '../theme';
 
 interface Props {
   title: string;
@@ -11,25 +13,41 @@ const { title, description = 'A simple blog built with Astro.' } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" class="scheme-light dark:scheme-dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
+    <script is:inline define:vars={{ storageKey: THEME_STORAGE_KEY }}>
+      // Applies the theme before the first paint, so the page never flashes in the wrong one.
+      // A choice made with the theme toggle wins over the system preference.
+      let theme = null;
+      try {
+        theme = localStorage.getItem(storageKey);
+      } catch {}
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+    </script>
   </head>
-  <body class="bg-white text-slate-900">
+  <body class="bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
     <div class="mx-auto max-w-3xl px-4 py-8">
-      <header class="mb-10 border-b border-slate-200 pb-4">
-        <a href={withBase('/')} class="text-xl font-bold hover:text-indigo-600">
+      <header class="mb-10 flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
+        <a
+          href={withBase('/')}
+          class="text-xl font-bold hover:text-indigo-600 dark:hover:text-indigo-400"
+        >
           Astro Blog
         </a>
+        <ThemeToggle />
       </header>
       <main>
         <slot />
       </main>
-      <footer class="mt-16 border-t border-slate-200 pt-4 text-sm text-slate-500">
+      <footer class="mt-16 border-t border-slate-200 pt-4 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
         Built with Astro, Tailwind CSS, MDX and React.
       </footer>
     </div>

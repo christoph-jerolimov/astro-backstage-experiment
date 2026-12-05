@@ -1,2 +1,36 @@
 @import 'tailwindcss';
+/* Self-hosted fonts, so the site looks the same on every system (and in the screenshot tests). */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
 @plugin '@tailwindcss/typography';
+
+/* The `dark:` variant follows the `dark` class on <html>, which is set in Layout.astro. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    'Inter Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Segoe UI Symbol', 'Noto Color Emoji';
+  --font-mono:
+    'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', 'Courier New', monospace;
+}
+
+/* Code blocks are rendered with a light and a dark Shiki theme, see `src/code-themes.ts`. */
+.astro-code {
+  @apply border border-slate-200 dark:border-slate-800;
+}
+
+/* Show the code as it is written, without ligatures like a single glyph for `=>`. */
+code {
+  font-variant-ligatures: none;
+}
+
+.dark .astro-code,
+.dark .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}

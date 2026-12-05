@@ -1,9 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-/** Waits until all React components on the page are interactive. */
-async function hydrated(page: Page) {
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-}
+import { expect, test } from '@playwright/test';
+import { hydrated } from './helpers';
 
 test.describe('home page', () => {
   test('lists all posts, newest first', async ({ page }) => {
