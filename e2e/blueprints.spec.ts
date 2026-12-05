@@ -1212,6 +1212,9 @@ test.describe('page:catalog', () => {
     await expect(rows(app)).toHaveCount(2);
     await expect(app.getByText('1-2 of 3').filter({ visible: true })).toBeVisible();
 
+    // The list is not done when its first rows appear: it still loads again for a moment.
+    // A change of the page in that time can end with the rows of the first page.
+    await backstageAppsLoaded(page);
     await app.getByRole('button', { name: 'Next Page' }).click();
     await expect(rows(app)).toHaveCount(1);
     await expect(app.getByText('3-3 of 3').filter({ visible: true })).toBeVisible();
