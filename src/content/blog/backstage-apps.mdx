@@ -5,6 +5,7 @@ pubDate: 2026-12-05T12:00:00Z
 ---
 
 import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import GreeterApp from '../../backstage/greeter/GreeterApp.astro';
 import TodoApp from '../../backstage/todos/TodoApp.astro';
 import pluginSource from '../../backstage/greeter/greeterPlugin.tsx?raw';
@@ -17,7 +18,7 @@ without a backend and without a sign-in page.
 
 The first app has one plugin with two pages and a utility API that creates the greeting:
 
-<div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200">
+<div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <GreeterApp />
 </div>
 
@@ -25,7 +26,7 @@ The second app knows nothing about the first one. It has its own extension tree,
 utility APIs and its own location. The todos are kept in a utility API and not in the state of
 a page, so they are still there when you come back from the summary page:
 
-<div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200">
+<div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <TodoApp />
 </div>
 
@@ -37,7 +38,7 @@ URL of this post.
 Everything in these apps is an extension. This is the plugin of the first app, with a utility
 API extension and two page extensions:
 
-<Code code={pluginSource} lang="tsx" theme="github-dark" />
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
 ## Embedding an app
 
@@ -50,7 +51,7 @@ plugin that replaces three of its extensions:
   position that fills the height of the viewport.
 - The **navigation** is a row of links to the pages of the app.
 
-<Code code={moduleSource} lang="tsx" theme="github-dark" />
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
 A small React component creates the app from this module and the plugins of the app. In a post
 it is used like any other component:

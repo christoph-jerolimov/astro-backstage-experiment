@@ -1,9 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-/** Waits until all React components on the page are interactive. */
-async function hydrated(page: Page) {
-  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-}
+import { expect, test } from '@playwright/test';
+import { backstageAppsLoaded, hydrated } from './helpers';
 
 test.describe('home page', () => {
   test('lists all posts, newest first', async ({ page }) => {
@@ -99,4 +95,25 @@ test.describe('mdx posts with inline tsx demos', () => {
     await fahrenheit.fill('50');
     await expect(celsius).toHaveValue('10');
   });
+});
+
+test.describe('fonts', () => {
+  // The stylesheet of Backstage UI styles the whole page, the posts with embedded Backstage
+  // apps must look like the other posts.
+  const posts = ['interactive-counter', 'inline-backstage-apps', 'backstage-apps'];
+
+  for (const post of posts) {
+    test(`${post} uses the fonts of the blog`, async ({ page }) => {
+      await page.goto(`/blog/${post}/`);
+      await backstageAppsLoaded(page);
+
+      await expect(page.locator('article > p').first()).toHaveCSS(
+        'font-family',
+        /^"Inter Variable"/,
+      );
+      for (const code of [page.locator('article > p code'), page.locator('pre.astro-code')]) {
+        await expect(code.first()).toHaveCSS('font-family', /^"JetBrains Mono Variable"/);
+      }
+    });
+  }
 });

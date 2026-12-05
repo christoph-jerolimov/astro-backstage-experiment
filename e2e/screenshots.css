@@ -1,0 +1,11 @@
+/*
+ * Applied while the screenshots are taken. Backstage apps use the fonts of the system, which
+ * are different on every machine, the screenshots show them in the fonts of the blog instead.
+ */
+[data-backstage-app] * {
+  font-family: 'Inter Variable' !important;
+}
+
+[data-backstage-app] code {
+  font-family: 'JetBrains Mono Variable' !important;
+}

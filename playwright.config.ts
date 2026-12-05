@@ -2,10 +2,29 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
+  forbidOnly: !!process.env.CI,
+  // The HTML report shows the expected and the actual screenshot of a failed comparison,
+  // the CI workflow uploads it as an artifact.
+  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://localhost:4321',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // Screenshots are committed to `e2e/screenshots`. Text is rendered slightly different on
+  // every operating system, so they are taken and compared on Linux (like in CI) only.
+  snapshotPathTemplate: '{testDir}/screenshots/{projectName}/{arg}{ext}',
+  ignoreSnapshots: process.platform !== 'linux',
+  expect: { toHaveScreenshot: { stylePath: 'e2e/screenshots.css' } },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Render text independent of the font settings of the machine, otherwise the
+        // screenshots of two Linux machines differ in the smoothing of every letter.
+        launchOptions: { args: ['--font-render-hinting=none', '--disable-lcd-text'] },
+      },
+    },
+  ],
   // The tests run against the production build. `--ignore-lock` keeps the preview server in
   // the foreground, even when the tests are started by a coding agent.
   webServer: {
