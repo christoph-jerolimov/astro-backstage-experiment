@@ -54,6 +54,9 @@ const BLUEPRINT_POSTS = [
   'catalog-entity-page',
   'scaffolder-templates-page',
   'techdocs-reader-page',
+  // Posts about the tools around the extensions.
+  'app-visualizer',
+  'app-extensions-config',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1308,5 +1311,93 @@ test.describe('page:techdocs/reader', () => {
     await navigate(app, 'Docs');
     await expect(app.getByRole('heading', { name: 'All (1)' })).toBeVisible();
     await expect(app.getByRole('link', { name: 'Shop API' })).toBeVisible();
+  });
+});
+
+test.describe('app visualizer', () => {
+  test('shows the extensions of the app, with their inputs and their outputs', async ({ page }) => {
+    const app = await openApp(page, 'app-visualizer', 'App visualizer app');
+
+    await expect(app.getByRole('tab')).toHaveText(['Tree', 'Detailed', 'Text']);
+    await expect(app.getByRole('tab', { name: 'Text' })).toHaveAttribute('aria-selected', 'true');
+    // The pages of both plugins of the app, and the page of the visualizer with its tabs.
+    for (const id of ['page:services/about', 'sub-page:app-visualizer/text']) {
+      await expect(app.getByText(`<${id}/>`, { exact: true })).toBeVisible();
+    }
+    await expect(app.getByText('<app/routes>', { exact: true })).toBeVisible();
+
+    await app.getByText('Show Outputs').click();
+    await expect(
+      app.getByText('<theme:app/light out="core.theme.theme"/>', { exact: true }),
+    ).toBeVisible();
+
+    await app.getByRole('tab', { name: 'Detailed' }).click();
+    await expect(app.getByText('page:services/about', { exact: true })).toBeVisible();
+    await expect(app.getByText('Utility API', { exact: true })).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Copy as JSON' })).toBeVisible();
+  });
+});
+
+test.describe('app.extensions', () => {
+  const POST = 'app-extensions-config';
+  const TITLE = 'Extensions config app';
+  const tabs = (app: Locator) => app.getByRole('tab');
+
+  async function choose(page: Page, label: string): Promise<Locator> {
+    await page.getByRole('button', { name: label, exact: true }).click();
+    await expect(page.getByRole('button', { name: label, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    return page.locator(`[data-backstage-app="${TITLE}"]`);
+  }
+
+  test('starts with the app as its plugins define it', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await expect(page.getByLabel('app-config.yaml')).toHaveText('app:\n  extensions: []');
+    await expect(nav(app).getByRole('link')).toHaveText(['Settings']);
+    await expect(tabs(app)).toHaveText(['Profile', 'Notifications', 'Billing']);
+  });
+
+  test('turns extensions on and off, and puts the named ones first', async ({ page }) => {
+    await openApp(page, POST, TITLE);
+
+    let app = await choose(page, 'On and off');
+    await expect(page.getByLabel('app-config.yaml')).toContainText(
+      '- sub-page:settings/notifications: false',
+    );
+    await expect(nav(app).getByRole('link')).toHaveText(['Labs', 'Settings']);
+    await expect(tabs(app)).toHaveText(['Profile', 'Billing']);
+
+    app = await choose(page, 'Order');
+    await expect(nav(app).getByRole('link')).toHaveText(['Settings']);
+    await expect(tabs(app)).toHaveText(['Billing', 'Notifications', 'Profile']);
+  });
+
+  test('configures an extension and attaches one to another input', async ({ page }) => {
+    await openApp(page, POST, TITLE);
+
+    let app = await choose(page, 'Config');
+    await expect(nav(app).getByRole('link')).toHaveText(['Preferences']);
+    await expect(tabs(app)).toHaveText(['Account', 'Notifications', 'Billing']);
+    await expect(app.getByText('This tab is the sub-page at /account.')).toBeVisible();
+
+    app = await choose(page, 'Attachment');
+    await expect(tabs(app)).toHaveText(['Profile', 'Notifications']);
+    await navigate(app, 'Labs');
+    await expect(tabs(app)).toHaveText(['Billing', 'Experiments']);
+  });
+
+  test('does not start with a config that the schema of an extension rejects', async ({ page }) => {
+    await openApp(page, POST, TITLE);
+
+    const app = await choose(page, 'A mistake');
+    await expect(app.getByRole('heading', { name: 'App startup failed' })).toBeVisible();
+    await expect(app).toContainText(
+      "Invalid configuration for extension 'sub-page:settings/profile'",
+    );
+    await expect(app).toContainText("Expected a string, but received number at 'title'");
+    await expect(nav(app)).toHaveCount(0);
   });
 });

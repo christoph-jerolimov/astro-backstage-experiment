@@ -25,6 +25,7 @@
     "@backstage/frontend-defaults": "^0.5.8",
     "@backstage/frontend-plugin-api": "^1.0.0",
     "@backstage/plugin-app-react": "^0.3.0",
+    "@backstage/plugin-app-visualizer": "^0.2.10",
     "@backstage/plugin-catalog": "^2.1.0",
     "@backstage/plugin-catalog-react": "^4.0.0",
     "@backstage/plugin-home": "^0.9.12",
