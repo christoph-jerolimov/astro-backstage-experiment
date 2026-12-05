@@ -1,0 +1,112 @@
+import {
+  ApiBlueprint,
+  coreApis,
+  coreExtensionData,
+  createExtension,
+  createExtensionInput,
+  createFrontendModule,
+  useApi,
+  useAppLocation,
+} from '@backstage/frontend-plugin-api';
+import { NavContentBlueprint, type NavContentComponentProps } from '@backstage/plugin-app-react';
+import { ButtonLink, Flex, Text } from '@backstage/ui';
+import type { ReactNode } from 'react';
+import { createMemoryAppHistory } from './createMemoryAppHistory';
+
+/**
+ * Keeps the location of the app in memory. By default a Backstage app owns `window.history`,
+ * an embedded app must not change the URL of the page it is embedded in.
+ */
+const memoryAppHistoryApi = ApiBlueprint.make({
+  name: 'app-history',
+  params: (defineParams) =>
+    defineParams({
+      api: coreApis.appHistory,
+      deps: {},
+      factory: () => createMemoryAppHistory(),
+    }),
+});
+
+function EmbeddedLayout({ nav, content }: { nav: ReactNode; content: ReactNode }) {
+  const title = useApi(coreApis.config).getOptionalString('app.title') ?? 'Backstage';
+  return (
+    <div style={{ minHeight: '20rem' }}>
+      <Flex
+        align="center"
+        justify="between"
+        px="4"
+        py="2"
+        bg="neutral"
+        style={{ borderBottom: '1px solid var(--bui-border-1)' }}
+      >
+        <Text as="span" weight="bold">
+          {title}
+        </Text>
+        {nav}
+      </Flex>
+      {content}
+    </div>
+  );
+}
+
+/**
+ * Replaces the `app/layout` extension. The default layout has a sidebar with a fixed
+ * position that fills the height of the viewport, this one stays within its container.
+ */
+const embeddedLayout = createExtension({
+  name: 'layout',
+  attachTo: { id: 'app/root', input: 'children' },
+  inputs: {
+    nav: createExtensionInput([coreExtensionData.reactElement], { singleton: true }),
+    content: createExtensionInput([coreExtensionData.reactElement], { singleton: true }),
+  },
+  output: [coreExtensionData.reactElement],
+  factory: ({ inputs }) => [
+    coreExtensionData.reactElement(
+      <EmbeddedLayout
+        nav={inputs.nav.get(coreExtensionData.reactElement)}
+        content={inputs.content.get(coreExtensionData.reactElement)}
+      />,
+    ),
+  ],
+});
+
+function EmbeddedNav({ navItems }: NavContentComponentProps) {
+  const { pathname } = useAppLocation();
+  return (
+    <nav aria-label="App navigation">
+      <Flex gap="1">
+        {navItems.rest().map((item) => {
+          const active =
+            item.href === '/' ? pathname === '/' : `${pathname}/`.startsWith(`${item.href}/`);
+          return (
+            <ButtonLink
+              key={item.node.spec.id}
+              href={item.href}
+              size="small"
+              variant={active ? 'secondary' : 'tertiary'}
+              iconStart={item.icon ?? undefined}
+              aria-current={active ? 'page' : undefined}
+            >
+              {item.title}
+            </ButtonLink>
+          );
+        })}
+      </Flex>
+    </nav>
+  );
+}
+
+/** Replaces the sidebar with a row of links to all pages of the app. */
+const embeddedNav = NavContentBlueprint.make({
+  params: { component: EmbeddedNav },
+});
+
+/**
+ * Overrides the extensions of the `app` plugin that assume that a Backstage app owns the
+ * whole browser window.
+ */
+export const embeddedAppModule = createFrontendModule({
+  pluginId: 'app',
+  extensions: [memoryAppHistoryApi, embeddedLayout, embeddedNav],
+});

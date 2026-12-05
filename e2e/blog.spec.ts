@@ -11,6 +11,7 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'Two tiny Backstage apps',
       'A temperature converter',
       'An interactive counter',
       'Formatted source code',
