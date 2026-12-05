@@ -5,6 +5,7 @@ pubDate: 2026-12-05
 ---
 
 import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import BackstageApp from '../../components/BackstageApp.tsx';
 import source from '../../components/backstage/TinyBackstageApp.tsx?raw';
 
@@ -13,7 +14,7 @@ Backstage app usually owns the whole page: it reads and writes the URL, pins a s
 the edge of the window and styles the `body`. This post shows that an app also fits into
 a small box between two paragraphs.
 
-<div class="my-6 overflow-hidden rounded-lg border border-slate-200">
+<div class="my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <BackstageApp title="First app" client:visible />
 </div>
 
@@ -26,7 +27,7 @@ or the button to navigate, and watch the address bar of your browser: it does no
 Here is another instance. It has its own title, starts on the components page, and is
 completely independent of the first app. Navigating in one app does not affect the other:
 
-<div class="my-6 overflow-hidden rounded-lg border border-slate-200">
+<div class="my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <BackstageApp title="Second app" initialPath="/components" client:visible />
 </div>
 
@@ -56,4 +57,4 @@ Both apps are embedded like any other component of this blog:
 
 This is the complete definition of the app:
 
-<Code code={source} lang="tsx" theme="github-dark" />
+<Code code={source} lang="tsx" themes={codeThemes} />

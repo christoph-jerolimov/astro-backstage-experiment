@@ -30,6 +30,10 @@ The theme is a `dark` class on the `<html>` element, set by a small inline scrip
 variant of Tailwind CSS, for example `class="text-slate-900 dark:text-slate-100"`. Code
 blocks are highlighted with the two Shiki themes from `src/code-themes.ts`.
 
+The embedded Backstage apps use the light or dark theme of Backstage to match. Backstage
+stores its theme under the same `localStorage` key (`theme`) and with the same values as
+the blog, and the theme toggle tells the apps on the page about a change.
+
 ## Screenshot tests
 
 The end-to-end tests take a full-page screenshot of the home page and of every post, in

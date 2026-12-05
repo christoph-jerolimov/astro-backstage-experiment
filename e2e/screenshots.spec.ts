@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { hydrated } from './helpers';
+import { backstageAppsLoaded } from './helpers';
 
 // Compares every page in both themes with the screenshots in `e2e/screenshots`, so that
 // unintended layout changes fail the tests. After an intended change, update the
@@ -24,7 +24,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     for (const { name, path } of pages) {
       test(`${name} matches the screenshot`, async ({ page }) => {
         await page.goto(path);
-        await hydrated(page);
+        await backstageAppsLoaded(page);
 
         await expect(page).toHaveScreenshot(`${name}-${colorScheme}.png`, { fullPage: true });
       });

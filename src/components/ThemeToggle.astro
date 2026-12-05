@@ -55,6 +55,9 @@
     apply(dark);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, dark ? 'dark' : 'light');
+      // Backstage keeps its theme under the same key and follows the changes that other
+      // tabs announce with this event. Sending it here switches the embedded apps as well.
+      window.dispatchEvent(new StorageEvent('storage', { key: THEME_STORAGE_KEY }));
     } catch {
       // The storage is not available, the choice only lasts for this page.
     }

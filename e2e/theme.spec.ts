@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { backstageAppsLoaded } from './helpers';
 
 const WHITE = 'rgb(255, 255, 255)';
 
@@ -98,4 +99,40 @@ test.describe('code blocks', () => {
       }
     });
   }
+});
+
+test.describe('embedded Backstage apps', () => {
+  test('follow the theme of the blog', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/blog/backstage-apps/');
+    await backstageAppsLoaded(page);
+
+    // Backstage sets its theme as an attribute of the body.
+    const body = page.locator('body');
+    const app = page.locator('[data-backstage-app]').first();
+    await expect(body).toHaveAttribute('data-theme-mode', 'light');
+    const lightBackground = await app.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    await expect(body).toHaveAttribute('data-theme-mode', 'dark');
+    await expect(app).not.toHaveCSS('background-color', lightBackground);
+
+    await page.getByRole('button', { name: 'Switch to light theme' }).click();
+    await expect(body).toHaveAttribute('data-theme-mode', 'light');
+    await expect(app).toHaveCSS('background-color', lightBackground);
+
+    // The chosen theme also applies to the apps of other posts, whatever the system prefers.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/blog/inline-backstage-apps/');
+    await backstageAppsLoaded(page);
+    await expect(body).toHaveAttribute('data-theme-mode', 'light');
+  });
+
+  test('use the dark theme when the system prefers it', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/blog/inline-backstage-apps/');
+    await backstageAppsLoaded(page);
+
+    await expect(page.locator('body')).toHaveAttribute('data-theme-mode', 'dark');
+  });
 });

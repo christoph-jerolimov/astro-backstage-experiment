@@ -39,7 +39,9 @@ export default function BackstageApp({
         {App ? (
           <App title={title} initialPath={initialPath} />
         ) : (
-          <p className="flex h-full items-center justify-center text-slate-500">Loading {title}…</p>
+          <p className="flex h-full items-center justify-center text-slate-500 dark:text-slate-400">
+            Loading {title}…
+          </p>
         )}
       </div>
     </div>

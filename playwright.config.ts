@@ -13,6 +13,7 @@ export default defineConfig({
   // every operating system, so they are taken and compared on Linux (like in CI) only.
   snapshotPathTemplate: '{testDir}/screenshots/{projectName}/{arg}{ext}',
   ignoreSnapshots: process.platform !== 'linux',
+  expect: { toHaveScreenshot: { stylePath: 'e2e/screenshots.css' } },
   projects: [
     {
       name: 'chromium',
