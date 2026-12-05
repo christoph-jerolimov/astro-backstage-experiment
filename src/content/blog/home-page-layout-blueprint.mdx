@@ -1,0 +1,66 @@
+---
+title: 'HomePageLayoutBlueprint: another layout for the home page'
+description: A module that replaces the grid of the home page with a layout that nobody can change.
+pubDate: 2026-12-07T09:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import HomeLayoutsApp from '../../backstage/home-layouts/HomeLayoutsApp.astro';
+import appSource from '../../backstage/home-layouts/HomeLayoutsApp.tsx?raw';
+import moduleSource from '../../backstage/home-layouts/fixedLayoutModule.tsx?raw';
+
+The home page shows the [widgets](../home-page-widget-blueprint/) of all plugins. The home
+plugin puts them into a grid that every user can rearrange. Not every organization wants
+that, some want one home page that is the same for everybody. `HomePageLayoutBlueprint`
+from `@backstage/plugin-home-react/alpha` replaces the grid:
+
+<AppFrame>
+  <HomeLayoutsApp />
+</AppFrame>
+
+The widgets are the ones of the post about the widgets, and they work as they do there:
+select **Pick the next host**. The page has a title now, and no **Edit** button.
+
+## The layout
+
+A layout is a component. It gets all widgets of the app, and the `defaultConfig` of the
+home page:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+Every widget comes with its **`component`**, the element to render: the complete card with
+the title, the content and the actions of the widget. The **`name`** is what the config
+refers to. A widget also has its `title`, its `description`, its `layout` and its
+`settings`, the parameters of its extension.
+
+This layout reads the config the same way as the grid of the home plugin, as columns and
+rows. The cells are placed with CSS, and a row grows with its content.
+
+## The app
+
+The app has the home plugin, the plugin with the widgets and the module with the layout.
+Nothing else is needed, the layout replaces the grid as soon as it is installed:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+The layout always has 12 columns, the config of this app is written for them.
+
+## Things to know
+
+- The extension attaches to the `layout` input of `page:home`. Its ID is
+  `home-page-layout:home`.
+- The input takes one layout, and only from the home plugin. A layout in another plugin is
+  ignored, the app logs a warning and shows the grid.
+- Without a layout the home page uses the grid of the home plugin, there is no extension
+  for it that could be turned off.
+- A layout is responsible for the whole page. The home page has no header, the title is a
+  part of the layout. This one has no edit mode and stores nothing.
+- The form for the `settings` of a widget is a part of the grid. In this layout nobody can
+  change the settings of the welcome widget, it keeps its `componentProps`.
+- A widget that the config doesn't name is not shown by this layout. What a layout does
+  with the config, and with widgets that are not in it, is up to the layout.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

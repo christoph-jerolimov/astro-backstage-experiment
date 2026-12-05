@@ -35,8 +35,9 @@ export async function backstageAppsLoaded(page: Page) {
   const apps = page.locator('[data-backstage-app]');
   for (const app of await apps.all()) {
     await app.scrollIntoViewIfNeeded();
-    // Every page of an app has a title, and the app shows a progress bar while it loads.
-    await expect(app.getByRole('heading', { level: 1 })).toBeVisible();
+    // Every page of an app has a title, and the app shows a progress bar while it loads. The
+    // page of the home plugin has no header, its content is an article.
+    await expect(app.locator('h1, article').first()).toBeVisible();
     await settled(app);
     await expect(app.getByRole('progressbar')).toHaveCount(0);
   }

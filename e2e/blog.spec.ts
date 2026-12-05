@@ -7,6 +7,8 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'HomePageWidgetBlueprint: widgets for the home page',
+      'HomePageLayoutBlueprint: another layout for the home page',
       'EntityCardBlueprint: cards on the pages of the catalog',
       'EntityContentBlueprint: tabs on the pages of the catalog',
       'EntityContentLayoutBlueprint: where the cards of an entity go',

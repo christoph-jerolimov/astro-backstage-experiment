@@ -183,9 +183,19 @@ the real `@backstage/plugin-catalog` and `@backstage/plugin-search`, without a b
 | `search-filter-result-type-blueprint` | `search-result-types/`    | A result type for these questions                      |
 | `search-filter-blueprint`             | `search-filters/`         | A filter for the owner of the documents                |
 
+The home plugin has two blueprints. The apps of these posts have the real
+`@backstage/plugin-home`:
+
+| Post                         | App in `src/backstage/` | The app shows                                        |
+| :--------------------------- | :---------------------- | :--------------------------------------------------- |
+| `home-page-widget-blueprint` | `home-widgets/`         | Widgets with actions, shared state and settings      |
+| `home-page-layout-blueprint` | `home-layouts/`         | A fixed layout in place of the grid of the home page |
+
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
   replaces the search API with one that searches a list of documents, and a small FAQ plugin.
+- `src/backstage/home/` has the config that turns off the widgets of the home plugin that
+  need a backend or show the current time.
 - The catalog plugin exports entities with `csv-stringify`, a library for Node.js.
   `astro.config.ts` has an alias to its build for browsers.
 - Some components of Backstage use an imported SVG file as the `src` of an image, Astro turns
