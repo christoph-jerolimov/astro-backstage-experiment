@@ -7,7 +7,7 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
-      'EntityHeaderBlueprint: the older way to replace a header',
+      'EntityHeaderBlueprint (deprecated): the older way to replace a header',
       'The app skeleton: five extensions that every app has',
       'AddonBlueprint: addons for the documentation',
       'The TechDocs empty state: replacing an extension without a blueprint',
