@@ -21,6 +21,9 @@ interface Props {
 const { post, neighbors } = Astro.props;
 const { section, previous, next } = neighbors;
 const { Content } = await render(post);
+
+// The arrows of the links below are drawings: the font of the blog has no characters for
+// them, and a character from a font of the system looks different on every machine.
 ---
 
 <Layout title={post.data.title} description={post.data.description}>
@@ -43,7 +46,21 @@ const { Content } = await render(post);
   >
     {previous && (
       <a href={withBase(`/blog/${previous.id}/`)} rel="prev" class="group block">
-        <span class="text-sm text-slate-500 dark:text-slate-400">← Previous</span>
+        <span class="text-sm text-slate-500 dark:text-slate-400">
+          <svg
+            viewBox="0 0 16 16"
+            class="mr-1 inline size-4 align-[-0.125em]"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M13 8H3m4-4L3 8l4 4" />
+          </svg>
+          Previous
+        </span>
         <span class="mt-1 block font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
           {previous.data.title}
         </span>
@@ -55,7 +72,21 @@ const { Content } = await render(post);
         rel="next"
         class="group block sm:col-start-2 sm:text-right"
       >
-        <span class="text-sm text-slate-500 dark:text-slate-400">Next →</span>
+        <span class="text-sm text-slate-500 dark:text-slate-400">
+          Next
+          <svg
+            viewBox="0 0 16 16"
+            class="ml-1 inline size-4 align-[-0.125em]"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 8h10M9 4l4 4-4 4" />
+          </svg>
+        </span>
         <span class="mt-1 block font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
           {next.data.title}
         </span>

@@ -73,13 +73,13 @@ test.describe('post', () => {
     await page.goto('/blog/hello-world/');
 
     // The first post has no post before it.
-    await expect(around(page).getByRole('link')).toHaveText(['Next →Formatted source code']);
+    await expect(around(page).getByRole('link')).toHaveText([/^Next\s*Formatted source code$/]);
     await around(page).getByRole('link', { name: /Next/ }).click();
     await expect(page).toHaveURL(/\/blog\/formatted-source-code\/$/);
 
     await expect(around(page).getByRole('link')).toHaveText([
-      '← PreviousHello, world!',
-      'Next →An interactive counter',
+      /^Previous\s*Hello, world!$/,
+      /^Next\s*An interactive counter$/,
     ]);
     await around(page)
       .getByRole('link', { name: /Previous/ })
