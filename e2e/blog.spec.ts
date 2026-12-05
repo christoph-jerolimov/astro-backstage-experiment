@@ -7,6 +7,11 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'app: the extension around everything',
+      'app/root: the router, the sign-in page and what is around the layout',
+      'app/layout: where the navigation and the content go',
+      'app/nav: from the pages of the app to a navigation',
+      'app/routes: the page for the current location',
       'EntityHeaderBlueprint (deprecated): the older way to replace a header',
       'The app skeleton: five extensions that every app has',
       'AddonBlueprint: addons for the documentation',

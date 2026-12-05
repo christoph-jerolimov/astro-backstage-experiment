@@ -203,14 +203,24 @@ The scaffolder plugin has four blueprints. The apps of these posts have the real
 | `scaffolder-template-outputs-blueprint` | `template-outputs/`     | A component for the output of the tasks of a template |
 
 TechDocs has one blueprint, and an extension that is created without one. The apps of these
-posts have the real `@backstage/plugin-techdocs`, with documentation from memory. The last
-post is about the extensions of the `app` plugin that have no blueprint either:
+posts have the real `@backstage/plugin-techdocs`, with documentation from memory:
 
-| Post                   | App in `src/backstage/` | The app shows                                                          |
-| :--------------------- | :---------------------- | :--------------------------------------------------------------------- |
-| `addon-blueprint`      | `techdocs-addons/`      | An addon above the documentation, and one that changes it              |
-| `techdocs-empty-state` | `techdocs-empty-state/` | An override for the tab of an entity without documentation             |
-| `app-skeleton`         | `app-skeleton/`         | The five extensions at the top of every app, read from the running app |
+| Post                   | App in `src/backstage/` | The app shows                                              |
+| :--------------------- | :---------------------- | :--------------------------------------------------------- |
+| `addon-blueprint`      | `techdocs-addons/`      | An addon above the documentation, and one that changes it  |
+| `techdocs-empty-state` | `techdocs-empty-state/` | An override for the tab of an entity without documentation |
+
+The five extensions at the top of every app have no blueprint either. One post shows them
+together, and each of them has its own post:
+
+| Post                   | App in `src/backstage/` | The app shows                                                     |
+| :--------------------- | :---------------------- | :---------------------------------------------------------------- |
+| `app-skeleton`         | `app-skeleton/`         | The five extensions and their inputs, read from the running app   |
+| `app-extension`        | `app-extension/`        | An override of `app`: a bar above the app and its sign-in page    |
+| `app-root-extension`   | `app-root/`             | A sign-in page, an element and a wrapper for the four inputs      |
+| `app-layout-extension` | `app-layout/`           | An override of `app/layout`: the navigation in a bar at the end   |
+| `app-nav-extension`    | `app-nav/`              | An override of `app/nav`: links to other sites next to the pages  |
+| `app-routes-extension` | `app-routes/`           | Redirects from the config of `app/routes`, and a path without one |
 
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
