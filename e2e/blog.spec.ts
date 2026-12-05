@@ -7,6 +7,8 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'AddonBlueprint: addons for the documentation',
+      'The TechDocs empty state: replacing an extension without a blueprint',
       'FormFieldBlueprint: fields for the forms of templates',
       'FormDecoratorBlueprint: add values and secrets to a template',
       'ScaffolderTemplateFilterBlueprint: which templates a viewer sees',

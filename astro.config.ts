@@ -31,6 +31,11 @@ export default defineConfig({
   },
   vite: {
     plugins: [tailwindcss(), backstageSvgUrls],
+    define: {
+      // The TechDocs plugin renders into its documentation with the `react-dom/client` of
+      // React 18, or with the `react-dom` of React 17. The build of a Backstage app sets this.
+      'process.env.HAS_REACT_DOM_CLIENT': 'true',
+    },
     resolve: {
       alias: {
         // The catalog plugin exports entities as CSV with a library that is written for
