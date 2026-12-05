@@ -24,7 +24,7 @@ test.describe('home page', () => {
     await expect(page).toHaveTitle('Hello, world!');
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, world!' })).toBeVisible();
 
-    await page.getByRole('link', { name: 'Astro Blog' }).click();
+    await page.getByRole('link', { name: 'Astro Backstage Blog' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
   });
 });

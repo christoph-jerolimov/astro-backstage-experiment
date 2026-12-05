@@ -8,7 +8,7 @@ const posts = (await getCollection('blog')).sort(
 );
 ---
 
-<Layout title="Astro Blog">
+<Layout title="Astro Backstage Blog">
   <h1 class="mb-8 text-4xl font-bold">Blog</h1>
   <ul class="space-y-8">
     {posts.map((post) => (

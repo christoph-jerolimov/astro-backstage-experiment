@@ -1,6 +1,8 @@
-# astro-backstage-experiment
+# Astro Backstage Experiment 🧪
 
-A simple blog built with [Astro](https://astro.build), Tailwind CSS, MDX and React. Everything is TypeScript.
+An experimental blog built with [Astro](https://astro.build), [Backstage](https://backstage.io),
+[MDX](https://mdxjs.com), [React](https://react.dev), [Tailwind CSS](https://tailwindcss.com),
+[TypeScript](https://www.typescriptlang.org) and [Playwright](https://playwright.dev).
 
 ## Commands
 
