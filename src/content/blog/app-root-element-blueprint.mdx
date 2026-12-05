@@ -1,0 +1,50 @@
+---
+title: 'AppRootElementBlueprint: elements outside of the layout'
+description: A banner that is rendered once for the whole app, next to its layout and on every page.
+pubDate: 2026-12-05T16:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import RootElementApp from '../../backstage/root-elements/RootElementApp.astro';
+import pluginSource from '../../backstage/root-elements/announcementsPlugin.tsx?raw';
+
+Some parts of a plugin don't belong to a page: a dialog that can be opened from everywhere, a
+listener for keyboard shortcuts, a banner. `AppRootElementBlueprint` from
+`@backstage/frontend-plugin-api` renders an element at the root of the app, outside of its
+layout:
+
+<AppFrame>
+  <RootElementApp />
+</AppFrame>
+
+The banner is above the header of the app, not in a page. Navigate to the archive page, it
+stays. Dismiss it and publish a new announcement.
+
+## One element for the app
+
+The blueprint has one parameter, the `element`. The app renders it once, as a sibling of its
+layout:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The element gets no props and has no children. What it shows comes from a utility API, the
+same one the publish page writes to. This is the usual split: a
+[utility API](../api-blueprint/) is the part of the feature that plugins talk to, the root
+element is the part that is rendered.
+
+Backstage itself works this way. The toasts and the dialogs of an app are root elements of the
+`app` plugin, plugins open them with the toast API and the dialog API.
+
+## Things to know
+
+- A root element is not a wrapper. For a provider around the app there is the
+  [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/).
+- The element is inside of the router and the API provider of the app, it can use `useApi`
+  and navigate.
+- Any plugin can provide root elements. An error in one of them is reported to the error API
+  of the app, the app itself keeps running.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

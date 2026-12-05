@@ -1,0 +1,103 @@
+---
+title: 'Your own extension blueprint'
+description: A dashboard with an extension point and a blueprint for its widgets, and plugins that extend it.
+pubDate: 2026-12-05T19:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import DashboardApp from '../../backstage/dashboard/DashboardApp.astro';
+import ConfiguredDashboardApp from '../../backstage/dashboard/ConfiguredDashboardApp.astro';
+import blueprintSource from '../../backstage/dashboard/DashboardWidgetBlueprint.tsx?raw';
+import dashboardSource from '../../backstage/dashboard/dashboardPlugin.tsx?raw';
+import widgetsSource from '../../backstage/dashboard/widgetPlugins.tsx?raw';
+
+The blueprints of Backstage are not special. `PageBlueprint` and all the others are created
+with `createExtensionBlueprint`, a function that every plugin can use. A plugin that wants to
+be extended by other plugins does the same as the framework: it defines an extension point,
+and a blueprint for the extensions that attach to it.
+
+This app has a dashboard plugin. The cards on its page are extensions, two of them from
+other plugins:
+
+<AppFrame>
+  <DashboardApp />
+</AppFrame>
+
+## The blueprint
+
+A blueprint is a template for extensions. It defines everything that all widgets have in
+common, and leaves the rest to its parameters:
+
+<Code code={blueprintSource} lang="tsx" themes={codeThemes} />
+
+The parts of the blueprint:
+
+- **`kind`** is the first part of the ID of all extensions that are made with it.
+- **`attachTo`** is the parent of these extensions, and the input of the parent they attach
+  to.
+- **`output`** is the data of an extension, described with data refs. The parent can only read
+  what is listed here. `coreExtensionData.reactElement` is a data ref of the framework, the
+  data ref for the title and the width is defined above the blueprint.
+- **`configSchema`** describes the config of the extensions, with a schema for each key.
+- **`factory`** creates the output from the parameters and the config.
+
+## The extension point
+
+The other half is the parent. The page of the dashboard is made with `PageBlueprint`, and
+`makeWithOverrides` gives it what a regular page doesn't have, an input for widgets:
+
+<Code code={dashboardSource} lang="tsx" themes={codeThemes} />
+
+The page gets the widgets as a list. It doesn't know which plugins they are from, and there is
+no registry and no context. The app resolves the extensions and their inputs before it
+renders anything.
+
+## Plugins that extend the dashboard
+
+For the other plugins, the dashboard is one more blueprint:
+
+<Code code={widgetsSource} lang="tsx" themes={codeThemes} />
+
+A widget is an extension of the plugin that provides it. The deployments widget uses the
+utility API of the deployments plugin, and an error in it is reported for that plugin. The
+dashboard plugin has a list of deployments on its page without a dependency on the
+deployments plugin. It works in the other direction as well: remove the on-call plugin from
+the app, and its card is gone.
+
+## The app can configure it
+
+Because the widgets are extensions, an app can change them in its config. This is the same
+app with these lines in its `app-config.yaml`:
+
+```yaml
+app:
+  extensions:
+    - dashboard-widget:on-call:
+        config:
+          title: Who to call
+          wide: true
+    - dashboard-widget:dashboard/welcome: false
+```
+
+<AppFrame>
+  <ConfiguredDashboardApp />
+</AppFrame>
+
+The on-call widget has a new title and fills the row, both from the `configSchema` of the
+blueprint. It is also the first widget now, because extensions with config are sorted before
+the others. The welcome widget is turned off.
+
+## Things to know
+
+- A blueprint is part of the API of a plugin. Plugins usually export it from a separate
+  library package, like `@backstage/plugin-catalog-react` for the catalog, so that other
+  plugins don't depend on the plugin itself.
+- The data refs are the contract between the extensions and their parent. `dataRefs` makes the
+  ones of a blueprint available to the parent, as in `DashboardWidgetBlueprint.dataRefs.widget`.
+- Without a blueprint, an extension is created with `createExtension`. It takes the same
+  options, and a factory without parameters.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

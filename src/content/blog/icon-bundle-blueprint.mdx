@@ -1,0 +1,53 @@
+---
+title: 'IconBundleBlueprint: icons by key'
+description: An app with a bundle of icons that plugins look up by their key.
+pubDate: 2026-12-05T14:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import IconsApp from '../../backstage/icons/IconsApp.astro';
+import moduleSource from '../../backstage/icons/teamIconsModule.tsx?raw';
+import pluginSource from '../../backstage/icons/teamsPlugin.tsx?raw';
+
+Most icons in a plugin are imported and rendered like any other component. That doesn't work
+when the icon is named by data: the kind of an entity in the catalog, or a link with an
+`icon: dashboard` in a YAML file. For these, a Backstage app has a set of icons with a key
+each. `IconBundleBlueprint` from `@backstage/plugin-app-react` adds icons to that set:
+
+<AppFrame>
+  <IconsApp />
+</AppFrame>
+
+## The bundle
+
+A bundle is an object with icon elements. The blueprint can only be used for the `app`
+plugin, the bundle is installed with a module:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The second page of the app lists all icons of the app. Most of them come with the app, three
+are from the bundle, and `kind:api` is the icon of the bundle instead of the one of the app.
+
+## The lookup
+
+The plugin doesn't import the bundle. It asks the icons API of the app for a key, and gets an
+element or `undefined`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+There is no icon with the key `team:security`. The plugin has to expect that, a key is only a
+string, and the bundle with its icon might not be installed.
+
+## Things to know
+
+- The icons of all bundles end up in one set. A later bundle replaces icons of an earlier one
+  with the same key.
+- Icons are elements, as in `<RiPaletteLine />`, and not components. They are expected to be
+  24 pixels wide and high.
+- The icon of a page or a plugin is not a key. It is passed as an element to the
+  [PageBlueprint](../page-blueprint/).
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

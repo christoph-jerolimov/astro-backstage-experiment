@@ -1,0 +1,50 @@
+---
+title: 'PluginWrapperBlueprint: a provider around a plugin'
+description: A React context for all extensions of a plugin, with state that is shared between its pages.
+pubDate: 2026-12-05T17:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PluginWrapperApp from '../../backstage/plugin-wrapper/PluginWrapperApp.astro';
+import pluginSource from '../../backstage/plugin-wrapper/bookmarksPlugin.tsx?raw';
+
+In the new frontend system a plugin has no root component. Its pages, its header actions and
+its other extensions are rendered by the app, in different places. A provider around "the
+plugin" has to be around each of them. `PluginWrapperBlueprint` from
+`@backstage/frontend-plugin-api` does that:
+
+<AppFrame>
+  <PluginWrapperApp />
+</AppFrame>
+
+Bookmark a guide: the count in the header changes, and the bookmarks page lists it. All three
+get the bookmarks from the same React context.
+
+## A component and a hook
+
+The loader of the blueprint returns two things. The `component` is rendered around every
+extension of the plugin. `useWrapperValue` is a hook that creates the value for it:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The hook is the important part. The component is rendered once for every extension, so state
+in the component itself would exist once for the page and once for the header action. The app
+calls the hook in a single place instead, and passes its value to all instances of the
+component. The bookmarks are kept there, in a plain `useState`.
+
+Without `useWrapperValue` the wrapper is only a component with children. That is enough for
+providers that don't have state of their own.
+
+## Things to know
+
+- The wrapper belongs to the plugin that provides its extension. A module for another plugin
+  can wrap the extensions of that plugin.
+- The hook is not called before an extension of the plugin is rendered.
+- State that is needed outside of React, or in other plugins, is better kept in a
+  [utility API](../api-blueprint/). A typical use of a wrapper is the provider of a library,
+  like a query client.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

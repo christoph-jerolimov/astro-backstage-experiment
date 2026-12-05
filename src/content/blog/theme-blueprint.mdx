@@ -1,0 +1,56 @@
+---
+title: 'ThemeBlueprint: themes for the app'
+description: An app that replaces the light and the dark theme of Backstage with its own.
+pubDate: 2026-12-05T14:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ThemesApp from '../../backstage/themes/ThemesApp.astro';
+import moduleSource from '../../backstage/themes/brandThemesModule.tsx?raw';
+
+A Backstage app comes with a light and a dark theme. Themes are extensions, created with
+`ThemeBlueprint` from `@backstage/plugin-app-react`: an app can add themes, and replace the
+ones it comes with.
+
+This app replaces both. Switch the theme of the blog with the button at the top of the page:
+
+<AppFrame>
+  <ThemesApp />
+</AppFrame>
+
+## What a theme is
+
+A theme is an object with an `id`, a `title`, a `variant` and a `Provider`. The provider is a
+React component that is rendered around the whole app, it is the part that changes how the
+app looks:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The components of this app are from Backstage UI, which is styled with CSS variables. The
+providers set the `data-theme-mode` attribute for the light or the dark values of all
+variables, and replace a few of them. For components that are built with Material UI, a
+provider would render the `UnifiedThemeProvider` of `@backstage/theme` with a Material UI
+theme instead, or both.
+
+## Which theme is used
+
+The app uses the theme the user selected. The theme API stores the ID of that theme, plugins
+like the user settings plugin call it. Without a selection, the app looks at the color scheme
+of the system and takes the first theme with a matching `variant`.
+
+The two themes of this post keep the IDs `light` and `dark`. The theme toggle of this blog
+stores one of these two values where the theme API finds it, so the apps in all posts follow
+the blog. In this app the selection finds the themes "Sunrise" and "Midnight".
+
+## Things to know
+
+- The blueprint can only be used for the `app` plugin, in a module.
+- The extensions of the default themes are `theme:app/light` and `theme:app/dark`. A theme
+  with another name is added to the app, the config can turn the default themes off.
+- The provider of this post styles one element. A provider that sets attributes or styles on
+  the `body`, as the default themes do, assumes that the app owns the page.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

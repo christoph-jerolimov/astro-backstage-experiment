@@ -1,0 +1,10 @@
+---
+// See GreeterApp.astro for why MDX files import this wrapper and not the React component.
+import NavContentApp from './NavContentApp.tsx';
+---
+
+<NavContentApp client:only="react">
+  <p slot="fallback" class="p-4 text-sm text-slate-500 dark:text-slate-400">
+    Loading the Navigation app…
+  </p>
+</NavContentApp>

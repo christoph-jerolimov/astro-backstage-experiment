@@ -1,6 +1,7 @@
 import { ConfigReader } from '@backstage/config';
 import { createApp } from '@backstage/frontend-defaults';
 import type { FrontendFeature } from '@backstage/frontend-plugin-api';
+import type { JsonValue } from '@backstage/types';
 import { useEffect, useState, type JSX } from 'react';
 import { EMBEDDED_APP_ATTRIBUTE, installBackstageUiStyles } from './backstageUiStyles';
 import { embeddedAppModule } from './embeddedAppModule';
@@ -10,7 +11,14 @@ export interface EmbeddedBackstageAppProps {
   title: string;
   /** The plugins and modules of the app. Keep the array stable between renders. */
   features: FrontendFeature[];
+  /**
+   * Entries for `app.extensions`, the part of the `app-config.yaml` that enables, disables and
+   * configures extensions. Keep the array stable between renders.
+   */
+  extensions?: JsonValue[];
 }
+
+const noExtensions: JsonValue[] = [];
 
 /**
  * Renders a complete Backstage app, built with the new frontend system, into the place where
@@ -19,7 +27,11 @@ export interface EmbeddedBackstageAppProps {
  *
  * The app only runs in the browser, in Astro it needs the `client:only="react"` directive.
  */
-export default function EmbeddedBackstageApp({ title, features }: EmbeddedBackstageAppProps) {
+export default function EmbeddedBackstageApp({
+  title,
+  features,
+  extensions = noExtensions,
+}: EmbeddedBackstageAppProps) {
   const [root, setRoot] = useState<JSX.Element>();
 
   useEffect(() => {
@@ -33,8 +45,9 @@ export default function EmbeddedBackstageApp({ title, features }: EmbeddedBackst
             app: {
               title,
               baseUrl: window.location.origin,
-              // Without a sign-in page everybody is a guest.
-              extensions: [{ 'sign-in-page:app': false }],
+              // Without a sign-in page everybody is a guest. Later entries win, an app can
+              // turn the sign-in page on again.
+              extensions: [{ 'sign-in-page:app': false }, ...extensions],
             },
             backend: { baseUrl: window.location.origin },
           }),
@@ -42,7 +55,7 @@ export default function EmbeddedBackstageApp({ title, features }: EmbeddedBackst
       },
     });
     setRoot(app.createRoot());
-  }, [title, features]);
+  }, [title, features, extensions]);
 
   // `isolation` keeps the z-indexes that are used in the app from leaking into the page.
   return (

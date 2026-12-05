@@ -1,0 +1,56 @@
+---
+title: 'PluginHeaderActionBlueprint: actions in the header of a plugin'
+description: Buttons in the header of every page of a plugin, one of them added by a module.
+pubDate: 2026-12-05T18:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import HeaderActionsApp from '../../backstage/header-actions/HeaderActionsApp.astro';
+import pluginSource from '../../backstage/header-actions/buildsPlugin.tsx?raw';
+
+The header of a page has room for actions on its right side. An action that is created with
+`PluginHeaderActionBlueprint` from `@backstage/frontend-plugin-api` is not added to one page,
+but to all pages of its plugin:
+
+<AppFrame>
+  <HeaderActionsApp />
+</AppFrame>
+
+Trigger a build and switch to the statistics page: the buttons are there as well, and both
+pages show the new build.
+
+## An action is an extension
+
+The blueprint has a single parameter, a `loader` that returns a React element. The element can
+be anything, and it can use the utility APIs of the app. The two buttons and the two pages of
+this app all share the builds API:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Actions from a module
+
+The plugin of an action is the plugin that provides its extension. This is why the second
+button is in a module for the builds plugin: an extension in a module becomes a part of that
+plugin, and its action shows up on the pages of that plugin.
+
+An app can use this to add its own actions to the pages of a plugin that it installs from npm,
+for example a link to an internal runbook. And like every extension, an action can be turned
+off in the app config:
+
+```yaml
+app:
+  extensions:
+    - plugin-header-action:builds/cancel: false
+```
+
+## Things to know
+
+- The actions are in the order of their extensions.
+- A page with `noHeader` has no header, and no actions.
+- An error in an action is reported to the error API of the app. The rest of the header stays
+  as it is.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

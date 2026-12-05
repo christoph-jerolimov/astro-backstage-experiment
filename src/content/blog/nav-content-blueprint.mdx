@@ -1,0 +1,61 @@
+---
+title: 'NavContentBlueprint: your own navigation'
+description: A navigation component that places two pages by hand and takes all others as they come.
+pubDate: 2026-12-05T16:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import NavContentApp from '../../backstage/nav-content/NavContentApp.astro';
+import moduleSource from '../../backstage/nav-content/portalNavModule.tsx?raw';
+import pluginsSource from '../../backstage/nav-content/portalPlugins.tsx?raw';
+
+A Backstage app builds its navigation from its pages: every page with a route ref and an icon
+gets an item. The default is a sidebar with all items in the order of the plugins. An app that
+wants more control replaces the content of the navigation with `NavContentBlueprint` from
+`@backstage/plugin-app-react`.
+
+This app has five plugins with one page each:
+
+<AppFrame>
+  <NavContentApp />
+</AppFrame>
+
+The home page is on the left and the settings page on the right, both only with their icon.
+The pages between them are sorted by their title.
+
+## Take and rest
+
+The component of the blueprint gets the items as `navItems`, a collection with two methods.
+`take` removes an item with the ID of its page extension from the collection and returns it.
+`rest` returns all items that were not taken:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+An item has the `href`, the `title` and the `icon` of its page, and the `node` of the page
+extension in the app. `withComponent` is a shortcut for collections that are rendered with a
+single component: its `take` and `rest` return elements instead of items.
+
+The navigation knows two pages by name. All other pages still get an item, also the pages of
+plugins that are installed later. That is the idea of `rest`: a navigation with a fixed list
+of links would have to change with every new plugin.
+
+## The plugins
+
+The plugins are in an order that no navigation would choose. It doesn't matter:
+
+<Code code={pluginsSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The blueprint can only be used for the `app` plugin, in a module, and an app has only one
+  navigation.
+- `take` returns `undefined` for a page that is not installed or turned off.
+- The component decides how the items look, but not where the navigation is. That is the job
+  of the layout of the app. The apps in this blog have a layout with the navigation in the
+  header, and a module that uses this blueprint for a row of links. The module of this post
+  replaces it.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).
