@@ -1,155 +1,103 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-const POST = '/blog/backstage-apps/';
+const postUrl = '/blog/inline-backstage-apps/';
 
-function apps(page: Page) {
-  const todo = page.locator('[data-backstage-app="Todo app"]');
-  return {
-    greeter: page.locator('[data-backstage-app="Greeter app"]'),
-    todo,
-    todos: todo.getByRole('list', { name: 'Todos' }).getByRole('listitem'),
-  };
-}
-
-/** The styles of the blog that a Backstage app could change. */
-async function blogStyles(page: Page) {
-  return page.evaluate(() => {
-    const read = (selector: string) => {
-      const style = getComputedStyle(document.querySelector(selector)!);
-      return [
-        style.fontFamily,
-        style.fontSize,
-        style.fontWeight,
-        style.lineHeight,
-        style.color,
-        style.backgroundColor,
-        style.margin,
-        style.textDecorationLine,
-      ].join(' | ');
-    };
-    return {
-      html: read('html'),
-      body: read('body'),
-      headerLink: read('header a'),
-      title: read('article h1'),
-      footer: read('footer'),
-    };
-  });
-}
-
-test.describe('post with two backstage apps', () => {
+test.describe('post with two inline backstage apps', () => {
   test('renders both apps between the text of the post', async ({ page }) => {
-    await page.goto(POST);
-    const { greeter, todo, todos } = apps(page);
-
-    await expect(greeter.getByText('Greeter app')).toBeVisible();
-    await expect(greeter.getByRole('status')).toHaveText('Hello, stranger!');
-    await expect(todo.getByText('Todo app')).toBeVisible();
-    await expect(todos).toHaveText(['Write a blog post', 'Embed a Backstage app']);
-
-    // Every app lists the pages of its own plugin.
-    await expect(
-      greeter.getByRole('navigation', { name: 'App navigation' }).getByRole('link'),
-    ).toHaveText(['Greeter', 'About']);
-    await expect(
-      todo.getByRole('navigation', { name: 'App navigation' }).getByRole('link'),
-    ).toHaveText(['Todos', 'Summary']);
-
-    // The apps are inline, the post continues after the last one.
-    const lastParagraph = page.locator('article > p').last();
-    const todoBox = (await todo.boundingBox())!;
-    const paragraphBox = (await lastParagraph.boundingBox())!;
-    expect(paragraphBox.y).toBeGreaterThan(todoBox.y + todoBox.height);
-  });
-
-  test('greeter page uses the utility api of its plugin', async ({ page }) => {
-    await page.goto(POST);
-    const { greeter } = apps(page);
-
-    await greeter.getByLabel('Your name').fill('Ada');
-    await expect(greeter.getByRole('status')).toHaveText('Hello, Ada!');
-  });
-
-  test('todos survive the navigation between the pages of the app', async ({ page }) => {
-    await page.goto(POST);
-    const { todo, todos } = apps(page);
-
-    await todo.getByText('Write a blog post').click();
-    await todo.getByLabel('New todo').fill('Merge the pull request');
-    await todo.getByRole('button', { name: 'Add' }).click();
-    await expect(todos).toHaveCount(3);
-
-    await todo
-      .getByRole('navigation', { name: 'App navigation' })
-      .getByRole('link', { name: 'Summary' })
-      .click();
-    await expect(todo.getByRole('status')).toHaveText('1 of 3 todos are done.');
-
-    await todo
-      .getByRole('navigation', { name: 'App navigation' })
-      .getByRole('link', { name: 'Todos' })
-      .click();
-    await expect(todo.getByRole('checkbox', { name: 'Write a blog post' })).toBeChecked();
-    await expect(todo.getByRole('checkbox', { name: 'Merge the pull request' })).not.toBeChecked();
-  });
-
-  test('apps navigate independently and leave the url of the post alone', async ({ page }) => {
-    await page.goto(POST);
-    const { greeter, todo, todos } = apps(page);
-    const historyLength = await page.evaluate(() => window.history.length);
-
-    await greeter
-      .getByRole('navigation', { name: 'App navigation' })
-      .getByRole('link', { name: 'About' })
-      .click();
-    await expect(greeter.getByText('This page is rendered by the app at /about.')).toBeVisible();
-    await expect(greeter.getByRole('link', { name: 'About' }).first()).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-
-    // The other app is still on its first page.
-    await expect(todos).toHaveCount(2);
-    await expect(todo.getByRole('link', { name: 'Todos' }).first()).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-
-    await todo
-      .getByRole('navigation', { name: 'App navigation' })
-      .getByRole('link', { name: 'Summary' })
-      .click();
-    await expect(todo.getByRole('status')).toHaveText('0 of 2 todos are done.');
-    await expect(greeter.getByText('This page is rendered by the app at /about.')).toBeVisible();
-
-    await expect(page).toHaveURL(new RegExp(`${POST}$`));
-    await expect(page).toHaveTitle('Two tiny Backstage apps');
-    expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
-  });
-
-  test('apps do not change the styles of the blog', async ({ page }) => {
-    await page.goto('/blog/hello-world/');
-    const expected = await blogStyles(page);
-
-    await page.goto(POST);
-    await expect(apps(page).todos).toHaveCount(2);
-    expect(await blogStyles(page)).toEqual(expected);
-  });
-
-  test('other posts do not load backstage', async ({ page }) => {
-    const scripts: string[] = [];
-    page.on('request', (request) => {
-      if (request.resourceType() === 'script') {
-        scripts.push(new URL(request.url()).pathname);
-      }
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(String(error)));
+    page.on('console', (message) => {
+      // The blog has no favicon, the browser logs the failed request as an error.
+      const isFavicon = message.location().url.endsWith('/favicon.ico');
+      if (message.type() === 'error' && !isFavicon) errors.push(message.text());
     });
 
-    await page.goto('/blog/interactive-counter/');
-    await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
-    await page.waitForLoadState('networkidle');
+    await page.goto(postUrl);
 
-    expect(scripts.filter((script) => /Backstage|GreeterApp|TodoApp/i.test(script))).toEqual([]);
-    await expect(page.locator('#backstage-ui-styles')).toHaveCount(0);
-    await expect(page.locator('body')).not.toHaveAttribute('data-theme-mode');
+    const apps = page.locator('[data-backstage-app]');
+    await expect(apps).toHaveCount(2);
+    await expect(apps.nth(0).getByText('Welcome to First app!')).toBeVisible();
+    // The apps are only loaded once they are scrolled into view.
+    await apps.nth(1).scrollIntoViewIfNeeded();
+    await expect(apps.nth(1).getByText('orders-api')).toBeVisible();
+
+    // The text of the post is still there, before, between and after the apps.
+    await expect(page.getByText('Backstage is a framework')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'A second app' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test('apps navigate independently and leave the browser url alone', async ({ page }) => {
+    await page.goto(postUrl);
+
+    const first = page.locator('[data-backstage-app]').nth(0);
+    const second = page.locator('[data-backstage-app]').nth(1);
+    await expect(first.getByText('Welcome to First app!')).toBeVisible();
+    await second.scrollIntoViewIfNeeded();
+    await expect(second.getByText('orders-api')).toBeVisible();
+
+    // Navigate the first app with the button on its home page.
+    await first.getByRole('link', { name: 'Browse components' }).click();
+    await expect(first.getByText('design-system')).toBeVisible();
+    await expect(first.getByText('Welcome to First app!')).toBeHidden();
+
+    // Navigate the second app with its sidebar.
+    await second.getByRole('link', { name: 'Home' }).first().click();
+    await expect(second.getByText('Welcome to Second app!')).toBeVisible();
+    await expect(second.getByText('It is currently at /.')).toBeVisible();
+
+    // The first app did not follow the second one.
+    await expect(first.getByText('design-system')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${postUrl}$`));
+  });
+
+  test('the sidebar stays inside of the box of its app', async ({ page }) => {
+    await page.goto(postUrl);
+
+    for (const app of await page.locator('[data-backstage-app]').all()) {
+      await app.scrollIntoViewIfNeeded();
+      const sidebarLink = app.getByRole('link', { name: 'Components' }).first();
+      await expect(sidebarLink).toBeVisible();
+
+      const box = (await app.boundingBox())!;
+      const link = (await sidebarLink.boundingBox())!;
+      expect(link.x).toBeGreaterThanOrEqual(box.x);
+      expect(link.y).toBeGreaterThanOrEqual(box.y);
+      expect(link.y + link.height).toBeLessThanOrEqual(box.y + box.height);
+    }
+  });
+
+  test('the apps do not change the styles of the blog', async ({ page }) => {
+    const pageStyles = () =>
+      page.evaluate(() => {
+        const style = (selector: string) => {
+          const { fontFamily, fontSize, color, backgroundColor } = getComputedStyle(
+            document.querySelector(selector)!,
+          );
+          return { fontFamily, fontSize, color, backgroundColor };
+        };
+        return { html: style('html'), body: style('body'), header: style('header a') };
+      });
+
+    await page.goto('/blog/hello-world/');
+    const expected = await pageStyles();
+
+    await page.goto(postUrl);
+    await expect(page.getByText('Welcome to First app!')).toBeVisible();
+    expect(await pageStyles()).toEqual(expected);
+  });
+
+  test('going back in the browser leaves the post', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /Two Backstage apps/ }).click();
+
+    const first = page.locator('[data-backstage-app]').nth(0);
+    await first.getByRole('link', { name: 'Browse components' }).click();
+    await expect(first.getByText('design-system')).toBeVisible();
+
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
   });
 });
