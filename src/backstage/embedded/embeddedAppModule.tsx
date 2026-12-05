@@ -73,12 +73,14 @@ const embeddedLayout = createExtension({
 
 function EmbeddedNav({ navItems }: NavContentComponentProps) {
   const { pathname } = useAppLocation();
+  // The extensions that render the current location. A page with sub-pages is among them for
+  // the paths of all its sub-pages.
+  const { matches } = useApi(coreApis.routeResolution).resolvePath({ pathname });
   return (
     <nav aria-label="App navigation">
       <Flex gap="1">
         {navItems.rest().map((item) => {
-          const active =
-            item.href === '/' ? pathname === '/' : `${pathname}/`.startsWith(`${item.href}/`);
+          const active = matches.some((match) => match.node === item.node);
           return (
             <ButtonLink
               key={item.node.spec.id}

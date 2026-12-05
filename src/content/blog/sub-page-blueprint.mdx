@@ -1,0 +1,53 @@
+---
+title: 'SubPageBlueprint: tabs in the header of a page'
+description: A page that gets its tabs from sub-page extensions, one of them from another plugin.
+pubDate: 2026-12-05T18:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import SubPagesApp from '../../backstage/sub-pages/SubPagesApp.astro';
+import settingsSource from '../../backstage/sub-pages/settingsPlugin.tsx?raw';
+import billingSource from '../../backstage/sub-pages/billingPlugin.tsx?raw';
+
+A page with tabs used to be a component with a router in it. With `SubPageBlueprint` from
+`@backstage/frontend-plugin-api` every tab is an extension:
+
+<AppFrame>
+  <SubPagesApp />
+</AppFrame>
+
+Every tab has its own path. The app opens at `/`, the path of the settings page, and the page
+sends it on to its first sub-page.
+
+## A page without content
+
+The settings page has no `loader`. A page like this renders the sub-pages that are attached to
+it as tabs in its header, and the selected one below:
+
+<Code code={settingsSource} lang="tsx" themes={codeThemes} />
+
+The sub-pages don't say where they belong. A sub-page attaches to the page of its own plugin,
+the extension with the ID `page:settings` here.
+
+## A tab from another plugin
+
+The third tab is not part of the settings plugin. The billing plugin attaches it to the
+`pages` input of the settings page:
+
+<Code code={billingSource} lang="tsx" themes={codeThemes} />
+
+This is the extension point that the settings page gets for free: any plugin of the app can
+add a tab to it, and the app can turn single tabs off or change their titles and paths in its
+config. The tab is still an extension of the billing plugin. When it fails, the error is
+reported for the billing plugin, and the other tabs keep working.
+
+## Things to know
+
+- The path of a sub-page is relative to its page and has no leading slash.
+- The tabs are in the order of their extensions. The app config can change it.
+- A page with a `loader` ignores its sub-pages.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

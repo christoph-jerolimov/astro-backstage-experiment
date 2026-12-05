@@ -1,0 +1,68 @@
+---
+title: 'ApiBlueprint: utility APIs and how to replace them'
+description: A utility API that depends on another one, and a module that replaces one of them without a change to the plugin.
+pubDate: 2026-12-05T17:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import MetricTripsApp from '../../backstage/apis/MetricTripsApp.astro';
+import ImperialTripsApp from '../../backstage/apis/ImperialTripsApp.astro';
+import apiSource from '../../backstage/apis/tripsApi.ts?raw';
+import pluginSource from '../../backstage/apis/tripsPlugin.tsx?raw';
+
+Utility APIs are the services of a Backstage app: objects that are created once per app and
+shared by all components. A plugin provides one with `ApiBlueprint` from
+`@backstage/frontend-plugin-api`.
+
+This app has a plugin with two utility APIs. The trips API knows the trips, the distance API
+formats a distance:
+
+<AppFrame>
+  <MetricTripsApp />
+</AppFrame>
+
+## Refs, factories and dependencies
+
+A utility API has three parts. The **API ref** is its key: an ID and a TypeScript type, but no
+code. The **implementation** is any object of that type. The **factory** connects the two, it
+is the parameter of the blueprint.
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+The factory of the trips API declares the distance API in its `deps`. The app creates the
+APIs in the right order and passes the implementations to the factory. Components ask for an
+API with `useApi`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Replacing an API
+
+The page doesn't know the implementation of the trips API, and the trips API doesn't know the
+implementation of the distance API. This app has the same plugin, and the module from the end
+of the file:
+
+<AppFrame>
+  <ImperialTripsApp />
+</AppFrame>
+
+The extension of the module is of the same kind, for the same plugin and has the same name.
+It has the same ID as the distance API of the plugin, `api:trips/distance`, and replaces it.
+The trips API of the plugin now gets the implementation of the module.
+
+This is how an app adapts a plugin: with another backend, another storage, or a fake for a
+test. It is also how the apps in this blog are embedded in a post, they replace the app
+history API of the framework with one that keeps the location in memory.
+
+## Things to know
+
+- The `pluginId` of an API ref names the owner of the API. When two plugins provide the same
+  API, the app keeps the one of the owner and reports a conflict. To replace an API, use a
+  module for the plugin that owns it.
+- An API is created when it is used for the first time.
+- `params` is a function for this blueprint. The `defineParams` callback is what infers the
+  types of the dependencies.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

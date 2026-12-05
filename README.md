@@ -110,12 +110,26 @@ default app shell.
 src/backstage/
 ├── embedded/         EmbeddedBackstageApp, creates an app that can live inside a page
 ├── greeter/          App with a plugin that has two pages and a utility API
-└── todos/            App with a plugin that keeps its state in a utility API
+├── todos/            App with a plugin that keeps its state in a utility API
+└── …                 The apps of the posts about the extension blueprints, see below
 ```
 
 To add an app, create a plugin with `createFrontendPlugin`, pass it to `EmbeddedBackstageApp`
 and wrap that component in an `.astro` file, see `src/backstage/greeter`. Posts import the
-`.astro` file.
+`.astro` file and render it in an `AppFrame`:
+
+```mdx
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import GreeterApp from '../../backstage/greeter/GreeterApp.astro';
+
+<AppFrame>
+  <GreeterApp />
+</AppFrame>
+```
+
+`EmbeddedBackstageApp` takes the plugins and modules of the app as `features`, and optionally
+`extensions`: the entries that a regular Backstage app has under `app.extensions` in its
+`app-config.yaml`, to turn extensions on and off and to configure them.
 
 Things to know:
 
@@ -127,6 +141,34 @@ Things to know:
 - `EmbeddedBackstageApp` adds the Backstage UI styles to the page when the first app starts,
   with the `html` and `body` rules pointed at the apps. It doesn't need
   `src/components/backstage/styles.css`.
+
+## Posts about the extension blueprints
+
+The post `extension-blueprints.mdx` lists the extension blueprints of the new frontend system.
+Every blueprint has a post with a running app and the code of that app:
+
+| Post                                 | App in `src/backstage/` | The app shows                                               |
+| :----------------------------------- | :---------------------- | :---------------------------------------------------------- |
+| `page-blueprint`                     | `pages/`                | Route refs, a path parameter, a path from the config        |
+| `sub-page-blueprint`                 | `sub-pages/`            | A page with tabs, one of them from another plugin           |
+| `plugin-header-action-blueprint`     | `header-actions/`       | Actions on all pages of a plugin, one of them in a module   |
+| `plugin-wrapper-blueprint`           | `plugin-wrapper/`       | State that is shared by the extensions of a plugin          |
+| `api-blueprint`                      | `apis/`                 | A utility API with a dependency, replaced by a module       |
+| `app-root-element-blueprint`         | `root-elements/`        | A banner outside of the layout                              |
+| `nav-content-blueprint`              | `nav-content/`          | A navigation that picks pages with `take` and `rest`        |
+| `app-root-wrapper-blueprint`         | `root-wrapper/`         | A context for all plugins of the app                        |
+| `swappable-component-blueprint`      | `swappable-components/` | Replaced progress, error and not found components           |
+| `theme-blueprint`                    | `themes/`               | Replaced light and dark themes                              |
+| `icon-bundle-blueprint`              | `icons/`                | Icons that are looked up by their key                       |
+| `translation-blueprint`              | `translations/`         | A second language and a replaced message                    |
+| `sign-in-page-blueprint`             | `sign-in/`              | A sign-in page and the identity of the user                 |
+| `analytics-implementation-blueprint` | `analytics/`            | An analytics implementation that lists the events it gets   |
+| `custom-extension-blueprint`         | `dashboard/`            | An own blueprint and extension point, used by other plugins |
+
+The posts show the source files of their apps, imported with `?raw`. A change to one of these
+files changes the screenshots of its post.
+
+`e2e/blueprints.spec.ts` tests the apps of these posts.
 
 ## CI and publishing
 

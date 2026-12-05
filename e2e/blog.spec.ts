@@ -7,6 +7,22 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'The extension blueprints of the new frontend system',
+      'Your own extension blueprint',
+      'PageBlueprint: pages and their routes',
+      'SubPageBlueprint: tabs in the header of a page',
+      'PluginHeaderActionBlueprint: actions in the header of a plugin',
+      'PluginWrapperBlueprint: a provider around a plugin',
+      'ApiBlueprint: utility APIs and how to replace them',
+      'AppRootElementBlueprint: elements outside of the layout',
+      'NavContentBlueprint: your own navigation',
+      'AppRootWrapperBlueprint: a provider around the app',
+      'SwappableComponentBlueprint: replace components of the app',
+      'ThemeBlueprint: themes for the app',
+      'IconBundleBlueprint: icons by key',
+      'TranslationBlueprint: languages and other words',
+      'SignInPageBlueprint: your own sign-in page',
+      'AnalyticsImplementationBlueprint: where the events go',
       'Two tiny Backstage apps',
       'Two Backstage apps in one blog post',
       'A temperature converter',
@@ -100,7 +116,13 @@ test.describe('mdx posts with inline tsx demos', () => {
 test.describe('fonts', () => {
   // The stylesheet of Backstage UI styles the whole page, the posts with embedded Backstage
   // apps must look like the other posts.
-  const posts = ['interactive-counter', 'inline-backstage-apps', 'backstage-apps'];
+  const posts = [
+    'interactive-counter',
+    'inline-backstage-apps',
+    'backstage-apps',
+    'custom-extension-blueprint',
+    'theme-blueprint',
+  ];
 
   for (const post of posts) {
     test(`${post} uses the fonts of the blog`, async ({ page }) => {

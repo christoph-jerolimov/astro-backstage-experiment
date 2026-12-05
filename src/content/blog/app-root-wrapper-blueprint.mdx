@@ -1,0 +1,56 @@
+---
+title: 'AppRootWrapperBlueprint: a provider around the app'
+description: A React context for all plugins of an app, from a component that wraps the whole layout.
+pubDate: 2026-12-05T15:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import RootWrapperApp from '../../backstage/root-wrapper/RootWrapperApp.astro';
+import moduleSource from '../../backstage/root-wrapper/readOnlyModeModule.tsx?raw';
+import pluginSource from '../../backstage/root-wrapper/notesPlugin.tsx?raw';
+
+An app that needs a React provider around everything, for a library or for a context of its
+own, installs it with `AppRootWrapperBlueprint` from `@backstage/plugin-app-react`. The
+component of the blueprint is rendered around the layout of the app, with the navigation and
+all pages as its children.
+
+This app has a read-only mode. Turn it on on the mode page, and go back to the note:
+
+<AppFrame>
+  <RootWrapperApp />
+</AppFrame>
+
+## The wrapper
+
+The provider keeps the state of the mode, provides it as a context, and renders a banner above
+its children:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The blueprint can only be used for the `app` plugin. The provider is not installed as a
+plugin, but with a module for the `app` plugin.
+
+## The plugins
+
+Both pages of the notes plugin read the context with a hook. They don't depend on the module,
+only on the context:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The context has a default value. In an app without the module the hook still works, and the
+note can always be changed.
+
+## Which blueprint for which provider?
+
+- Around the whole app, installed by the app: `AppRootWrapperBlueprint`.
+- Around the extensions of one plugin, installed by the plugin:
+  [PluginWrapperBlueprint](../plugin-wrapper-blueprint/).
+- Something that is rendered once, but has no children:
+  [AppRootElementBlueprint](../app-root-element-blueprint/).
+
+For state that is not tied to React, a [utility API](../api-blueprint/) is the simpler choice.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

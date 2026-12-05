@@ -1,0 +1,82 @@
+---
+title: The extension blueprints of the new frontend system
+description: All blueprints of the Backstage frontend framework, what they are for, and a post with a running example for each.
+pubDate: 2026-12-05T20:00:00Z
+---
+
+In the new frontend system of [Backstage](https://backstage.io), an app is a tree of
+extensions. Pages are extensions, and so are utility APIs, themes, translations and the
+sign-in page. Plugins don't write these extensions from scratch. They use **extension
+blueprints**: templates that know the kind of an extension, where it attaches, and what it
+has to provide. All that is left for the plugin are the parameters.
+
+```tsx
+const page = PageBlueprint.make({
+  params: {
+    path: '/hello',
+    title: 'Hello',
+    loader: async () => <HelloPage />,
+  },
+});
+```
+
+This post lists the blueprints of the framework. Each one has a post of its own, with an app
+that runs inside the post and the complete code of that app.
+
+## Blueprints for plugins
+
+These blueprints are exported by `@backstage/frontend-plugin-api`. Every plugin can use them.
+
+| Blueprint                                                         | What an extension adds to the app                  |
+| :---------------------------------------------------------------- | :------------------------------------------------- |
+| [PageBlueprint](../page-blueprint/)                               | A page with a path, a title and an icon            |
+| [SubPageBlueprint](../sub-page-blueprint/)                        | A tab in the header of a page                      |
+| [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/) | An action in the header of all pages of a plugin   |
+| [PluginWrapperBlueprint](../plugin-wrapper-blueprint/)            | A React provider around all extensions of a plugin |
+| [ApiBlueprint](../api-blueprint/)                                 | A utility API, or another implementation of one    |
+| [AppRootElementBlueprint](../app-root-element-blueprint/)         | An element next to the layout of the app           |
+
+## Blueprints for the app
+
+These blueprints are exported by `@backstage/plugin-app-react`. Their extensions attach to
+extensions of the `app` plugin, the plugin that renders the frame of every app. Except for the
+last one they can only be used in a module for the `app` plugin.
+
+| Blueprint                                                                  | What an extension adds to the app                |
+| :------------------------------------------------------------------------- | :----------------------------------------------- |
+| [NavContentBlueprint](../nav-content-blueprint/)                           | The content of the navigation                    |
+| [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/)                  | A React provider around the whole app            |
+| [SwappableComponentBlueprint](../swappable-component-blueprint/)           | Another implementation of a shared component     |
+| [ThemeBlueprint](../theme-blueprint/)                                      | A theme                                          |
+| [IconBundleBlueprint](../icon-bundle-blueprint/)                           | Icons that are looked up by their key            |
+| [TranslationBlueprint](../translation-blueprint/)                          | Translations, or other words for single messages |
+| [SignInPageBlueprint](../sign-in-page-blueprint/)                          | The sign-in page                                 |
+| [AnalyticsImplementationBlueprint](../analytics-implementation-blueprint/) | A receiver for the analytics events of the app   |
+
+## Blueprints of plugins
+
+The list doesn't end here, plugins have blueprints for their own extension points. The
+catalog has `EntityCardBlueprint` and `EntityContentBlueprint` for the cards and tabs of its
+entity pages, the search plugin has `SearchResultListItemBlueprint` for its results. They are
+exported by the library packages of these plugins.
+
+They are made with the same function as the blueprints above. The last post of this series
+builds one: [your own extension blueprint](../custom-extension-blueprint/) for the widgets of
+a dashboard, with plugins that extend it.
+
+## What all blueprints have in common
+
+- **`make`** creates an extension from the parameters of the blueprint.
+  **`makeWithOverrides`** does the same, and can add inputs and config to the extension.
+- An extension has an **ID**: the kind of its blueprint, the ID of its plugin and its name,
+  as in `page:services/about`. The name is only needed for the second extension of a kind in
+  a plugin.
+- The app can turn every extension on and off, and configure it, under `app.extensions` in
+  its config.
+- An extension in a **module** becomes a part of the plugin the module is for. With the ID
+  of an existing extension it replaces that extension.
+
+The posts were written with version 1.0 of `@backstage/frontend-plugin-api` and version 0.3
+of `@backstage/plugin-app-react`. Older examples use `NavItemBlueprint` and
+`RouterBlueprint`, which are not part of these versions: the items of the navigation come
+from the pages now, and the router is replaced by the app history API.

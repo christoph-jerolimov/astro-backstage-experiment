@@ -1,0 +1,58 @@
+---
+title: 'AnalyticsImplementationBlueprint: where the events go'
+description: A plugin that tracks events, and an analytics implementation that shows what it receives.
+pubDate: 2026-12-05T12:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AnalyticsApp from '../../backstage/analytics/AnalyticsApp.astro';
+import shopSource from '../../backstage/analytics/shopPlugin.tsx?raw';
+import eventLogSource from '../../backstage/analytics/eventLogPlugin.tsx?raw';
+
+Backstage has an analytics API. The framework and the plugins report what users do, as events
+with an action and a subject: `navigate` to a path, `click` on a link. Where these events go
+is up to the app. Without an analytics implementation they go nowhere, with
+`AnalyticsImplementationBlueprint` from `@backstage/plugin-app-react` they go to a tool of
+your choice.
+
+The implementation of this app doesn't send the events anywhere, it shows them. Buy a drink,
+and open the events page:
+
+<AppFrame>
+  <AnalyticsApp />
+</AppFrame>
+
+The list has more events than the two buttons could cause. The app tracks the navigation
+between pages, and the links of Backstage UI track their clicks.
+
+## Tracking an event
+
+A plugin tracks events with the `useAnalytics` hook:
+
+<Code code={shopSource} lang="tsx" themes={codeThemes} />
+
+The plugin only names the action, the subject and a value. The context of the event is added
+by the framework: the IDs of the plugin and the extension the component is rendered in, and
+the attributes of all `AnalyticsContext` components around it.
+
+## Receiving the events
+
+An implementation is an object with a `captureEvent` method. The blueprint takes a factory
+for it, with dependencies on utility APIs:
+
+<Code code={eventLogSource} lang="tsx" themes={codeThemes} />
+
+A real implementation maps the events to the API of an analytics service in `captureEvent`,
+and typically depends on the config API and the identity API.
+
+## Things to know
+
+- An app can have several implementations, every event is sent to all of them.
+- An error in `captureEvent` is ignored. Analytics should never break the app.
+- The blueprint is not limited to the `app` plugin. The implementation of this post is part
+  of a regular plugin, together with the page that shows its events.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).
