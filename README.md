@@ -23,6 +23,7 @@ The end-to-end tests need a browser, install it once with `npx playwright instal
 e2e/                  End-to-end tests (Playwright)
 src/
 ├── components/       React components (TSX) and their unit tests
+│   └── backstage/    Tiny Backstage app used by the BackstageApp component
 ├── content/blog/     Blog posts as .md and .mdx files
 ├── layouts/          Page layout
 ├── pages/            Home page and blog post route
@@ -33,6 +34,26 @@ src/
 To add a post, create a `.md` or `.mdx` file in `src/content/blog`. MDX posts can import
 the components from `src/components` and render them inline, for example
 `<Counter client:load />`.
+
+## Inline Backstage apps
+
+`src/components/BackstageApp.tsx` renders a tiny [Backstage](https://backstage.io) app
+inline, several of them can be used in one post:
+
+```mdx
+<BackstageApp title="First app" client:visible />
+```
+
+The app itself is defined in `src/components/backstage`. Because Backstage expects to own
+the whole page, the integration comes with a few constraints:
+
+- The Backstage packages require React 18, so the whole project uses React 18.
+- Backstage cannot be imported during server-side rendering. `BackstageApp` renders a
+  placeholder and loads the app in the browser.
+- Every app uses an in-memory history instead of the URL of the browser.
+- The box around the app uses CSS containment to keep the fixed sidebar inside.
+- `src/components/backstage/styles.css` undoes the `html` and `body` styles of the
+  Backstage UI stylesheet and applies them to the embedded apps instead.
 
 ## CI and publishing
 
