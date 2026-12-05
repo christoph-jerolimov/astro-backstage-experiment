@@ -30,6 +30,8 @@
     "@backstage/plugin-catalog-react": "^4.0.0",
     "@backstage/plugin-home": "^0.9.12",
     "@backstage/plugin-home-react": "^0.1.44",
+    "@backstage/plugin-permission-common": "^0.9.13",
+    "@backstage/plugin-permission-react": "^0.5.7",
     "@backstage/plugin-scaffolder": "^1.41.0",
     "@backstage/plugin-scaffolder-common": "^2.4.0",
     "@backstage/plugin-scaffolder-react": "^3.0.0",
@@ -50,6 +52,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.6",
+    "swr": "^2.5.1",
     "tailwindcss": "^4.3.5",
     "zod": "^4.6.7"
   },

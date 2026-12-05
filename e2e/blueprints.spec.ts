@@ -60,6 +60,7 @@ const BLUEPRINT_POSTS = [
   // Posts about what connects the plugins of an app.
   'route-bindings',
   'conditional-extensions',
+  'permissions',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1544,5 +1545,60 @@ test.describe('conditional extensions', () => {
     app = await openApp(page, POST, TITLE);
     await expect(nav(app).getByRole('link')).toHaveText(['Reports', 'Export', 'Feature flags']);
     await expect(app.getByRole('list', { name: 'Reports as charts' })).toBeVisible();
+  });
+});
+
+test.describe('permissions', () => {
+  const POST = 'permissions';
+  const TITLE = 'Permissions app';
+
+  async function viewAs(page: Page, role: string): Promise<Locator> {
+    await openApp(page, POST, TITLE);
+    await page.getByRole('button', { name: role, exact: true }).click();
+    await expect(page.getByRole('button', { name: role, exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const app = page.locator(`[data-backstage-app="${TITLE}"]`);
+    await expect(app.getByRole('list', { name: 'Invoices' })).toBeVisible();
+    return app;
+  }
+
+  test('disables and hides what a viewer without permissions may not do', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Invoices']);
+    await expect(app.getByRole('list', { name: 'Invoices' }).getByRole('listitem')).toHaveCount(3);
+    await expect(app.getByText('Only admins delete invoices.')).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Send reminders' })).toBeDisabled();
+    await expect(app.getByRole('button', { name: 'Delete paid invoices' })).toHaveCount(0);
+  });
+
+  test('enables a button with the permission of the hook', async ({ page }) => {
+    const app = await viewAs(page, 'Accountant');
+
+    await expect(app.getByRole('button', { name: 'Send reminders' })).toBeEnabled();
+    await expect(app.getByText('Only admins delete invoices.')).toBeVisible();
+    await expect(nav(app).getByRole('link')).toHaveText(['Invoices']);
+  });
+
+  test('adds a page with the permission of its condition', async ({ page }) => {
+    const app = await viewAs(page, 'Auditor');
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Invoices', 'Audit log']);
+    await expect(app.getByRole('button', { name: 'Send reminders' })).toBeDisabled();
+    await navigate(app, 'Audit log');
+    await expect(app.getByRole('status')).toHaveText(
+      'Invoice 2041 was paid on the first of December.',
+    );
+  });
+
+  test('shows everything with all permissions', async ({ page }) => {
+    const app = await viewAs(page, 'Admin');
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Invoices', 'Audit log']);
+    await expect(app.getByRole('button', { name: 'Send reminders' })).toBeEnabled();
+    await expect(app.getByRole('button', { name: 'Delete paid invoices' })).toBeVisible();
+    await expect(app.getByText('Only admins delete invoices.')).toHaveCount(0);
   });
 });

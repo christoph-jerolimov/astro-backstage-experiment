@@ -1,0 +1,86 @@
+---
+title: 'Permissions: parts of a plugin for some viewers'
+description: A plugin asks the permission API what a viewer may do. A page is only a part of the app with a permission, a button is disabled, and a section is hidden.
+pubDate: 2026-12-14T09:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PermissionsApp from '../../backstage/permissions/PermissionsApp.astro';
+import appSource from '../../backstage/permissions/PermissionsApp.tsx?raw';
+import permissionsSource from '../../backstage/permissions/permissions.ts?raw';
+import pluginSource from '../../backstage/permissions/invoicesPlugin.tsx?raw';
+import moduleSource from '../../backstage/permissions/permissionModule.tsx?raw';
+import rolesSource from '../../backstage/permissions/roles.ts?raw';
+
+A [feature flag](../conditional-extensions/) is a choice of the viewer. A **permission** is
+a decision about the viewer: the plugin names what somebody may do, and the permission API
+answers with allow or deny. A plugin uses the answer in three places: in the `if` of an
+extension, in a hook, and in a component.
+
+The buttons choose who looks at this app. It starts again for every viewer, as it would
+after another user signed in:
+
+<AppFrame>
+  <PermissionsApp />
+</AppFrame>
+
+- **Viewer**: no permission. The button **Send reminders** is there and disabled, and a
+  text is in the place of the button that deletes.
+- **Accountant**: the button **Send reminders** works.
+- **Auditor**: the navigation has the page **Audit log**. For the others this page is not a
+  part of the app.
+- **Admin**: all three permissions, and the button **Delete paid invoices**.
+
+## The permissions
+
+A permission is a name and an action. Frontend and backend use the same object, so it
+usually is in a package of its own, like `@backstage/plugin-catalog-common`:
+
+<Code code={permissionsSource} lang="ts" themes={codeThemes} />
+
+## The plugin
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## The permission API of this app
+
+The permission API of Backstage sends every question to the permission backend, where a
+policy decides. This blog has no backend, so a module replaces the API:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The viewers, and the component that starts the app for the chosen one:
+
+<Code code={rolesSource} lang="ts" themes={codeThemes} />
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- All three ways hide or disable something in the browser. They don't protect anything: the
+  backend of the plugin has to ask for the same permission before it sends a reminder or
+  deletes an invoice.
+- Without `permission.enabled: true` in the config of the app, the permission API of
+  Backstage allows everything, and does not ask the backend.
+- `if` takes the name of a permission. The app asks for all permissions of all conditions
+  when it starts, after the sign-in, and creates the extensions with the answers. A change of
+  the permissions of a viewer shows after a reload.
+- `usePermission` asks when the component renders. Its result has `loading`, `allowed` and
+  `error`. While the answer loads, `allowed` is false.
+- The hook keeps the answers in a cache that lasts until the browser tab reloads. The apps
+  of this blog start again without a reload, so each one gets a cache of its own.
+- `RequirePermission` renders nothing while the answer loads. Without an `errorPage`, a
+  viewer without the permission sees the "not found" page of the app.
+- Choose by what the viewer should see. A page that most viewers never get is a case for
+  `if`: no navigation item, no route. A button that explains itself is better disabled than
+  gone.
+- A condition of `if` is about a permission as a whole. A permission for one resource, like
+  "may delete this entity", needs the resource: the hook takes a `resourceRef` for it, and
+  the catalog has `useEntityPermission`.
+- The catalog uses the hook for its **Create** button, with the permission
+  `catalogEntityCreatePermission`.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

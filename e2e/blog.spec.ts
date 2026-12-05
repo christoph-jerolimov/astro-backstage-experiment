@@ -9,6 +9,7 @@ test.describe('home page', () => {
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Routes between plugins: external routes and their bindings',
       'Conditional extensions: if, and feature flags',
+      'Permissions: parts of a plugin for some viewers',
       'The app visualizer: every extension of a running app',
       'app.extensions: the config of the extensions, in depth',
       'page:catalog: the list of the catalog, in pages or replaced',
