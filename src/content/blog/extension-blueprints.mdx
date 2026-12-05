@@ -1,6 +1,6 @@
 ---
 title: The extension blueprints of the new frontend system
-description: The blueprints of the Backstage frontend framework, the catalog, the search and the home page, what they are for, and a post with a running example for each.
+description: The blueprints of the Backstage frontend framework and of its plugins, what they are for, and a post with a running example for each.
 pubDate: 2026-12-05T20:00:00Z
 ---
 
@@ -94,12 +94,25 @@ attach to the page of the home plugin.
 | [HomePageWidgetBlueprint](../home-page-widget-blueprint/) | A widget that users can add to the page |
 | [HomePageLayoutBlueprint](../home-page-layout-blueprint/) | Another arrangement of the widgets      |
 
+## Blueprints of the scaffolder
+
+These blueprints are exported by `@backstage/plugin-scaffolder-react/alpha`. Their
+extensions attach to the pages of the scaffolder plugin, where software is created from
+templates.
+
+| Blueprint                                                                       | What an extension adds to the scaffolder      |
+| :------------------------------------------------------------------------------ | :-------------------------------------------- |
+| [FormFieldBlueprint](../form-field-blueprint/)                                  | A field for the forms of templates            |
+| [FormDecoratorBlueprint](../form-decorator-blueprint/)                          | Values and secrets that no user has to enter  |
+| [ScaffolderTemplateFilterBlueprint](../scaffolder-template-filter-blueprint/)   | A filter for the templates that a viewer sees |
+| [scaffolderTemplateOutputsBlueprint](../scaffolder-template-outputs-blueprint/) | Another look for the output of a task         |
+
 ## Your own blueprints
 
-Other plugins have blueprints as well, for the fields of a template or the addons of the
-documentation. They are all made with the same function as the blueprints above. One post of
-this series builds one: [your own extension blueprint](../custom-extension-blueprint/) for
-the widgets of a dashboard, with plugins that extend it.
+Other plugins have blueprints as well, the documentation has one for its addons. They are
+all made with the same function as the blueprints above. One post of this series builds
+one: [your own extension blueprint](../custom-extension-blueprint/) for the widgets of a
+dashboard, with plugins that extend it.
 
 ## What all blueprints have in common
 
@@ -115,7 +128,8 @@ the widgets of a dashboard, with plugins that extend it.
 
 The posts were written with version 1.0 of `@backstage/frontend-plugin-api`, version 0.3 of
 `@backstage/plugin-app-react`, version 4.0 of `@backstage/plugin-catalog-react`, version
-1.12 of `@backstage/plugin-search-react` and version 0.1 of `@backstage/plugin-home-react`.
+1.12 of `@backstage/plugin-search-react`, version 0.1 of `@backstage/plugin-home-react` and
+version 3.0 of `@backstage/plugin-scaffolder-react`.
 Older examples use `NavItemBlueprint` and `RouterBlueprint`, which are not part of these
 versions: the items of the navigation come from the pages now, and the router is replaced by
 the app history API.

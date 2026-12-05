@@ -35,6 +35,10 @@ const BLUEPRINT_POSTS = [
   'search-filter-blueprint',
   'home-page-widget-blueprint',
   'home-page-layout-blueprint',
+  'form-field-blueprint',
+  'form-decorator-blueprint',
+  'scaffolder-template-filter-blueprint',
+  'scaffolder-template-outputs-blueprint',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -838,5 +842,110 @@ test.describe('HomePageLayoutBlueprint', () => {
 
     await app.getByRole('button', { name: 'Pick the next host' }).click();
     await expect(app.getByText('Noah hosts the standup today.')).toBeVisible();
+  });
+});
+
+// The apps of the posts about the scaffolder have the scaffolder plugin, with an API that
+// completes every task right away.
+
+async function review(app: Locator) {
+  await app.getByRole('button', { name: 'Review' }).click();
+  await expect(app.getByRole('button', { name: 'Create' })).toBeVisible();
+}
+
+async function create(app: Locator) {
+  await app.getByRole('button', { name: 'Create' }).click();
+  await expect(app.getByText('Finished step Create the repository')).toBeVisible();
+}
+
+test.describe('FormFieldBlueprint', () => {
+  test('renders and validates the property of a template', async ({ page }) => {
+    const app = await openApp(page, 'form-field-blueprint', 'Form fields app');
+
+    await app.getByLabel('Name').fill('Orders API');
+    // The description of the field has the prefix from the options of the template.
+    await expect(app.getByText('example/Orders API')).toBeVisible();
+    await app.getByRole('button', { name: 'Review' }).click();
+    await expect(app.getByText('Use lowercase letters, digits and dashes.').first()).toBeVisible();
+    await expect(app.getByText('The name has to start with shop-').first()).toBeVisible();
+
+    await app.getByLabel('Name').fill('shop-orders');
+    await review(app);
+    await create(app);
+    await expect(app.getByRole('link', { name: /Repository/ })).toHaveAttribute(
+      'href',
+      'https://github.com/example/shop-orders',
+    );
+    await expect(app.getByText('repo=shop-orders')).toBeVisible();
+  });
+
+  test('a new step of the form does not scroll the post', async ({ page }) => {
+    const app = await openApp(page, 'form-field-blueprint', 'Form fields app');
+
+    await app.getByLabel('Name').fill('shop-orders');
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await review(app);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+});
+
+test.describe('FormDecoratorBlueprint', () => {
+  test('adds a value and a secret after the review', async ({ page }) => {
+    const app = await openApp(page, 'form-decorator-blueprint', 'Form decorators app');
+
+    await review(app);
+    await expect(app.getByText('shop-orders')).toBeVisible();
+    await expect(app.getByText('user:default/guest')).toHaveCount(0);
+
+    await create(app);
+    await expect(app.getByText('Requested by user:default/guest', { exact: true })).toBeVisible();
+    // The step got the secret, the log does not show it.
+    await expect(app.getByText('"token":"***"')).toBeVisible();
+  });
+});
+
+test.describe('ScaffolderTemplateFilterBlueprint', () => {
+  test('hides the experimental template until the viewer asks for it', async ({ page }) => {
+    const app = await openApp(page, 'scaffolder-template-filter-blueprint', 'Template filters app');
+    const choose = app.getByRole('button', { name: 'Choose' });
+
+    await expect(choose).toHaveCount(2);
+    await expect(app.getByText('New worker')).toHaveCount(0);
+
+    await app.getByText('Experimental templates').click();
+    await expect(choose).toHaveCount(3);
+    await expect(app.getByText('New worker')).toBeVisible();
+
+    await app.getByText('Experimental templates').click();
+    await expect(choose).toHaveCount(2);
+  });
+});
+
+test.describe('scaffolderTemplateOutputsBlueprint', () => {
+  test('renders the output of the tasks of one template', async ({ page }) => {
+    const app = await openApp(
+      page,
+      'scaffolder-template-outputs-blueprint',
+      'Template outputs app',
+    );
+    const nextSteps = app.getByRole('list', { name: 'Next steps' }).getByRole('listitem');
+
+    await review(app);
+    await create(app);
+    await expect(app.getByRole('heading', { name: 'Your service is ready' })).toBeVisible();
+    await expect(nextSteps).toHaveText([
+      '1. Clone the repository of shop-orders',
+      '2. Add the service to the on-call schedule',
+    ]);
+    // The links of the output are links of the component, not the buttons of the scaffolder.
+    await expect(app.getByRole('button', { name: 'Pipeline' })).toHaveCount(0);
+
+    await app.getByRole('tab', { name: 'Templates' }).click();
+    await app.getByRole('button', { name: 'Choose' }).last().click();
+    await review(app);
+    await create(app);
+    await expect(app.getByRole('heading', { level: 2, name: 'New website' })).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Pipeline' })).toBeVisible();
+    await expect(nextSteps).toHaveCount(0);
   });
 });
