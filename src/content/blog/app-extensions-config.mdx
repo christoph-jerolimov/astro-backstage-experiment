@@ -1,0 +1,110 @@
+---
+title: 'app.extensions: the config of the extensions, in depth'
+description: One list in the app-config.yaml turns extensions on and off, orders them, configures them and moves them. An app that starts again with every choice shows each of these.
+pubDate: 2026-12-13T09:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ExtensionsConfigApp from '../../backstage/extensions-config/ExtensionsConfigApp.astro';
+import appSource from '../../backstage/extensions-config/ExtensionsConfigApp.tsx?raw';
+import presetsSource from '../../backstage/extensions-config/presets.ts?raw';
+import pluginSource from '../../backstage/extensions-config/labsPlugin.tsx?raw';
+
+Nearly every post of this series has a few lines for `app.extensions`. This post is about
+that list alone. The app below has three plugins, and its code never changes. The buttons
+choose the entries of the list. The box shows them as they are in an `app-config.yaml`, and
+the app starts again with them:
+
+<AppFrame>
+  <ExtensionsConfigApp />
+</AppFrame>
+
+Without entries, the app has one page with three tabs. Two tabs come from the settings
+plugin, **Billing** from another plugin. The third plugin has a page that is turned off.
+
+## The forms of an entry
+
+Every entry is for one extension, and starts with its ID:
+
+| Entry                                            | What it does                              |
+| :----------------------------------------------- | :---------------------------------------- |
+| `- page:labs`                                    | Turns the extension on                    |
+| `- page:labs: true`                              | The same                                  |
+| `- page:labs: false`                             | Turns the extension off                   |
+| `- page:labs: { config: { title: Lab } }`        | Sets the config of the extension          |
+| `- page:labs: { attachTo: { id: …, input: … } }` | Attaches the extension to another input   |
+| `- page:labs: { disabled: true }`                | Turns the extension off, in the long form |
+
+The long form can have all three keys at once: `config`, `attachTo` and `disabled`.
+
+## On and off
+
+Select **On and off**. The first entry names `page:labs`, a page that its plugin created
+with `disabled: true`. The page is now in the navigation. The second entry turns off the tab
+with the notifications.
+
+## Order
+
+Select **Order**. The entries have no values, both extensions were on before. But
+**Billing** and **Notifications** are now the first tabs.
+
+The config also sets an order: the extensions that it names come first, in the order of
+their entries. All others follow, in the order of the plugins in the code. That is why
+**Labs** was the first item of the navigation in the step before.
+
+## Config
+
+Select **Config**. The page has a new title, and the first tab has a new title and a new
+path. Which keys an extension takes is a matter of its schema. For pages and sub-pages the
+blueprints define `title` and `path`.
+
+## Attachment
+
+Select **Attachment**, then **Labs** in the navigation. The tab **Billing** left the
+settings and is a tab of the labs page now. `attachTo` names the new parent by its ID, and
+one of its inputs. That input has to take the data that the extension outputs: a sub-page
+can move to another page, but not into the navigation.
+
+## A mistake
+
+Select **A mistake**. The title of a tab is a number here, and the schema asks for a
+string. The app does not start. It shows which extension has the problem, and what the
+schema expected.
+
+## The code
+
+The component with the buttons creates the app again for every choice:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+<Code code={presetsSource} lang="ts" themes={codeThemes} />
+
+The page that is off by default:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- An entry has exactly one key, the ID of the extension. Below it, only `config`,
+  `attachTo` and `disabled` are allowed. Everything else is an error.
+- Every entry turns its extension on, unless it says `false` or `disabled: true`. An entry
+  that only has a config also turns on an extension that is off by default.
+- When two entries have the same ID, the later one wins. Its config replaces the config of
+  the earlier entry, the two are not merged. The place in the order stays the one of the
+  first entry.
+- An entry for an ID that no extension has does not stop the app. The app writes a warning
+  to the console of the browser: "Extension … does not exist".
+- A value that the schema rejects stops the app, as in the last step. A key that the schema
+  does not know is ignored, without a warning: a typo in a key looks like a config that
+  does nothing.
+- The extension `root` can't be configured.
+- The IDs and the inputs of an app are on the page of
+  [the app visualizer](../app-visualizer/).
+- The config comes last. A plugin sets defaults, a module can
+  [override](../techdocs-empty-state/) an extension in code, and the entries of
+  `app.extensions` apply to the result.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

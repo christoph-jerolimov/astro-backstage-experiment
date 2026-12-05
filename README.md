@@ -232,6 +232,13 @@ configures or overrides them:
 | `scaffolder-templates-page` | `template-groups/`      | Groups of templates and a filter, both from the config            |
 | `techdocs-reader-page`      | `techdocs-reader/`      | The reader without header and search, the list with all docs      |
 
+Two posts are about the tools around the extensions:
+
+| Post                    | App in `src/backstage/` | The app shows                                                    |
+| :---------------------- | :---------------------- | :--------------------------------------------------------------- |
+| `app-visualizer`        | `app-visualizer/`       | The `@backstage/plugin-app-visualizer`, with the tree of the app |
+| `app-extensions-config` | `extensions-config/`    | The same plugins with different entries of `app.extensions`      |
+
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
   replaces the search API with one that searches a list of documents, and a small FAQ plugin.
