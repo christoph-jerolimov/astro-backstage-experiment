@@ -73,12 +73,17 @@ src/
 ├── layouts/          Page layout
 ├── pages/            Home page and blog post route
 ├── styles/           Tailwind CSS entry point, fonts and code block themes
-└── content.config.ts Schema of the blog post frontmatter
+├── content.config.ts Schema of the blog post frontmatter
+└── series.ts         The sections of the blog and the order of their posts
 ```
 
-To add a post, create a `.md` or `.mdx` file in `src/content/blog`. MDX posts can import
-the components from `src/components` and render them inline, for example
-`<Counter client:load />`.
+To add a post, create a `.md` or `.mdx` file in `src/content/blog`, and add its ID to a
+section in `src/series.ts`. MDX posts can import the components from `src/components` and
+render them inline, for example `<Counter client:load />`.
+
+The home page lists the posts by section, with the newest section first. Every post links
+to its section, and to the posts before and after it in the order of `src/series.ts`. The
+build fails for a post that is in no section.
 
 ## Inline Backstage apps
 

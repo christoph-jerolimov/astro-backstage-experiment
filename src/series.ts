@@ -1,0 +1,195 @@
+export interface Section {
+  title: string;
+  /** The IDs of the posts of the section, in the order to read them. */
+  posts: string[];
+}
+
+/**
+ * All posts of the blog, in sections and in the order to read them. The home page shows the
+ * sections with the newest one first, a post links to the posts before and after it.
+ *
+ * Every post has to be in this list, the build fails for one that is missing.
+ */
+export const sections: Section[] = [
+  {
+    title: 'A blog with Astro, React and Backstage',
+    posts: [
+      'hello-world',
+      'formatted-source-code',
+      'interactive-counter',
+      'temperature-converter',
+      'inline-backstage-apps',
+      'backstage-apps',
+    ],
+  },
+  {
+    title: 'Start of the series',
+    posts: ['extension-blueprints'],
+  },
+  {
+    title: 'Blueprints for plugins',
+    posts: [
+      'page-blueprint',
+      'sub-page-blueprint',
+      'plugin-header-action-blueprint',
+      'plugin-wrapper-blueprint',
+      'api-blueprint',
+      'app-root-element-blueprint',
+    ],
+  },
+  {
+    title: 'Blueprints for the app',
+    posts: [
+      'nav-content-blueprint',
+      'app-root-wrapper-blueprint',
+      'swappable-component-blueprint',
+      'theme-blueprint',
+      'icon-bundle-blueprint',
+      'translation-blueprint',
+      'sign-in-page-blueprint',
+      'analytics-implementation-blueprint',
+    ],
+  },
+  {
+    title: 'Blueprints of the catalog',
+    posts: [
+      'entity-card-blueprint',
+      'entity-content-blueprint',
+      'entity-content-layout-blueprint',
+      'entity-header-layout-blueprint',
+      'entity-header-blueprint',
+      'entity-context-menu-item-blueprint',
+      'entity-icon-link-blueprint',
+      'catalog-filter-blueprint',
+      'catalog-export-config-blueprint',
+    ],
+  },
+  {
+    title: 'Blueprints of the search',
+    posts: [
+      'search-result-list-item-blueprint',
+      'search-filter-result-type-blueprint',
+      'search-filter-blueprint',
+    ],
+  },
+  {
+    title: 'Blueprints of the home page',
+    posts: ['home-page-widget-blueprint', 'home-page-layout-blueprint'],
+  },
+  {
+    title: 'Blueprints of the scaffolder',
+    posts: [
+      'form-field-blueprint',
+      'form-decorator-blueprint',
+      'scaffolder-template-filter-blueprint',
+      'scaffolder-template-outputs-blueprint',
+    ],
+  },
+  {
+    title: 'Blueprints of TechDocs',
+    posts: ['addon-blueprint'],
+  },
+  {
+    title: 'Your own blueprints',
+    posts: ['custom-extension-blueprint'],
+  },
+  {
+    title: 'Extensions without a blueprint',
+    posts: [
+      'app-skeleton',
+      'app-extension',
+      'app-root-extension',
+      'app-layout-extension',
+      'app-nav-extension',
+      'app-routes-extension',
+      'techdocs-empty-state',
+    ],
+  },
+  {
+    title: 'Single extensions of plugins',
+    posts: [
+      'catalog-page',
+      'catalog-entity-page',
+      'scaffolder-templates-page',
+      'techdocs-reader-page',
+    ],
+  },
+  {
+    title: 'The tools around the extensions',
+    posts: ['app-visualizer', 'app-extensions-config'],
+  },
+  {
+    title: 'Routes and conditions',
+    posts: ['route-bindings', 'conditional-extensions', 'permissions'],
+  },
+];
+
+/** The ID of the heading of a section on the home page. */
+export function sectionId(section: Section): string {
+  return section.title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export interface SectionOf<TPost> {
+  section: Section;
+  posts: TPost[];
+}
+
+/**
+ * Sorts posts into the sections. Throws for a post that is in no section or in two, and for
+ * an ID of a section without a post, so that a new post can't be forgotten.
+ */
+export function groupPosts<TPost extends { id: string }>(
+  posts: TPost[],
+  into: Section[] = sections,
+): SectionOf<TPost>[] {
+  const byId = new Map(posts.map((post) => [post.id, post]));
+  const seen = new Set<string>();
+
+  const grouped = into.map((section) => ({
+    section,
+    posts: section.posts.map((id) => {
+      const post = byId.get(id);
+      if (!post) {
+        throw new Error(`The section '${section.title}' lists '${id}', which is not a post`);
+      }
+      if (seen.has(id)) {
+        throw new Error(`The post '${id}' is in more than one section`);
+      }
+      seen.add(id);
+      return post;
+    }),
+  }));
+
+  const missing = posts.filter((post) => !seen.has(post.id)).map((post) => post.id);
+  if (missing.length > 0) {
+    throw new Error(`Add these posts to a section in src/series.ts: ${missing.join(', ')}`);
+  }
+  return grouped;
+}
+
+export interface Neighbors<TPost> {
+  section: Section;
+  /** The post to read before this one. */
+  previous?: TPost;
+  /** The post to read after this one. */
+  next?: TPost;
+}
+
+/** The section of a post and the posts around it, in the order to read them. */
+export function neighborsOf<TPost extends { id: string }>(
+  id: string,
+  posts: TPost[],
+  into: Section[] = sections,
+): Neighbors<TPost> {
+  const grouped = groupPosts(posts, into);
+  const ordered = grouped.flatMap((group) => group.posts);
+  const index = ordered.findIndex((post) => post.id === id);
+  const group = grouped.find((candidate) => candidate.section.posts.includes(id));
+  if (index === -1 || !group) {
+    throw new Error(`'${id}' is not a post`);
+  }
+  return { section: group.section, previous: ordered[index - 1], next: ordered[index + 1] };
+}

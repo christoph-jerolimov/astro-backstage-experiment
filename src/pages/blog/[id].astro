@@ -2,17 +2,24 @@
 import { getCollection, render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import { withBase } from '../../paths';
+import { neighborsOf, sectionId, type Neighbors } from '../../series';
 
 export async function getStaticPaths() {
   const posts = await getCollection('blog');
-  return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post, neighbors: neighborsOf(post.id, posts) },
+  }));
 }
 
 interface Props {
   post: CollectionEntry<'blog'>;
+  neighbors: Neighbors<CollectionEntry<'blog'>>;
 }
 
-const { post } = Astro.props;
+const { post, neighbors } = Astro.props;
+const { section, previous, next } = neighbors;
 const { Content } = await render(post);
 ---
 
@@ -20,10 +27,39 @@ const { Content } = await render(post);
   <article class="prose prose-slate dark:prose-invert max-w-none">
     <h1>{post.data.title}</h1>
     <p class="text-sm text-slate-500 dark:text-slate-400">
+      <a href={withBase(`/#${sectionId(section)}`)} class="font-normal text-inherit">
+        {section.title}
+      </a>
+      {' · '}
       <time datetime={post.data.pubDate.toISOString()}>
         {post.data.pubDate.toLocaleDateString('en-US', { dateStyle: 'long' })}
       </time>
     </p>
     <Content />
   </article>
+  <nav
+    aria-label="Posts before and after"
+    class="mt-12 grid gap-6 border-t border-slate-200 pt-6 sm:grid-cols-2 dark:border-slate-800"
+  >
+    {previous && (
+      <a href={withBase(`/blog/${previous.id}/`)} rel="prev" class="group block">
+        <span class="text-sm text-slate-500 dark:text-slate-400">← Previous</span>
+        <span class="mt-1 block font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+          {previous.data.title}
+        </span>
+      </a>
+    )}
+    {next && (
+      <a
+        href={withBase(`/blog/${next.id}/`)}
+        rel="next"
+        class="group block sm:col-start-2 sm:text-right"
+      >
+        <span class="text-sm text-slate-500 dark:text-slate-400">Next →</span>
+        <span class="mt-1 block font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+          {next.data.title}
+        </span>
+      </a>
+    )}
+  </nav>
 </Layout>
