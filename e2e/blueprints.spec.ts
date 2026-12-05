@@ -44,6 +44,11 @@ const BLUEPRINT_POSTS = [
   // Posts of the series about extensions that are not created from a blueprint.
   'techdocs-empty-state',
   'app-skeleton',
+  'app-extension',
+  'app-root-extension',
+  'app-layout-extension',
+  'app-nav-extension',
+  'app-routes-extension',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1058,7 +1063,6 @@ test.describe('app skeleton', () => {
   test('shows the five extensions of the running app and what is attached to them', async ({
     page,
   }) => {
-    // The app starts at a path that the config of `app/routes` redirects to this page.
     const app = await openApp(page, 'app-skeleton', 'App skeleton app');
 
     const extension = (id: string) => app.locator(`section[aria-label="${id}"]`);
@@ -1089,5 +1093,106 @@ test.describe('app skeleton', () => {
     await expect(attached('app/root', 'elements').getByRole('listitem')).toContainText([
       'app-root-element:app/alert-display',
     ]);
+  });
+});
+
+test.describe('app', () => {
+  test('renders what the override adds around the whole app, the sign-in page included', async ({
+    page,
+  }) => {
+    const app = await openApp(page, 'app-extension', 'App extension app');
+    const bar = app.getByRole('status', { name: 'Environment' });
+
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Who are you?');
+    await expect(bar).toHaveText('Test environment');
+
+    await app.getByLabel('Your name').fill('Ada Lovelace');
+    await app.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(app.getByText('Welcome, Ada Lovelace!')).toBeVisible();
+    await expect(bar).toHaveText('Test environment');
+  });
+});
+
+test.describe('app/root', () => {
+  test('renders its elements always, and its wrappers after the sign-in', async ({ page }) => {
+    const app = await openApp(page, 'app-root-extension', 'App root app');
+    const note = app.getByRole('note', { name: 'Support' });
+    const session = app.getByRole('status', { name: 'Session' });
+
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Who are you?');
+    await expect(note).toHaveText('Questions? Ask in #portal-support');
+    await expect(session).toHaveCount(0);
+    await expect(nav(app)).toHaveCount(0);
+
+    await app.getByLabel('Your name').fill('Ada Lovelace');
+    await app.getByRole('button', { name: 'Sign in' }).click();
+
+    await expect(session).toHaveText('Signed in as Ada Lovelace');
+    await expect(note).toBeVisible();
+    await expect(nav(app).getByRole('link')).toHaveText(['Profile']);
+  });
+});
+
+test.describe('app/layout', () => {
+  test('places the navigation and the content in the layout of the override', async ({ page }) => {
+    const app = await openApp(page, 'app-layout-extension', 'App layout app');
+    const bar = app.getByRole('contentinfo');
+
+    // The navigation is in the bar, and the bar comes after the content.
+    await expect(bar.getByRole('navigation', { name: 'App navigation' })).toBeVisible();
+    await expect(bar).toContainText('App layout app');
+    const content = await app.getByRole('list', { name: 'Services' }).boundingBox();
+    const barBox = await bar.boundingBox();
+    expect(barBox!.y).toBeGreaterThan(content!.y + content!.height);
+
+    await navigate(app, 'About');
+    await expect(app.getByText('Its path is /about')).toBeVisible();
+    await expect(bar.getByRole('link')).toHaveText(['Services', 'About']);
+  });
+});
+
+test.describe('app/nav', () => {
+  test('keeps the navigation of the pages and adds links to other sites', async ({ page }) => {
+    const app = await openApp(page, 'app-nav-extension', 'App nav app');
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Services', 'About']);
+    const sites = app.getByRole('navigation', { name: 'Other sites' }).getByRole('link');
+    await expect(sites).toHaveText(['Docs', 'Plugins']);
+    await expect(sites.first()).toHaveAttribute('href', 'https://backstage.io/docs');
+    await expect(sites.first()).toHaveAttribute('target', '_blank');
+
+    await navigate(app, 'About');
+    await expect(app.getByText('Its path is /about')).toBeVisible();
+    await expect(sites).toHaveText(['Docs', 'Plugins']);
+  });
+});
+
+test.describe('app/routes', () => {
+  test('redirects the paths of its config, with their parameters', async ({ page }) => {
+    const app = await openApp(page, 'app-routes-extension', 'App routes app');
+    const links = app.getByRole('list', { name: 'Old links' });
+
+    await links.getByRole('link', { name: '/svc/payments' }).click();
+    await expect(app.getByRole('status')).toHaveText('payments is owned by team-checkout.');
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Service');
+
+    await navigate(app, 'Old links');
+    await links.getByRole('link', { name: '/info' }).click();
+    await expect(app.getByText('Its path is /about')).toBeVisible();
+    await expect(nav(app).getByRole('link', { name: 'About' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('renders the not found page for a path without a page and without a redirect', async ({
+    page,
+  }) => {
+    const app = await openApp(page, 'app-routes-extension', 'App routes app');
+
+    await app.getByRole('link', { name: '/team/checkout' }).click();
+    await expect(app.getByText('PAGE NOT FOUND')).toBeVisible();
+    await expect(nav(app).getByRole('link')).toHaveText(['Services', 'About', 'Old links']);
   });
 });

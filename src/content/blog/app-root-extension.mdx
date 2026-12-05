@@ -1,0 +1,66 @@
+---
+title: 'app/root: the router, the sign-in page and what is around the layout'
+description: The second extension of the app skeleton has four inputs. An app with a sign-in page, a wrapper and an element shows when each of them is rendered.
+pubDate: 2026-12-11T09:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AppRootApp from '../../backstage/app-root/AppRootApp.astro';
+import appSource from '../../backstage/app-root/AppRootApp.tsx?raw';
+import moduleSource from '../../backstage/app-root/sessionModule.tsx?raw';
+
+`app/root` is the second extension of [the app skeleton](../app-skeleton/). It connects the
+app to the history of the browser, and it decides what a user sees: the sign-in page, or the
+app. It has four inputs, and this app has an extension for each of them:
+
+<AppFrame>
+  <AppRootApp />
+</AppFrame>
+
+The note about support is an element. It is there from the start. Enter a name and sign in:
+now the wrapper is rendered, with the name of the user, and inside of it the layout with the
+navigation and the page.
+
+## The four inputs
+
+| Input        | Takes                             | What `app/root` does with it                      |
+| :----------- | :-------------------------------- | :------------------------------------------------ |
+| `elements`   | Any number, from every plugin     | Renders them first, next to everything else       |
+| `signInPage` | One, from the `app` plugin        | Renders it until a user has signed in             |
+| `wrappers`   | Any number, from the `app` plugin | Renders them around the layout, after the sign-in |
+| `children`   | One, usually `app/layout`         | Renders it inside of the wrappers                 |
+
+Three of the inputs have a blueprint: the
+[AppRootElementBlueprint](../app-root-element-blueprint/), the
+[SignInPageBlueprint](../sign-in-page-blueprint/) and the
+[AppRootWrapperBlueprint](../app-root-wrapper-blueprint/). The fourth is for
+[app/layout](../app-layout-extension/).
+
+## The element and the wrapper
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The wrapper asks the identity API for the user. That works because a wrapper is only
+rendered after the sign-in. An element can't count on a user.
+
+## The app
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The ID is `app/root`: the extension with the name `root` of the `app` plugin. It attaches
+  to the `root` input of [app](../app-extension/).
+- Without a sign-in page, everybody is a guest and the app is rendered right away.
+- All four inputs are inside of the router and of the providers of `app`. Elements, wrappers
+  and the sign-in page can use the utility APIs and links.
+- With more than one wrapper, a later one is rendered around the earlier ones.
+- The `children` input is optional. An app without `app/layout` only has its elements.
+- `app/root` has the logic for the sign-in and for the history. An app that needs something
+  else here should look at the inputs first: replacing `app/root` means writing all of this
+  again.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).
