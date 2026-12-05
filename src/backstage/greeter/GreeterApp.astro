@@ -1,0 +1,12 @@
+---
+// MDX imports this Astro component instead of the React component. For a `client:only`
+// component, Astro removes the import below from the server build. In an MDX file the import
+// would stay, and the Backstage packages can't be loaded while the site is built.
+import GreeterApp from './GreeterApp.tsx';
+---
+
+<GreeterApp client:only="react">
+  <p slot="fallback" class="p-4 text-sm text-slate-500">
+    Loading the Greeter app…
+  </p>
+</GreeterApp>

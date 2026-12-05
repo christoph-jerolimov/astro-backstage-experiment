@@ -22,6 +22,7 @@ The end-to-end tests need a browser, install it once with `npx playwright instal
 ```text
 e2e/                  End-to-end tests (Playwright)
 src/
+├── backstage/        Backstage apps with their own plugins, see below
 ├── components/       React components (TSX) and their unit tests
 │   └── backstage/    Tiny Backstage app used by the BackstageApp component
 ├── content/blog/     Blog posts as .md and .mdx files
@@ -54,6 +55,34 @@ the whole page, the integration comes with a few constraints:
 - The box around the app uses CSS containment to keep the fixed sidebar inside.
 - `src/components/backstage/styles.css` undoes the `html` and `body` styles of the
   Backstage UI stylesheet and applies them to the embedded apps instead.
+
+## Backstage apps with their own extensions
+
+The post `backstage-apps.mdx` embeds two more Backstage apps. They don't use the `BackstageApp`
+component from above: every app has its own plugins, and a compact layout instead of the
+default app shell.
+
+```text
+src/backstage/
+├── embedded/         EmbeddedBackstageApp, creates an app that can live inside a page
+├── greeter/          App with a plugin that has two pages and a utility API
+└── todos/            App with a plugin that keeps its state in a utility API
+```
+
+To add an app, create a plugin with `createFrontendPlugin`, pass it to `EmbeddedBackstageApp`
+and wrap that component in an `.astro` file, see `src/backstage/greeter`. Posts import the
+`.astro` file.
+
+Things to know:
+
+- A module for the `app` plugin replaces the app history API, the layout and the navigation.
+  Every app keeps its location in memory, links in an app can't be opened in a new tab.
+- React components that import Backstage packages at the top level can't be imported in an
+  `.mdx` file, also not with `client:only`. The `.astro` wrapper keeps them out of the server
+  build.
+- `EmbeddedBackstageApp` adds the Backstage UI styles to the page when the first app starts,
+  with the `html` and `body` rules pointed at the apps. It doesn't need
+  `src/components/backstage/styles.css`.
 
 ## CI and publishing
 

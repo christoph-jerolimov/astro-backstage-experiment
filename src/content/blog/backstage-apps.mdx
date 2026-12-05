@@ -1,0 +1,62 @@
+---
+title: Two tiny Backstage apps
+description: Two independent Backstage apps, built with the new frontend system, inline in a post.
+pubDate: 2026-12-05T12:00:00Z
+---
+
+import { Code } from 'astro:components';
+import GreeterApp from '../../backstage/greeter/GreeterApp.astro';
+import TodoApp from '../../backstage/todos/TodoApp.astro';
+import pluginSource from '../../backstage/greeter/greeterPlugin.tsx?raw';
+import moduleSource from '../../backstage/embedded/embeddedAppModule.tsx?raw';
+
+A [Backstage](https://backstage.io) app is usually a single-page application that owns the
+whole browser window. This post embeds two of them between its paragraphs. Both are complete
+apps, created with `createApp` from the new frontend system. They run only in the browser,
+without a backend and without a sign-in page.
+
+The first app has one plugin with two pages and a utility API that creates the greeting:
+
+<div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200">
+  <GreeterApp />
+</div>
+
+The second app knows nothing about the first one. It has its own extension tree, its own
+utility APIs and its own location. The todos are kept in a utility API and not in the state of
+a page, so they are still there when you come back from the summary page:
+
+<div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200">
+  <TodoApp />
+</div>
+
+Navigate in both apps: each one remembers its own page, and the address bar still shows the
+URL of this post.
+
+## Extensions
+
+Everything in these apps is an extension. This is the plugin of the first app, with a utility
+API extension and two page extensions:
+
+<Code code={pluginSource} lang="tsx" theme="github-dark" />
+
+## Embedding an app
+
+A Backstage app expects to own the page. The apps in this post install a module for the `app`
+plugin that replaces three of its extensions:
+
+- The **app history API** keeps the location in memory instead of using the history of the
+  browser. This is what allows more than one app on a page.
+- The **layout** stays within its container. The default layout has a sidebar with a fixed
+  position that fills the height of the viewport.
+- The **navigation** is a row of links to the pages of the app.
+
+<Code code={moduleSource} lang="tsx" theme="github-dark" />
+
+A small React component creates the app from this module and the plugins of the app. In a post
+it is used like any other component:
+
+```mdx
+import GreeterApp from '../../backstage/greeter/GreeterApp.astro';
+
+<GreeterApp />
+```
