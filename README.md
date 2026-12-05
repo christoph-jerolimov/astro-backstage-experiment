@@ -4,14 +4,15 @@ A simple blog built with [Astro](https://astro.build), Tailwind CSS, MDX and Rea
 
 ## Commands
 
-| Command           | Action                                      |
-| :---------------- | :------------------------------------------ |
-| `npm install`     | Install dependencies                        |
-| `npm run dev`     | Start the dev server at `localhost:4321`    |
-| `npm run check`   | Type-check all Astro and TypeScript files   |
-| `npm test`        | Run the unit tests with Vitest              |
-| `npm run build`   | Build the static site to `./dist/`          |
-| `npm run preview` | Preview the build locally                   |
+| Command           | Action                                    |
+| :---------------- | :---------------------------------------- |
+| `npm install`     | Install dependencies                      |
+| `npm run dev`     | Start the dev server at `localhost:4321`  |
+| `npm run format`  | Format all files with Prettier            |
+| `npm run check`   | Type-check all Astro and TypeScript files |
+| `npm test`        | Run the unit tests with Vitest            |
+| `npm run build`   | Build the static site to `./dist/`        |
+| `npm run preview` | Preview the build locally                 |
 
 ## Structure
 
@@ -31,6 +32,6 @@ the components from `src/components` and render them inline, for example
 
 ## CI and publishing
 
-- `.github/workflows/ci.yml` type-checks, tests and builds every branch and pull request.
+- `.github/workflows/ci.yml` checks the formatting, type-checks, tests and builds every branch and pull request.
 - `.github/workflows/publish.yml` publishes the `main` branch to GitHub Pages. This
   requires **Settings → Pages → Source** to be set to **GitHub Actions**.
