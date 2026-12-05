@@ -26,7 +26,13 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.goto(path);
         await backstageAppsLoaded(page);
 
-        await expect(page).toHaveScreenshot(`${name}-${colorScheme}.png`, { fullPage: true });
+        // Playwright takes screenshots until two in a row are the same. A screenshot of a
+        // long post takes more than a second in CI, the default of 5 seconds is enough for
+        // three of them, and too short when the first one is taken a moment too early.
+        await expect(page).toHaveScreenshot(`${name}-${colorScheme}.png`, {
+          fullPage: true,
+          timeout: 15_000,
+        });
       });
     }
   });

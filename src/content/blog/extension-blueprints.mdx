@@ -70,8 +70,8 @@ points. The catalog has the most. Its blueprints are exported by
 | [CatalogFilterBlueprint](../catalog-filter-blueprint/)                   | A filter next to the list of entities            |
 | [CatalogExportConfigBlueprint](../catalog-export-config-blueprint/)      | Formats and columns for the export of the list   |
 
-`EntityHeaderBlueprint` is deprecated and has no post of its own, it is mentioned in the post
-about its successor.
+[EntityHeaderBlueprint](../entity-header-blueprint/) is deprecated. Its post shows what it
+does, and how to move to `EntityHeaderLayoutBlueprint`.
 
 ## Blueprints of the search
 
@@ -125,11 +125,12 @@ dashboard, with plugins that extend it.
 ## Extensions without a blueprint
 
 A plugin can create an extension without a blueprint, when there is only one of its kind.
-An app can still replace it:
+An app can still configure and replace it:
 
-| Extension                                               | What it is                                            |
-| :------------------------------------------------------ | :---------------------------------------------------- |
-| [The empty state of TechDocs](../techdocs-empty-state/) | What an entity without documentation shows in its tab |
+| Post                                                    | The extensions                                           |
+| :------------------------------------------------------ | :------------------------------------------------------- |
+| [The app skeleton](../app-skeleton/)                    | `app`, `app/root`, `app/layout`, `app/nav`, `app/routes` |
+| [The empty state of TechDocs](../techdocs-empty-state/) | What an entity without documentation shows in its tab    |
 
 ## What all blueprints have in common
 

@@ -175,6 +175,7 @@ the real `@backstage/plugin-catalog` and `@backstage/plugin-search`, without a b
 | `entity-content-blueprint`            | `entity-contents/`        | Tabs on the page of an entity, two of them in a group  |
 | `entity-content-layout-blueprint`     | `entity-content-layouts/` | Another arrangement of the cards of services           |
 | `entity-header-layout-blueprint`      | `entity-header-layouts/`  | Another header for experimental entities               |
+| `entity-header-blueprint`             | `entity-headers/`         | The same header with the deprecated blueprint          |
 | `entity-context-menu-item-blueprint`  | `entity-context-menu/`    | A link and an action in the menu of an entity          |
 | `entity-icon-link-blueprint`          | `entity-icon-links/`      | Links in the about card, one renamed by the config     |
 | `catalog-filter-blueprint`            | `catalog-filters/`        | A checkbox that filters the list of the catalog        |
@@ -202,12 +203,14 @@ The scaffolder plugin has four blueprints. The apps of these posts have the real
 | `scaffolder-template-outputs-blueprint` | `template-outputs/`     | A component for the output of the tasks of a template |
 
 TechDocs has one blueprint, and an extension that is created without one. The apps of these
-posts have the real `@backstage/plugin-techdocs`, with documentation from memory:
+posts have the real `@backstage/plugin-techdocs`, with documentation from memory. The last
+post is about the extensions of the `app` plugin that have no blueprint either:
 
-| Post                   | App in `src/backstage/` | The app shows                                              |
-| :--------------------- | :---------------------- | :--------------------------------------------------------- |
-| `addon-blueprint`      | `techdocs-addons/`      | An addon above the documentation, and one that changes it  |
-| `techdocs-empty-state` | `techdocs-empty-state/` | An override for the tab of an entity without documentation |
+| Post                   | App in `src/backstage/` | The app shows                                                          |
+| :--------------------- | :---------------------- | :--------------------------------------------------------------------- |
+| `addon-blueprint`      | `techdocs-addons/`      | An addon above the documentation, and one that changes it              |
+| `techdocs-empty-state` | `techdocs-empty-state/` | An override for the tab of an entity without documentation             |
+| `app-skeleton`         | `app-skeleton/`         | The five extensions at the top of every app, read from the running app |
 
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
