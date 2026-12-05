@@ -1,8 +1,15 @@
 name: CI
 
+# One run for every commit: branches are checked by their pull request, `main` by its pushes.
 on:
   push:
+    branches: [main]
   pull_request:
+
+# A new commit of a pull request stops the run of the commit before it.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:

@@ -264,6 +264,6 @@ files changes the screenshots of its post.
 
 ## CI and publishing
 
-- `.github/workflows/ci.yml` checks the formatting, type-checks, tests (unit and end-to-end) and builds every branch and pull request.
+- `.github/workflows/ci.yml` checks the formatting, type-checks, tests (unit and end-to-end) and builds every pull request and the `main` branch. The end-to-end tests run in parallel, with a worker for every core.
 - `.github/workflows/publish.yml` publishes the `main` branch to GitHub Pages. This
   requires **Settings → Pages → Source** to be set to **GitHub Actions**.
