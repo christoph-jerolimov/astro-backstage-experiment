@@ -33,6 +33,8 @@ const BLUEPRINT_POSTS = [
   'search-result-list-item-blueprint',
   'search-filter-result-type-blueprint',
   'search-filter-blueprint',
+  'home-page-widget-blueprint',
+  'home-page-layout-blueprint',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -749,5 +751,92 @@ test.describe('SearchFilterBlueprint', () => {
     // The questions have no lifecycle.
     await app.getByRole('checkbox', { name: 'production' }).check();
     await expect(results(app).getByRole('link')).toHaveText(['Shop API']);
+  });
+});
+
+// The apps of the posts about the home page have the home plugin. Its page has no header, the
+// apps are ready when the widgets are there.
+
+async function openHome(page: Page, post: string, title: string): Promise<Locator> {
+  await page.goto(`/blog/${post}/`);
+  const app = page.locator(`[data-backstage-app="${title}"]`);
+  await expect(app.getByText('Hello, guest!')).toBeVisible();
+  return app;
+}
+
+test.describe('HomePageWidgetBlueprint', () => {
+  test('shows the widgets of the config, with their actions', async ({ page }) => {
+    const app = await openHome(page, 'home-page-widget-blueprint', 'Home widgets app');
+
+    await expect(app.getByText('Team Backend: Noah')).toBeVisible();
+    await expect(app.getByText('Mia hosts the standup today.')).toBeVisible();
+    // The toolkit is a widget of the app, and not in the config of the page.
+    await expect(app.getByText('Toolkit')).toHaveCount(0);
+
+    await app.getByRole('button', { name: 'Pick the next host' }).click();
+    await expect(app.getByText('Noah hosts the standup today.')).toBeVisible();
+  });
+
+  test('users add widgets and change settings, the page keeps both', async ({ page }) => {
+    const app = await openHome(page, 'home-page-widget-blueprint', 'Home widgets app');
+
+    await app.getByRole('button', { name: 'Edit' }).click();
+    await app.getByRole('button', { name: 'Add widget' }).click();
+    // The dialogs are rendered outside of the app. Widgets that are turned off are not offered.
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button')).toHaveText([
+      /^Toolkit/,
+      /^On call/,
+      /^Standup/,
+      /^Welcome/,
+    ]);
+    await dialog.getByRole('button', { name: /^Toolkit/ }).click();
+    await expect(app.getByRole('link', { name: /Astro/ })).toBeVisible();
+
+    // Only the welcome widget has a schema for settings.
+    await app.getByRole('button', { name: 'Edit settings' }).click();
+    await dialog.getByRole('button', { name: /Greeting/ }).click();
+    await page.getByRole('option', { name: 'Moin' }).click();
+    await dialog.getByLabel('Team').fill('Team Web');
+    await dialog.getByRole('button', { name: 'Submit' }).click();
+    await app.getByRole('button', { name: 'Save' }).click();
+    await expect(app.getByText('Moin, Team Web!')).toBeVisible();
+
+    await page.reload();
+    await expect(app.getByText('Moin, Team Web!')).toBeVisible();
+    await expect(app.getByRole('link', { name: /Astro/ })).toBeVisible();
+
+    await app.getByRole('button', { name: 'Edit' }).click();
+    await app.getByRole('button', { name: 'Restore defaults' }).click();
+    await app.getByRole('button', { name: 'Save' }).click();
+    await expect(app.getByText('Hello, guest!')).toBeVisible();
+    await expect(app.getByText('Toolkit')).toHaveCount(0);
+  });
+});
+
+test.describe('HomePageLayoutBlueprint', () => {
+  test('replaces the grid of the home page with the layout of the module', async ({ page }) => {
+    const app = await openHome(page, 'home-page-layout-blueprint', 'Home layout app');
+
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Home of the shop teams');
+    await expect(app.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+
+    // The widgets of the config, in the cells of the config.
+    await expect(app.locator('section')).toHaveCount(4);
+    const [welcome, onCall, standup, toolkit] = await Promise.all(
+      ['Welcome', 'On call', 'Standup', 'Toolkit'].map(async (name) => {
+        const box = await app.getByRole('region', { name, exact: true }).boundingBox();
+        return box!;
+      }),
+    );
+    expect(onCall.y).toBe(welcome.y);
+    expect(onCall.x).toBeGreaterThan(welcome.x + welcome.width);
+    expect(standup.y).toBeGreaterThan(welcome.y + welcome.height);
+    expect(toolkit.y).toBe(standup.y);
+    // A row is as high as its highest widget.
+    expect(toolkit.height).toBe(standup.height);
+
+    await app.getByRole('button', { name: 'Pick the next host' }).click();
+    await expect(app.getByText('Noah hosts the standup today.')).toBeVisible();
   });
 });
