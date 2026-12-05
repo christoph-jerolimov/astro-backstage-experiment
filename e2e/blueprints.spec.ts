@@ -49,6 +49,11 @@ const BLUEPRINT_POSTS = [
   'app-layout-extension',
   'app-nav-extension',
   'app-routes-extension',
+  // Posts about single extensions that plugins create from a blueprint.
+  'catalog-page',
+  'catalog-entity-page',
+  'scaffolder-templates-page',
+  'techdocs-reader-page',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1194,5 +1199,114 @@ test.describe('app/routes', () => {
     await app.getByRole('link', { name: '/team/checkout' }).click();
     await expect(app.getByText('PAGE NOT FOUND')).toBeVisible();
     await expect(nav(app).getByRole('link')).toHaveText(['Services', 'About', 'Old links']);
+  });
+});
+
+test.describe('page:catalog', () => {
+  // The rows with an entity have links, to the entity and to its owner.
+  const rows = (app: Locator) => app.getByRole('row').filter({ has: app.page().getByRole('link') });
+
+  test('loads the entities in pages of the size of its config', async ({ page }) => {
+    const app = await openApp(page, 'catalog-page', 'Catalog pages app');
+
+    await expect(rows(app)).toHaveCount(2);
+    await expect(app.getByText('1-2 of 3').filter({ visible: true })).toBeVisible();
+
+    // The list is not done when its first rows appear: it still loads again for a moment.
+    // A change of the page in that time can end with the rows of the first page.
+    await backstageAppsLoaded(page);
+    await app.getByRole('button', { name: 'Next Page' }).click();
+    await expect(rows(app)).toHaveCount(1);
+    await expect(app.getByText('3-3 of 3').filter({ visible: true })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toBeVisible();
+  });
+
+  test('renders the list of the override at the path and the route of the catalog', async ({
+    page,
+  }) => {
+    const app = await openApp(page, 'catalog-page', 'Catalog tiles app');
+    const tiles = app.getByRole('list', { name: 'Components' }).getByRole('listitem');
+
+    await expect(tiles).toHaveCount(3);
+    await expect(tiles.first()).toContainText('Shop frontend');
+    await expect(tiles.first()).toContainText('website, production');
+    await expect(app.getByRole('table')).toHaveCount(0);
+    await expect(nav(app).getByRole('link', { name: 'Catalog' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    // The pages of the entities are the ones of the catalog plugin.
+    await tiles.getByRole('link', { name: 'Shop API' }).click();
+    await expect(entityTitle(app)).toHaveText('Shop API');
+
+    await navigate(app, 'Catalog');
+    await expect(tiles).toHaveCount(3);
+  });
+});
+
+test.describe('page:catalog/entity', () => {
+  const tabs = (app: Locator) => app.getByRole('navigation', { name: 'Content navigation' });
+
+  test('groups the tabs by the groups of its config', async ({ page }) => {
+    const app = await openApp(page, 'catalog-entity-page', 'Entity page app');
+
+    await expect(tabs(app).getByRole('listitem')).toHaveText(['Overview', 'Delivery', 'Guides']);
+
+    // A content that the config moved, and one that came by the alias of the group.
+    await tabs(app).getByRole('button', { name: 'Delivery' }).click();
+    await expect(page.getByRole('menuitemradio')).toHaveText(['Deployments', 'Pipelines']);
+    await page.getByRole('menuitemradio', { name: 'Pipelines' }).click();
+    await expect(app.getByText('The last pipeline of Shop frontend passed.')).toBeVisible();
+
+    // The contents of this group keep the order of their plugin.
+    await tabs(app).getByRole('button', { name: 'Guides' }).click();
+    await expect(page.getByRole('menuitemradio')).toHaveText(['Runbook', 'Decisions']);
+  });
+
+  test('shows a group with one content as a regular tab', async ({ page }) => {
+    const app = await openApp(page, 'catalog-entity-page', 'Entity page app');
+
+    await openCatalog(app);
+    // The deployments are only for components in production.
+    await openEntity(app, 'Invoice worker');
+    await expect(tabs(app).getByRole('listitem')).toHaveText(['Overview', 'Pipelines', 'Guides']);
+  });
+});
+
+test.describe('sub-page:scaffolder/templates', () => {
+  test('groups the templates and leaves out the ones that its filter rejects', async ({ page }) => {
+    const app = await openApp(page, 'scaffolder-templates-page', 'Template groups app');
+
+    await expect(app.getByRole('heading', { level: 2, name: /^For the/ })).toHaveText([
+      'For the backend',
+      'For the frontend',
+    ]);
+    await expect(app.getByRole('button', { name: 'Choose' })).toHaveCount(2);
+    await expect(app.getByText('New service')).toBeVisible();
+    await expect(app.getByText('New website')).toBeVisible();
+    await expect(app.getByText('New worker')).toHaveCount(0);
+    await expect(app.getByText('Other Templates')).toHaveCount(0);
+  });
+});
+
+test.describe('page:techdocs/reader', () => {
+  test('renders the documentation without the header and the search', async ({ page }) => {
+    const app = await openApp(page, 'techdocs-reader-page', 'TechDocs reader app');
+
+    const article = app.locator('article.md-typeset');
+    await expect(article.getByRole('heading', { level: 1 })).toHaveText('Shop API');
+    await expect(app.getByText('Lifecycle:')).toBeVisible();
+    await expect(app.getByPlaceholder('Search docs')).toHaveCount(0);
+    // Only the documentation has a heading with the title, the page has none.
+    await expect(app.getByRole('heading', { name: 'Shop API' })).toHaveCount(1);
+  });
+
+  test('the list of the documentation starts with all of it', async ({ page }) => {
+    const app = await openApp(page, 'techdocs-reader-page', 'TechDocs reader app');
+
+    await navigate(app, 'Docs');
+    await expect(app.getByRole('heading', { name: 'All (1)' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop API' })).toBeVisible();
   });
 });

@@ -1,0 +1,64 @@
+---
+title: 'page:techdocs/reader: the reader without its header'
+description: The page that shows the documentation is one extension of the TechDocs plugin. Its config removes the header and the search, and the list of the documentation has a config too.
+pubDate: 2026-12-12T08:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TechDocsReaderApp from '../../backstage/techdocs-reader/TechDocsReaderApp.astro';
+import appSource from '../../backstage/techdocs-reader/TechDocsReaderApp.tsx?raw';
+
+The TechDocs plugin has two pages: `page:techdocs` is the list of the documentation, and
+`page:techdocs/reader` shows the documentation of one entity. Both are created once, from
+the [PageBlueprint](../page-blueprint/), and both have a config. In this app the reader has
+no header and no search:
+
+<AppFrame>
+  <TechDocsReaderApp />
+</AppFrame>
+
+The reader starts with the line about the entity. The app of the post about the
+[AddonBlueprint](../addon-blueprint/) shows what is missing: the title of the documentation
+above that line, and next to it the field that searches in the documentation.
+
+Select **Docs** in the navigation. The list shows the documentation of all entities.
+Without the config it starts with the documentation that the user owns, and a guest owns
+nothing.
+
+## The config
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+In an `app-config.yaml` the two entries look like this:
+
+```yaml
+app:
+  extensions:
+    - page:techdocs/reader:
+        config:
+          withoutHeader: true
+          withoutSearch: true
+    - page:techdocs:
+        config:
+          initialFilter: all
+```
+
+## Things to know
+
+- The IDs are `page:techdocs/reader`, the extension with the name `reader`, and
+  `page:techdocs`, the extension without a name.
+- The reader has three keys, all `false` by default: `withoutHeader`, `withoutSearch` and
+  `withoutFeedbackLink`. The last one is for the link next to the title of a page that
+  opens an issue in the repository of the documentation.
+- `initialFilter` of the list is `owned`, `starred` or `all`. The default is `owned`.
+- The tab with the documentation on the page of an entity is another extension:
+  `entity-content:techdocs`. It has its own `withoutFeedbackLink`.
+- The reader has the input `addons`, for the [AddonBlueprint](../addon-blueprint/). The
+  addons of the app reach it through the addons API as well.
+- There is no key for the line about the entity. An app that does not want it overrides the
+  page, as the post about [page:catalog](../catalog-page/) does for the list of the catalog.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

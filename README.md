@@ -222,6 +222,16 @@ together, and each of them has its own post:
 | `app-nav-extension`    | `app-nav/`              | An override of `app/nav`: links to other sites next to the pages  |
 | `app-routes-extension` | `app-routes/`           | Redirects from the config of `app/routes`, and a path without one |
 
+The last posts are about extensions that a plugin creates once, from a blueprint. An app
+configures or overrides them:
+
+| Post                        | App in `src/backstage/` | The app shows                                                     |
+| :-------------------------- | :---------------------- | :---------------------------------------------------------------- |
+| `catalog-page`              | `catalog-page/`         | Pages of two entities from the config, and an override with tiles |
+| `catalog-entity-page`       | `entity-page/`          | Groups for the tabs of an entity, with aliases and their order    |
+| `scaffolder-templates-page` | `template-groups/`      | Groups of templates and a filter, both from the config            |
+| `techdocs-reader-page`      | `techdocs-reader/`      | The reader without header and search, the list with all docs      |
+
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
   replaces the search API with one that searches a list of documents, and a small FAQ plugin.

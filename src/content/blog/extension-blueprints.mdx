@@ -126,7 +126,8 @@ dashboard, with plugins that extend it.
 ## Extensions without a blueprint
 
 A plugin can create an extension without a blueprint, when there is only one of its kind.
-An app can still configure and replace it:
+That is rare: of the plugins in this series, only the `app` plugin and TechDocs do it. An
+app can still configure and replace these extensions:
 
 | Post                                                    | The extension                                               |
 | :------------------------------------------------------ | :---------------------------------------------------------- |
@@ -137,6 +138,19 @@ An app can still configure and replace it:
 | [app/nav](../app-nav-extension/)                        | Makes a navigation from the pages of the app                |
 | [app/routes](../app-routes-extension/)                  | Renders the page of the current location, and redirects     |
 | [The empty state of TechDocs](../techdocs-empty-state/) | What an entity without documentation shows in its tab       |
+
+## Single extensions of plugins
+
+Most extensions that a plugin brings along come from a blueprint, and many of them exist
+only once: the list of the catalog, the page of an entity. An app can't create a second one.
+It configures and overrides the one that is there, by its ID:
+
+| Post                                                           | What the app changes                                 |
+| :------------------------------------------------------------- | :--------------------------------------------------- |
+| [page:catalog](../catalog-page/)                               | The size of the pages of the list, or the whole list |
+| [page:catalog/entity](../catalog-entity-page/)                 | The groups of the tabs of an entity, and their order |
+| [sub-page:scaffolder/templates](../scaffolder-templates-page/) | The groups of the templates, and which are listed    |
+| [page:techdocs/reader](../techdocs-reader-page/)               | The header and the search of the reader              |
 
 ## What all blueprints have in common
 

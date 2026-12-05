@@ -1,0 +1,76 @@
+---
+title: 'sub-page:scaffolder/templates: groups of templates'
+description: The list of the templates is one extension of the scaffolder plugin. Its config puts the templates into groups, and leaves templates out.
+pubDate: 2026-12-12T09:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TemplateGroupsApp from '../../backstage/template-groups/TemplateGroupsApp.astro';
+import appSource from '../../backstage/template-groups/TemplateGroupsApp.tsx?raw';
+import templatesSource from '../../backstage/template-filters/templates.ts?raw';
+
+The scaffolder plugin has a page with tabs, and the first tab is the list of the templates.
+That tab is the extension `sub-page:scaffolder/templates`, created once from the
+[SubPageBlueprint](../sub-page-blueprint/). Without a config it shows all templates in one
+list. The config of this app has two groups and a filter:
+
+<AppFrame>
+  <TemplateGroupsApp />
+</AppFrame>
+
+The app has three templates. Two of them are on the page, each in its group. The third one
+has the tag `experimental`, and the filter leaves it out.
+
+## The config
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+In an `app-config.yaml` the same config looks like this:
+
+```yaml
+app:
+  extensions:
+    - sub-page:scaffolder/templates:
+        config:
+          groups:
+            - title: For the backend
+              filter:
+                metadata.tags:
+                  $contains: java
+            - title: For the frontend
+              filter:
+                metadata.tags:
+                  $contains: react
+          templateFilter:
+            $not:
+              metadata.tags:
+                $contains: experimental
+```
+
+## The templates
+
+The filters look at the entities of the templates, here at their tags:
+
+<Code code={templatesSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- The ID is `sub-page:scaffolder/templates`: the kind of the `SubPageBlueprint`, the ID of
+  the plugin and the name `templates`.
+- A filter is a predicate for an entity. A key is a path into the entity. `$contains` looks
+  for a value in a list, `$not`, `$all` and `$any` combine predicates.
+- Templates that match no group are in a last group with the title "Other Templates". A
+  group without templates is not shown.
+- `templateFilter` is for all users of the app. For a filter that depends on the viewer,
+  the page has the input `templateFilter`: see the
+  [ScaffolderTemplateFilterBlueprint](../scaffolder-template-filter-blueprint/). A template
+  has to pass both.
+- The filter of the config hides a template on this page. The template is still in the
+  catalog, and its form still opens at its path.
+- The third key is `enableBackstageUi`: the forms of the templates then use the components
+  of Backstage UI. The apps of this blog turn it on.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).
