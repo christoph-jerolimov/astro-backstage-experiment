@@ -1,0 +1,53 @@
+---
+title: 'SearchFilterResultTypeBlueprint: types of search results'
+description: A module that adds the questions of a FAQ to the result types of the search page.
+pubDate: 2026-12-06T09:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import SearchResultTypesApp from '../../backstage/search-result-types/SearchResultTypesApp.astro';
+import appSource from '../../backstage/search-result-types/SearchResultTypesApp.tsx?raw';
+import moduleSource from '../../backstage/search-result-types/faqResultTypeModule.tsx?raw';
+
+The search page has a list of result types next to its results. A click on a type limits
+the search to the documents of that type. Out of the box the list has two entries: all
+results, and the software catalog. `SearchFilterResultTypeBlueprint` from
+`@backstage/plugin-search-react/alpha` adds a type:
+
+<AppFrame>
+  <SearchResultTypesApp />
+</AppFrame>
+
+Select **FAQ**. The entities leave the results, and the search only looks for questions.
+
+## The result type
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The **`value`** is the type of the documents in the search index, the same string that the
+predicate of a [result item](../search-result-list-item-blueprint/) checks. The **`name`**
+and the **`icon`** are what the list shows.
+
+## The app
+
+The module is one of two for the `faq` plugin. The other one is the result item of the
+previous post, the questions would be found without it and look like any other result:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The extensions attach to the `resultTypes` input of `page:search`. The ID of this one is
+  `search-filter-result-type:faq`.
+- The list counts the results of each type, with a query of its own for every type.
+- The type is a part of the query that is sent to the search API, as `types`. It is not
+  one of the filters, see the [SearchFilterBlueprint](../search-filter-blueprint/) for
+  those.
+- The entry for the software catalog is a part of the search page and not an extension.
+- The setup of the app is explained in the post about the
+  [SearchResultListItemBlueprint](../search-result-list-item-blueprint/).
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

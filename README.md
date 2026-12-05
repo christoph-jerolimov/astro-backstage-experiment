@@ -129,7 +129,8 @@ import GreeterApp from '../../backstage/greeter/GreeterApp.astro';
 
 `EmbeddedBackstageApp` takes the plugins and modules of the app as `features`, and optionally
 `extensions`: the entries that a regular Backstage app has under `app.extensions` in its
-`app-config.yaml`, to turn extensions on and off and to configure them.
+`app-config.yaml`, to turn extensions on and off and to configure them. With `initialPath` an
+app starts on another page than `/`.
 
 Things to know:
 
@@ -164,6 +165,32 @@ Every blueprint has a post with a running app and the code of that app:
 | `sign-in-page-blueprint`             | `sign-in/`              | A sign-in page and the identity of the user                 |
 | `analytics-implementation-blueprint` | `analytics/`            | An analytics implementation that lists the events it gets   |
 | `custom-extension-blueprint`         | `dashboard/`            | An own blueprint and extension point, used by other plugins |
+
+The catalog and the search plugin have blueprints of their own. The apps of these posts have
+the real `@backstage/plugin-catalog` and `@backstage/plugin-search`, without a backend:
+
+| Post                                  | App in `src/backstage/`   | The app shows                                          |
+| :------------------------------------ | :------------------------ | :----------------------------------------------------- |
+| `entity-card-blueprint`               | `entity-cards/`           | Cards for entities with an annotation, in both columns |
+| `entity-content-blueprint`            | `entity-contents/`        | Tabs on the page of an entity, two of them in a group  |
+| `entity-content-layout-blueprint`     | `entity-content-layouts/` | Another arrangement of the cards of services           |
+| `entity-header-layout-blueprint`      | `entity-header-layouts/`  | Another header for experimental entities               |
+| `entity-context-menu-item-blueprint`  | `entity-context-menu/`    | A link and an action in the menu of an entity          |
+| `entity-icon-link-blueprint`          | `entity-icon-links/`      | Links in the about card, one renamed by the config     |
+| `catalog-filter-blueprint`            | `catalog-filters/`        | A checkbox that filters the list of the catalog        |
+| `catalog-export-config-blueprint`     | `catalog-export/`         | A Markdown export and the columns of all exports       |
+| `search-result-list-item-blueprint`   | `search-result-items/`    | A result item for the questions of a FAQ               |
+| `search-filter-result-type-blueprint` | `search-result-types/`    | A result type for these questions                      |
+| `search-filter-blueprint`             | `search-filters/`         | A filter for the owner of the documents                |
+
+- `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
+  catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
+  replaces the search API with one that searches a list of documents, and a small FAQ plugin.
+- The catalog plugin exports entities with `csv-stringify`, a library for Node.js.
+  `astro.config.ts` has an alias to its build for browsers.
+- Some components of Backstage use an imported SVG file as the `src` of an image, Astro turns
+  such imports into objects. A Vite plugin in `astro.config.ts` resolves the SVG files of
+  Backstage packages to their URL.
 
 The posts show the source files of their apps, imported with `?raw`. A change to one of these
 files changes the screenshots of its post.

@@ -22,15 +22,18 @@ const memoryAppHistoryApi = ApiBlueprint.make({
   params: (defineParams) =>
     defineParams({
       api: coreApis.appHistory,
-      deps: {},
-      factory: () => createMemoryAppHistory(),
+      deps: { config: coreApis.config },
+      // The app starts at `/`, or at the path that `EmbeddedBackstageApp` got.
+      factory: ({ config }) =>
+        createMemoryAppHistory(config.getOptionalString('embedded.initialPath')),
     }),
 });
 
 function EmbeddedLayout({ nav, content }: { nav: ReactNode; content: ReactNode }) {
   const title = useApi(coreApis.config).getOptionalString('app.title') ?? 'Backstage';
   return (
-    <div style={{ minHeight: '20rem' }}>
+    // `flow-root` keeps the margin of the last element of a page inside of the app.
+    <div style={{ minHeight: '20rem', display: 'flow-root' }}>
       <Flex
         align="center"
         justify="between"

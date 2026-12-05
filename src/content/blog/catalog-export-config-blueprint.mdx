@@ -1,0 +1,64 @@
+---
+title: 'CatalogExportConfigBlueprint: formats and columns for the export'
+description: A module that adds a Markdown export to the catalog and chooses the columns of all exports.
+pubDate: 2026-12-06T10:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import CatalogExportApp from '../../backstage/catalog-export/CatalogExportApp.astro';
+import appSource from '../../backstage/catalog-export/CatalogExportApp.tsx?raw';
+import moduleSource from '../../backstage/catalog-export/markdownExportModule.ts?raw';
+import tableSource from '../../backstage/catalog-export/markdownTable.ts?raw';
+
+The list of the catalog can be exported as a file, with the filters that are selected.
+The catalog plugin writes CSV and JSON. `CatalogExportConfigBlueprint` from
+`@backstage/plugin-catalog/alpha` adds formats, and replaces the columns that are offered:
+
+<AppFrame>
+  <CatalogExportApp />
+</AppFrame>
+
+The button with the arrow opens the export. **Markdown** is the format of this post. The export saves a file with a table of the components.
+
+## The export config
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+An **exporter** is a function that returns a generator of strings and a content type. The
+catalog plugin calls it with the columns that are selected in the dialog, with a request
+that has the filters of the list, and with the utility APIs of the app. The exporter asks the catalog API for the entities and yields the file in parts. In a
+browser that can write to a file while it is exported, a large catalog is never in memory
+as a whole.
+
+The rows of the table are written by two functions that know nothing about Backstage:
+
+<Code code={tableSource} lang="ts" themes={codeThemes} />
+
+The **`columns`** are the ones that the dialog offers, for all formats. Each has a path into
+the entity and a title.
+
+## The app
+
+The export is off by default. The app turns it on with the config of the catalog page:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- This blueprint is exported by the catalog plugin, not by its library. The extensions
+  attach to the `exportConfig` input of `page:catalog`. The ID of this one is
+  `catalog-export-config:catalog`.
+- The key of an exporter is the extension of the file: `md` leads to `catalog-export.md`.
+  Its `label` is shown in the dialog.
+- The exporters of all extensions are offered. The columns are taken from the first
+  extension that has some. Without any, the columns are name, type, owner and description.
+- `onSuccess` and `onError` replace the message that is shown after an export.
+- `disableBuiltinExporters` in the config of the page removes CSV and JSON. Only the formats
+  of the extensions are left.
+- The setup of the app is explained in the post about the
+  [EntityCardBlueprint](../entity-card-blueprint/).
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

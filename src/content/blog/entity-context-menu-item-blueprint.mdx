@@ -1,0 +1,60 @@
+---
+title: 'EntityContextMenuItemBlueprint: items in the menu of an entity'
+description: A plugin that adds a link and an action to the menu on the page of an entity.
+pubDate: 2026-12-06T12:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import EntityContextMenuApp from '../../backstage/entity-context-menu/EntityContextMenuApp.astro';
+import appSource from '../../backstage/entity-context-menu/EntityContextMenuApp.tsx?raw';
+import pluginSource from '../../backstage/entity-context-menu/chatPlugin.tsx?raw';
+
+The header of an entity has a menu behind the button with the three dots. It is the place
+for what can be done with an entity and doesn't need to be visible all the time.
+`EntityContextMenuItemBlueprint` from `@backstage/plugin-catalog-react/alpha` adds an item:
+
+<AppFrame>
+  <EntityContextMenuApp />
+</AppFrame>
+
+Open the menu. **Open #shop-frontend** and **Page the owner** are items of a `chat` plugin,
+the other two are from the catalog plugin. Select **Page the owner**, then follow the links
+to the invoice worker: it has no chat channel, and nobody is paged for an experiment.
+
+## The items
+
+An item is not a component. It is an icon and a hook that returns the title of the item
+and what it does:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+**`useProps`** is called while the menu is rendered, with the rules of every hook. It can
+read the entity, use utility APIs and keep state. An item with an **`href`** is a link, an
+item with **`onClick`** runs a function, and both can be **`disabled`**.
+
+## The app
+
+The catalog plugin has three items of its own. One of them unregisters the entity, which
+makes no sense for a catalog that lives in a file. The app turns it off:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The extensions attach to the `contextMenuItems` input of `page:catalog/entity`. Their IDs
+  are `entity-context-menu-item:chat/open-channel` and
+  `entity-context-menu-item:chat/page-owner`.
+- The `filter` is a predicate or a function. The config of an item can replace it with
+  another predicate.
+- An item that is filtered out is not rendered, and its hook is not called. An item that
+  should stay visible and explain itself is better `disabled`.
+- An error in the hook of an item doesn't break the menu. The item is left out, and the
+  error is reported to the app.
+- The menu is a part of the header of the catalog plugin. With
+  [another header](../entity-header-layout-blueprint/) there is no menu, unless that header
+  has one.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

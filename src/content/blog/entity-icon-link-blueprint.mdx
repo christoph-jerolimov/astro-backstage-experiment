@@ -1,0 +1,57 @@
+---
+title: 'EntityIconLinkBlueprint: links in the about card'
+description: A plugin that adds links with an icon to the about card of an entity, and an app that renames one.
+pubDate: 2026-12-06T11:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import EntityIconLinksApp from '../../backstage/entity-icon-links/EntityIconLinksApp.astro';
+import appSource from '../../backstage/entity-icon-links/EntityIconLinksApp.tsx?raw';
+import pluginSource from '../../backstage/entity-icon-links/monitoringPlugin.tsx?raw';
+
+The about card of the catalog plugin has a row of links at its top: to the source code, to
+the documentation. The row is an extension point. `EntityIconLinkBlueprint` from
+`@backstage/plugin-catalog-react/alpha` adds a link for a tool that knows the entity:
+
+<AppFrame>
+  <EntityIconLinksApp />
+</AppFrame>
+
+**Metrics** and **Chat** are links of a `monitoring` plugin. Follow the link to the Shop
+API, and from there to the invoice worker: it has no chat channel, and only one link.
+
+## The links
+
+Like a [context menu item](../entity-context-menu-item-blueprint/), an icon link is a hook
+that returns props:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The hook returns a **`label`**, an **`icon`** and a **`href`**. It can also return a
+`title` for the tooltip, an `onClick` function, and `disabled`.
+
+## The app
+
+The first link is called **Dashboard** in the plugin and **Metrics** in the app. The label
+and the title of an icon link are config:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+The link of the catalog plugin to the source code is turned off, the entities of this
+catalog have no source location.
+
+## Things to know
+
+- The extensions attach to the `iconLinks` input of `entity-card:catalog/about`, a card
+  that is itself an [extension](../entity-card-blueprint/). Their IDs are
+  `entity-icon-link:monitoring/dashboard` and `entity-icon-link:monitoring/chat`.
+- The `filter` is a predicate or a function. The config of a link can replace it with
+  another predicate.
+- Without any link for an entity the about card has no row of links.
+- The links belong to the about card. An app that replaces or turns off that card has no
+  icon links.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

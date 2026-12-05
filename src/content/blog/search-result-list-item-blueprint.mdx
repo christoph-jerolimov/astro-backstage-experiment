@@ -1,0 +1,65 @@
+---
+title: 'SearchResultListItemBlueprint: how a search result looks'
+description: A plugin with questions and answers, and a module that renders them in the results of the search.
+pubDate: 2026-12-06T10:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import SearchResultItemsApp from '../../backstage/search-result-items/SearchResultItemsApp.astro';
+import moduleSource from '../../backstage/search-result-items/faqResultItemModule.tsx?raw';
+import featuresSource from '../../backstage/search/searchFeatures.ts?raw';
+import searchModuleSource from '../../backstage/search/inMemorySearchModule.ts?raw';
+
+The search of Backstage finds documents of many plugins: entities of the catalog, pages of
+the documentation, and whatever else a backend puts into the index. The search page doesn't
+know how to render them all. Each plugin brings an item for its own results, with
+`SearchResultListItemBlueprint` from `@backstage/plugin-search-react/alpha`:
+
+<AppFrame>
+  <SearchResultItemsApp />
+</AppFrame>
+
+The first three results are entities, rendered by the item of the catalog plugin. The
+questions are rendered by the item of this post. Search for **invoice** to get one of each.
+
+## The result item
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The **`predicate`** gets a result and decides if the item is for it. Results have a `type`,
+the name of the part of the index they are from.
+
+The **`component`** is loaded when it is needed. It gets the document as `result`, the
+`rank` of the result, and the `icon` of the extension. A document always has a `title`, a
+`text` and a `location`, the path of the page that it is about. Everything else depends on
+the type.
+
+## The app
+
+The app has the search plugin and the catalog plugin, a plugin with a page for the FAQ, and
+two modules that stand in for the backends:
+
+<Code code={featuresSource} lang="ts" themes={codeThemes} />
+
+The search plugin sends its queries to the search API. The module replaces that API with
+one that searches a list of documents in the browser:
+
+<Code code={searchModuleSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- The extensions attach to the `items` input of `page:search`. The ID of this one is
+  `search-result-list-item:faq`.
+- The first item with a predicate that returns `true` renders the result. Results without
+  such an item are rendered by a default item, with the title and the text.
+- An item without a predicate is never used by the search page of this version, although
+  the predicate is optional. Always pass one.
+- Each item is wrapped in a list item that tracks a click on the result as an analytics
+  event. The `noTrack` config of the extension turns that off.
+- The catalog plugin has the extension `search-result-list-item:catalog` for the type
+  `software-catalog`.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

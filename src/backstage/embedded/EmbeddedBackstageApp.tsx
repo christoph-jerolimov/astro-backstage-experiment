@@ -16,6 +16,8 @@ export interface EmbeddedBackstageAppProps {
    * configures extensions. Keep the array stable between renders.
    */
   extensions?: JsonValue[];
+  /** The path of the page that the app shows first, `/` by default. */
+  initialPath?: string;
 }
 
 const noExtensions: JsonValue[] = [];
@@ -31,6 +33,7 @@ export default function EmbeddedBackstageApp({
   title,
   features,
   extensions = noExtensions,
+  initialPath,
 }: EmbeddedBackstageAppProps) {
   const [root, setRoot] = useState<JSX.Element>();
 
@@ -50,12 +53,13 @@ export default function EmbeddedBackstageApp({
               extensions: [{ 'sign-in-page:app': false }, ...extensions],
             },
             backend: { baseUrl: window.location.origin },
+            embedded: { initialPath },
           }),
         }),
       },
     });
     setRoot(app.createRoot());
-  }, [title, features, extensions]);
+  }, [title, features, extensions, initialPath]);
 
   // `isolation` keeps the z-indexes that are used in the app from leaking into the page.
   return (
