@@ -1,0 +1,39 @@
+---
+title: A temperature converter
+description: A second inline TSX demo with two inputs that are kept in sync.
+pubDate: 2026-12-04
+---
+
+import { Code } from 'astro:components';
+import TemperatureConverter from '../../components/TemperatureConverter.tsx';
+import source from '../../components/TemperatureConverter.tsx?raw';
+
+Type a temperature into one of the fields and the other one follows:
+
+<div class="not-prose my-6 rounded-lg border border-slate-200 p-6">
+  <TemperatureConverter initialCelsius={20} client:visible />
+</div>
+
+This demo uses `client:visible`, so the component is only hydrated once it scrolls into
+view:
+
+```mdx
+<TemperatureConverter initialCelsius={20} client:visible />
+```
+
+## Tested like any other component
+
+The conversion functions and the component have unit tests next to the source file.
+A test looks like this:
+
+```tsx
+it('updates fahrenheit when celsius changes', () => {
+  render(<TemperatureConverter />);
+  fireEvent.change(celsiusInput(), { target: { value: '37' } });
+  expect(fahrenheitInput().value).toBe('98.6');
+});
+```
+
+## Source code
+
+<Code code={source} lang="tsx" theme="github-dark" />
