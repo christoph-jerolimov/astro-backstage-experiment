@@ -21,8 +21,16 @@
   @apply border border-slate-200 dark:border-slate-800;
 }
 
-/* Show the code as it is written, without ligatures like a single glyph for `=>`. */
-code {
+/*
+ * This rule is not in a layer, so it wins over the reset of Backstage UI, which sets the font
+ * of all code on the page to a system font as soon as an embedded Backstage app is loaded.
+ * Code is shown as it is written, without ligatures like a single glyph for `=>`.
+ */
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-mono);
   font-variant-ligatures: none;
 }
 
