@@ -1,0 +1,30 @@
+@import '@backstage/ui/css/styles.css';
+
+/*
+ * The Backstage UI stylesheet expects that the app owns the whole page and styles `html`
+ * and `body`. Hand the page back to the blog and apply these styles to the embedded apps
+ * instead.
+ */
+@layer base {
+  html {
+    font-family: var(--default-font-family, system-ui, sans-serif);
+  }
+
+  body {
+    background-color: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-weight: inherit;
+    font-size: inherit;
+    -webkit-font-smoothing: auto;
+    -moz-osx-font-smoothing: auto;
+  }
+
+  [data-backstage-app] {
+    background-color: var(--bui-bg-app);
+    color: var(--bui-fg-primary);
+    font-family: var(--bui-font-regular);
+    font-weight: var(--bui-font-weight-regular);
+    font-size: var(--bui-font-size-3);
+  }
+}
