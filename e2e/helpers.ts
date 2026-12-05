@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 /** Waits until all React components on the page are interactive. */
 export async function hydrated(page: Page) {
@@ -9,6 +9,26 @@ export async function hydrated(page: Page) {
   await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
 }
 
+/**
+ * Waits until the content of an element has not changed for half a second. Pages of the
+ * catalog load in steps: the entity, then the content of the page, then every card.
+ */
+async function settled(element: Locator) {
+  let last = '';
+  let since = Date.now();
+  await expect(async () => {
+    const current = await element.evaluate((node) => {
+      const { width, height } = node.getBoundingClientRect();
+      return `${width}x${height}:${node.textContent?.length}`;
+    });
+    if (current !== last) {
+      last = current;
+      since = Date.now();
+    }
+    expect(Date.now() - since).toBeGreaterThanOrEqual(500);
+  }).toPass({ intervals: [100] });
+}
+
 /** Waits until all embedded Backstage apps on the page show the page they start with. */
 export async function backstageAppsLoaded(page: Page) {
   await hydrated(page);
@@ -17,6 +37,7 @@ export async function backstageAppsLoaded(page: Page) {
     await app.scrollIntoViewIfNeeded();
     // Every page of an app has a title, and the app shows a progress bar while it loads.
     await expect(app.getByRole('heading', { level: 1 })).toBeVisible();
+    await settled(app);
     await expect(app.getByRole('progressbar')).toHaveCount(0);
   }
 }

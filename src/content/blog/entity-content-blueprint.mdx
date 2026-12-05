@@ -1,0 +1,55 @@
+---
+title: 'EntityContentBlueprint: tabs on the pages of the catalog'
+description: Two plugins that add tabs to the page of an entity, one of them a group of two.
+pubDate: 2026-12-06T13:30:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import EntityContentsApp from '../../backstage/entity-contents/EntityContentsApp.astro';
+import pluginSource from '../../backstage/entity-contents/entityContentPlugins.tsx?raw';
+
+A card is the right place for a few facts about an entity. Everything that needs more room
+gets a tab of its own on the page of the entity: the CI runs, the documentation, the API
+definition. `EntityContentBlueprint` from `@backstage/plugin-catalog-react/alpha` adds such a
+tab, with a path below the path of the entity:
+
+<AppFrame>
+  <EntityContentsApp />
+</AppFrame>
+
+**Deployments** and the two entries of **Documentation** are extensions of two plugins. The
+**Overview** is an entity content as well, it is the one of the catalog plugin.
+
+## The contents
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+A content has a **`path`** and a **`title`**, and like a page a `loader` for its element. The
+element reads the entity with `useEntity`.
+
+With a **`filter`** a content is only there for some entities. Open the catalog and go to the
+invoice worker: it is not in production, and has no deployments tab.
+
+A **`group`** puts contents of different plugins into one tab with a menu. The catalog plugin
+defines the groups `overview`, `documentation`, `development`, `deployment`, `operation` and
+`observability`. A group with a single content is shown as a regular tab with the title of
+the content.
+
+## Things to know
+
+- The extensions attach to the `contents` input of `page:catalog/entity`. Their IDs are
+  `entity-content:deployments`, `entity-content:handbook/runbook` and
+  `entity-content:handbook/decisions`.
+- The config of a content can replace its `path`, `title`, `filter`, `group` and `icon`. With
+  `group: false` it leaves its group.
+- The groups, their titles and their order are config of `page:catalog/entity`. The contents
+  of a group are sorted by their title, unless the config of the page says `natural`.
+- A content can have a `routeRef`. Other plugins can link to it, as they can link to a
+  [page](../page-blueprint/).
+- The cards of the overview are extensions too, see the
+  [EntityCardBlueprint](../entity-card-blueprint/). The setup of the app is explained there.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

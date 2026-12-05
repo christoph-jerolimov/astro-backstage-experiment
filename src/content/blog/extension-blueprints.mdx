@@ -1,6 +1,6 @@
 ---
 title: The extension blueprints of the new frontend system
-description: All blueprints of the Backstage frontend framework, what they are for, and a post with a running example for each.
+description: The blueprints of the Backstage frontend framework, the catalog and the search, what they are for, and a post with a running example for each.
 pubDate: 2026-12-05T20:00:00Z
 ---
 
@@ -53,16 +53,43 @@ last one they can only be used in a module for the `app` plugin.
 | [SignInPageBlueprint](../sign-in-page-blueprint/)                          | The sign-in page                                 |
 | [AnalyticsImplementationBlueprint](../analytics-implementation-blueprint/) | A receiver for the analytics events of the app   |
 
-## Blueprints of plugins
+## Blueprints of the catalog
 
-The list doesn't end here, plugins have blueprints for their own extension points. The
-catalog has `EntityCardBlueprint` and `EntityContentBlueprint` for the cards and tabs of its
-entity pages, the search plugin has `SearchResultListItemBlueprint` for its results. They are
-exported by the library packages of these plugins.
+The list doesn't end with the framework, plugins have blueprints for their own extension
+points. The catalog has the most. Its blueprints are exported by
+`@backstage/plugin-catalog-react/alpha`, the last one by `@backstage/plugin-catalog/alpha`.
 
-They are made with the same function as the blueprints above. The last post of this series
-builds one: [your own extension blueprint](../custom-extension-blueprint/) for the widgets of
-a dashboard, with plugins that extend it.
+| Blueprint                                                                | What an extension adds to the catalog            |
+| :----------------------------------------------------------------------- | :----------------------------------------------- |
+| [EntityCardBlueprint](../entity-card-blueprint/)                         | A card on the overview of an entity              |
+| [EntityContentBlueprint](../entity-content-blueprint/)                   | A tab on the page of an entity                   |
+| [EntityContentLayoutBlueprint](../entity-content-layout-blueprint/)      | Another arrangement of the cards of the overview |
+| [EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/)        | Another header for the page of an entity         |
+| [EntityContextMenuItemBlueprint](../entity-context-menu-item-blueprint/) | An item in the menu of an entity                 |
+| [EntityIconLinkBlueprint](../entity-icon-link-blueprint/)                | A link with an icon in the about card            |
+| [CatalogFilterBlueprint](../catalog-filter-blueprint/)                   | A filter next to the list of entities            |
+| [CatalogExportConfigBlueprint](../catalog-export-config-blueprint/)      | Formats and columns for the export of the list   |
+
+`EntityHeaderBlueprint` is deprecated and has no post of its own, it is mentioned in the post
+about its successor.
+
+## Blueprints of the search
+
+These blueprints are exported by `@backstage/plugin-search-react/alpha`. Their extensions
+attach to the search page.
+
+| Blueprint                                                                  | What an extension adds to the search       |
+| :------------------------------------------------------------------------- | :----------------------------------------- |
+| [SearchResultListItemBlueprint](../search-result-list-item-blueprint/)     | The look of the results of a plugin        |
+| [SearchFilterResultTypeBlueprint](../search-filter-result-type-blueprint/) | A type of results that can be selected     |
+| [SearchFilterBlueprint](../search-filter-blueprint/)                       | A filter for a field of the search results |
+
+## Your own blueprints
+
+Other plugins have blueprints as well, for the widgets of a home page or the steps of a
+template. They are all made with the same function as the blueprints above. One post of this
+series builds one: [your own extension blueprint](../custom-extension-blueprint/) for the
+widgets of a dashboard, with plugins that extend it.
 
 ## What all blueprints have in common
 
@@ -76,7 +103,8 @@ a dashboard, with plugins that extend it.
 - An extension in a **module** becomes a part of the plugin the module is for. With the ID
   of an existing extension it replaces that extension.
 
-The posts were written with version 1.0 of `@backstage/frontend-plugin-api` and version 0.3
-of `@backstage/plugin-app-react`. Older examples use `NavItemBlueprint` and
+The posts were written with version 1.0 of `@backstage/frontend-plugin-api`, version 0.3 of
+`@backstage/plugin-app-react`, version 4.0 of `@backstage/plugin-catalog-react` and version
+1.12 of `@backstage/plugin-search-react`. Older examples use `NavItemBlueprint` and
 `RouterBlueprint`, which are not part of these versions: the items of the navigation come
 from the pages now, and the router is replaced by the app history API.

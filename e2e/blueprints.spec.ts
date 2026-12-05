@@ -22,6 +22,17 @@ const BLUEPRINT_POSTS = [
   'sign-in-page-blueprint',
   'analytics-implementation-blueprint',
   'custom-extension-blueprint',
+  'entity-card-blueprint',
+  'entity-content-blueprint',
+  'entity-content-layout-blueprint',
+  'entity-header-layout-blueprint',
+  'entity-context-menu-item-blueprint',
+  'entity-icon-link-blueprint',
+  'catalog-filter-blueprint',
+  'catalog-export-config-blueprint',
+  'search-result-list-item-blueprint',
+  'search-filter-result-type-blueprint',
+  'search-filter-blueprint',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -437,5 +448,306 @@ test.describe('custom extension blueprint', () => {
     await app.getByRole('button', { name: 'Page Grace' }).click();
     await expect(app.getByRole('status')).toHaveText('Grace is on her way.');
     await expect(configured.getByRole('status')).toHaveText('Grace is on call.');
+  });
+});
+
+// The apps of the posts about the catalog have the catalog plugin, with a catalog in memory.
+
+/** The title of the entity whose page the app shows. */
+function entityTitle(app: Locator): Locator {
+  return app.getByRole('main').getByRole('heading', { level: 2 }).first();
+}
+
+function card(app: Locator, title: string): Locator {
+  return app.getByRole('heading', { level: 3, name: title });
+}
+
+async function openCatalog(app: Locator) {
+  await navigate(app, 'Catalog');
+  await expect(app.getByRole('heading', { name: /^All Components/ }).first()).toBeVisible();
+}
+
+async function openEntity(app: Locator, title: string) {
+  await app.getByRole('link', { name: title }).first().click();
+  await expect(entityTitle(app)).toHaveText(title);
+}
+
+test.describe('EntityCardBlueprint', () => {
+  test('adds cards to the overview of the entities that match their filter', async ({ page }) => {
+    const app = await openApp(page, 'entity-card-blueprint', 'Entity cards app');
+
+    await expect(entityTitle(app)).toHaveText('Shop frontend');
+    await expect(app.getByText('99.95 %')).toBeVisible();
+    await expect(app.getByRole('link', { name: '#shop-frontend' })).toHaveAttribute(
+      'href',
+      'https://chat.example.com/channels/shop-frontend',
+    );
+
+    // The card of the type `info` is in the column of the about card.
+    const about = (await card(app, 'About').boundingBox())!;
+    const chat = (await card(app, 'Chat').boundingBox())!;
+    const uptime = (await card(app, 'Uptime').boundingBox())!;
+    expect(chat.x).toBeCloseTo(about.x, 0);
+    expect(uptime.x).toBeLessThan(about.x);
+
+    await openEntity(app, 'Shop API');
+    await expect(app.getByText('99.99 %')).toBeVisible();
+
+    // The invoice worker has none of the annotations.
+    await openEntity(app, 'Invoice worker');
+    await expect(card(app, 'About')).toBeVisible();
+    await expect(card(app, 'Uptime')).toHaveCount(0);
+    await expect(card(app, 'Chat')).toHaveCount(0);
+  });
+});
+
+test.describe('EntityContentBlueprint', () => {
+  const tabs = (app: Locator) => app.getByRole('navigation', { name: 'Content navigation' });
+
+  test('adds tabs and a group of tabs to the page of an entity', async ({ page }) => {
+    const app = await openApp(page, 'entity-content-blueprint', 'Entity contents app');
+
+    await expect(tabs(app).getByRole('listitem')).toHaveText([
+      'Overview',
+      'Documentation',
+      'Deployments',
+    ]);
+
+    await tabs(app).getByRole('link', { name: 'Deployments' }).click();
+    await expect(app.getByRole('list', { name: 'Deployments' }).getByRole('listitem')).toHaveText([
+      'v128 to production, 2 hours ago',
+      'v127 to production, yesterday',
+    ]);
+
+    // The contents of a group are in a menu.
+    await tabs(app).getByRole('button', { name: 'Documentation' }).click();
+    await expect(page.getByRole('menuitemradio')).toHaveText(['Decisions', 'Runbook']);
+    await page.getByRole('menuitemradio', { name: 'Runbook' }).click();
+    await expect(app.getByRole('heading', { name: 'Runbook of Shop frontend' })).toBeVisible();
+  });
+
+  test('leaves out the contents that are not for the entity', async ({ page }) => {
+    const app = await openApp(page, 'entity-content-blueprint', 'Entity contents app');
+
+    await openCatalog(app);
+    await openEntity(app, 'Invoice worker');
+    await expect(tabs(app).getByRole('listitem')).toHaveText(['Overview', 'Documentation']);
+  });
+});
+
+test.describe('EntityContentLayoutBlueprint', () => {
+  test('arranges the cards of services, and only of services', async ({ page }) => {
+    const app = await openApp(page, 'entity-content-layout-blueprint', 'Entity layout app');
+
+    await expect(entityTitle(app)).toHaveText('Shop API');
+    await expect(app.getByRole('heading', { name: 'Facts' })).toBeVisible();
+
+    // The info cards are in a row, above the other cards.
+    const about = (await card(app, 'About').boundingBox())!;
+    const links = (await card(app, 'Links').boundingBox())!;
+    const dependencies = (await card(app, 'Depends on components').boundingBox())!;
+    expect(links.x).toBeGreaterThan(about.x);
+    expect(Math.abs(links.y - about.y)).toBeLessThan(40);
+    expect(dependencies.y).toBeGreaterThan(about.y);
+
+    // A website has the layout of the catalog plugin.
+    await openCatalog(app);
+    await openEntity(app, 'Shop frontend');
+    await expect(card(app, 'About')).toBeVisible();
+    await expect(app.getByRole('heading', { name: 'Facts' })).toHaveCount(0);
+  });
+});
+
+test.describe('EntityHeaderLayoutBlueprint', () => {
+  test('replaces the header of experimental entities', async ({ page }) => {
+    const app = await openApp(page, 'entity-header-layout-blueprint', 'Entity header app');
+
+    await expect(entityTitle(app)).toHaveText('Invoice worker');
+    await expect(app.getByText('This is an experiment')).toBeVisible();
+    await expect(
+      app.getByRole('navigation', { name: 'Content navigation' }).getByRole('link'),
+    ).toHaveText(['Overview']);
+    // The star and the menu are parts of the header of the catalog plugin.
+    await expect(app.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+
+    await openCatalog(app);
+    await openEntity(app, 'Shop API');
+    await expect(app.getByText('This is an experiment')).toHaveCount(0);
+    await expect(app.getByRole('button', { name: 'More actions' })).toBeVisible();
+  });
+});
+
+test.describe('EntityContextMenuItemBlueprint', () => {
+  test('adds a link and an action to the menu of an entity', async ({ page }) => {
+    const app = await openApp(page, 'entity-context-menu-item-blueprint', 'Entity menu app');
+
+    await app.getByRole('button', { name: 'More actions' }).click();
+    // The item to unregister the entity is turned off by the app.
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'Inspect entity',
+      'Copy entity URL',
+      'Open #shop-frontend',
+      'Page the owner',
+    ]);
+    await expect(page.getByRole('menuitem', { name: 'Open #shop-frontend' })).toHaveAttribute(
+      'href',
+      'https://chat.example.com/channels/shop-frontend',
+    );
+
+    await page.getByRole('menuitem', { name: 'Page the owner' }).click();
+    await expect(app.getByText('Paged the owner of Shop frontend')).toBeVisible();
+  });
+
+  test('filters and disables the items for other entities', async ({ page }) => {
+    const app = await openApp(page, 'entity-context-menu-item-blueprint', 'Entity menu app');
+
+    await openEntity(app, 'Shop API');
+    await openEntity(app, 'Invoice worker');
+    await app.getByRole('button', { name: 'More actions' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'Inspect entity',
+      'Copy entity URL',
+      'Page the owner',
+    ]);
+    await expect(page.getByRole('menuitem', { name: 'Page the owner' })).toBeDisabled();
+  });
+});
+
+test.describe('EntityIconLinkBlueprint', () => {
+  test('adds links to the about card, with the label of the config', async ({ page }) => {
+    const app = await openApp(page, 'entity-icon-link-blueprint', 'Entity links app');
+
+    await expect(app.getByRole('link', { name: 'Metrics' })).toHaveAttribute(
+      'href',
+      'https://dashboards.example.com/d/shop-frontend',
+    );
+    await expect(app.getByRole('link', { name: 'Chat' })).toHaveAttribute(
+      'href',
+      'https://chat.example.com/channels/shop-frontend',
+    );
+    // The link of the catalog plugin is turned off.
+    await expect(app.getByText('View Source')).toHaveCount(0);
+
+    await openEntity(app, 'Shop API');
+    await openEntity(app, 'Invoice worker');
+    await expect(app.getByRole('link', { name: 'Metrics' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Chat' })).toHaveCount(0);
+  });
+});
+
+test.describe('CatalogFilterBlueprint', () => {
+  test('adds a filter that changes the query of the list', async ({ page }) => {
+    const app = await openApp(page, 'catalog-filter-blueprint', 'Catalog filters app');
+    // The rows with an entity have links, to the entity and to its owner.
+    const rows = app.getByRole('row').filter({ has: page.getByRole('link') });
+
+    await expect(rows).toHaveCount(3);
+
+    await app.getByText('With a chat channel').click();
+    await expect(rows).toHaveCount(2);
+    await expect(app.getByRole('link', { name: 'Invoice worker' })).toHaveCount(0);
+
+    await app.getByText('With a chat channel').click();
+    await expect(rows).toHaveCount(3);
+  });
+});
+
+test.describe('CatalogExportConfigBlueprint', () => {
+  test('exports the list in the format and with the columns of the module', async ({ page }) => {
+    // Chromium would ask where to save the file. Without the file picker the catalog plugin
+    // downloads it, like it does in other browsers.
+    await page.addInitScript(() => {
+      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    });
+    const app = await openApp(page, 'catalog-export-config-blueprint', 'Catalog export app');
+
+    await app.getByRole('button', { name: 'Export selection' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Export catalog selection' });
+    await expect(dialog.getByRole('checkbox')).toHaveCount(4);
+    await dialog.getByText('Owner').click();
+
+    await dialog.getByRole('button', { name: 'Format' }).click();
+    await page.getByRole('option', { name: 'Markdown' }).click();
+
+    const download = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('catalog-export.md');
+
+    const chunks: Buffer[] = [];
+    for await (const chunk of await file.createReadStream()) chunks.push(chunk as Buffer);
+    expect(Buffer.concat(chunks).toString()).toBe(
+      [
+        '| Title | Type | Lifecycle |',
+        '| --- | --- | --- |',
+        '| Shop frontend | website | production |',
+        '| Shop API | service | production |',
+        '| Invoice worker | service | experimental |',
+        '',
+      ].join('\n'),
+    );
+  });
+});
+
+// The apps of the posts about the search have the search plugin, with an index in memory.
+
+function results(app: Locator): Locator {
+  return app.getByRole('article').getByRole('listitem');
+}
+
+test.describe('SearchResultListItemBlueprint', () => {
+  test('renders the results of its type', async ({ page }) => {
+    const app = await openApp(page, 'search-result-list-item-blueprint', 'Search results app');
+
+    await expect(results(app)).toHaveCount(5);
+    await expect(results(app).nth(3)).toContainText('Question from the FAQ, result 4');
+
+    await app.getByRole('textbox', { name: 'Search' }).fill('invoice');
+    await expect(results(app)).toHaveCount(2);
+    // The item of the catalog plugin, and the item of the post.
+    await expect(results(app).first()).toContainText('Kind: Component');
+    await expect(results(app).last()).toContainText('Question from the FAQ, result 2');
+
+    await results(app).last().getByRole('link').click();
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('FAQ');
+  });
+});
+
+test.describe('SearchFilterResultTypeBlueprint', () => {
+  test('adds a type that limits the search to the questions', async ({ page }) => {
+    const app = await openApp(page, 'search-filter-result-type-blueprint', 'Search types app');
+    const types = app.getByRole('navigation', { name: 'filter by type' });
+
+    await expect(types.getByRole('button')).toHaveText([
+      /All5 results/,
+      /Software Catalog3 results/,
+      /FAQ2 results/,
+    ]);
+
+    await types.getByRole('button', { name: /FAQ/ }).click();
+    await expect(results(app)).toHaveCount(2);
+    await expect(results(app).first()).toContainText('How do I deploy the shop?');
+  });
+});
+
+test.describe('SearchFilterBlueprint', () => {
+  test('adds a filter for a field of all documents', async ({ page }) => {
+    const app = await openApp(page, 'search-filter-blueprint', 'Search filters app');
+
+    await expect(results(app)).toHaveCount(5);
+
+    // The select for the owner is the last one, after the filters of the search plugin.
+    await app.getByRole('button', { name: 'All', exact: true }).last().click();
+    await page.getByRole('option', { name: 'team-backend' }).click();
+    await expect(results(app)).toHaveCount(3);
+    await expect(results(app).getByRole('link')).toHaveText([
+      'Shop API',
+      'Invoice worker',
+      'Who do I ask about invoices?',
+    ]);
+
+    // The questions have no lifecycle.
+    await app.getByRole('checkbox', { name: 'production' }).check();
+    await expect(results(app).getByRole('link')).toHaveText(['Shop API']);
   });
 });

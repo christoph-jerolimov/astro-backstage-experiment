@@ -7,6 +7,17 @@ test.describe('home page', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+      'EntityCardBlueprint: cards on the pages of the catalog',
+      'EntityContentBlueprint: tabs on the pages of the catalog',
+      'EntityContentLayoutBlueprint: where the cards of an entity go',
+      'EntityHeaderLayoutBlueprint: your own header for entities',
+      'EntityContextMenuItemBlueprint: items in the menu of an entity',
+      'EntityIconLinkBlueprint: links in the about card',
+      'CatalogFilterBlueprint: filters for the list of the catalog',
+      'CatalogExportConfigBlueprint: formats and columns for the export',
+      'SearchResultListItemBlueprint: how a search result looks',
+      'SearchFilterResultTypeBlueprint: types of search results',
+      'SearchFilterBlueprint: filters for the search',
       'The extension blueprints of the new frontend system',
       'Your own extension blueprint',
       'PageBlueprint: pages and their routes',
