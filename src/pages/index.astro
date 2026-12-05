@@ -9,8 +9,8 @@ const posts = (await getCollection('blog')).sort(
 ---
 
 <Layout title="Astro Backstage Blog">
-  <h1 class="mb-8 text-4xl font-bold">Blog</h1>
-  <ul class="space-y-8">
+  <h1 class="mb-6 text-4xl font-bold">Blog</h1>
+  <ul class="space-y-9">
     {posts.map((post) => (
       <li>
         <a href={withBase(`/blog/${post.id}/`)} class="group block">
@@ -19,11 +19,11 @@ const posts = (await getCollection('blog')).sort(
           </h2>
           <time
             datetime={post.data.pubDate.toISOString()}
-            class="text-sm text-slate-500 dark:text-slate-400"
+            class="block text-sm text-slate-500 dark:text-slate-400"
           >
             {post.data.pubDate.toLocaleDateString('en-US', { dateStyle: 'long' })}
           </time>
-          <p class="mt-1 text-slate-700 dark:text-slate-300">{post.data.description}</p>
+          <p class="text-slate-700 dark:text-slate-300">{post.data.description}</p>
         </a>
       </li>
     ))}

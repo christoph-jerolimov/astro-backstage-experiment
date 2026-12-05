@@ -8,6 +8,22 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /*
+   * Vertical rhythm. Every line height and every vertical space on the page is a multiple of
+   * this unit, like the lines of a newspaper: text sits on lines of two units (24px), a
+   * subheading takes three, the title four. Line heights are set here for the `text-*`
+   * utilities and below for the typography of the posts.
+   */
+  --baseline: 0.75rem;
+  --text-xs--line-height: calc(2 * var(--baseline));
+  --text-sm--line-height: calc(2 * var(--baseline));
+  --text-base--line-height: calc(2 * var(--baseline));
+  --text-lg--line-height: calc(2 * var(--baseline));
+  --text-xl--line-height: calc(2 * var(--baseline));
+  --text-2xl--line-height: calc(3 * var(--baseline));
+  --text-3xl--line-height: calc(3 * var(--baseline));
+  --text-4xl--line-height: calc(4 * var(--baseline));
+
   --font-sans:
     'Inter Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
     'Segoe UI Symbol', 'Noto Color Emoji';
@@ -16,9 +32,92 @@
     'Liberation Mono', 'Courier New', monospace;
 }
 
+/*
+ * The typography of the posts on the baseline grid. The plugin sets its sizes in `em`, these
+ * rules replace only the line heights and the vertical spaces, as multiples of `--baseline`.
+ * Font sizes stay the same: 16px text, 14px code and small print, 20/24/36px headings.
+ * The rules are not in a layer, so they win over the plugin, and they skip the content of
+ * `not-prose` like the plugin does.
+ */
+.prose {
+  --line: calc(2 * var(--baseline));
+  line-height: var(--line);
+
+  :where(:not([class~='not-prose'], [class~='not-prose'] *)) {
+    &:where(p, ul, ol, dl, blockquote, img, picture, video, figure, pre, table) {
+      margin-block: var(--line);
+    }
+    &:where(h1) {
+      line-height: calc(4 * var(--baseline));
+      margin-block: 0 var(--line);
+    }
+    &:where(h2) {
+      line-height: calc(3 * var(--baseline));
+      margin-block: calc(3 * var(--baseline)) var(--line);
+    }
+    &:where(h3) {
+      line-height: var(--line);
+      margin-block: calc(3 * var(--baseline)) var(--baseline);
+    }
+    &:where(h4) {
+      line-height: var(--line);
+      margin-block: var(--line) 0;
+    }
+    &:where(li, li > p, li :is(ul, ol), dd) {
+      margin-block: 0;
+    }
+    &:where(dt) {
+      margin-block: var(--line) 0;
+    }
+    &:where(hr) {
+      /* The 1px rule is taken from the space below it. */
+      margin-block: calc(4 * var(--baseline)) calc(4 * var(--baseline) - 1px);
+    }
+    &:where(figcaption) {
+      line-height: var(--line);
+      margin-block: var(--baseline) 0;
+    }
+    &:where(pre) {
+      line-height: var(--line);
+    }
+    &:where(table) {
+      line-height: var(--line);
+      /*
+       * The plugin draws the 1px rules between the rows with collapsed borders, which the
+       * rows share by halves. Here each cell draws the rule below its row instead, and takes
+       * it from its padding, so that every row is exactly two lines high.
+       */
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    &:where(th, td) {
+      padding-block: var(--baseline) calc(var(--baseline) - 1px);
+    }
+    &:where(thead th) {
+      border-bottom: 1px solid var(--tw-prose-th-borders);
+    }
+    &:where(tbody tr:not(:last-child) td) {
+      border-bottom: 1px solid var(--tw-prose-td-borders);
+    }
+    &:where(tbody tr:last-child td) {
+      padding-bottom: var(--baseline);
+    }
+    &:where(code:not(pre code), kbd, samp) {
+      /*
+       * Inline code is smaller than the text around it. With the line height of the text it
+       * would stick out below the line and push the next line off the grid, with the line
+       * height of its own size it stays inside of the line.
+       */
+      line-height: 1;
+    }
+  }
+}
+
 /* Code blocks are rendered with a light and a dark Shiki theme, see `src/code-themes.ts`. */
 .astro-code {
   @apply border border-slate-200 dark:border-slate-800;
+  /* The border is taken from the padding, so the block is a whole number of lines high. */
+  padding-block: calc(var(--baseline) - 1px);
 }
 
 /*
