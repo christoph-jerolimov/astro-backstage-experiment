@@ -26,6 +26,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.goto(path);
         await backstageAppsLoaded(page);
 
+        // The screenshots have their own fonts, see `screenshots.css`. Some components measure
+        // their text when they render, like the line below the tabs of the older pages of
+        // Backstage. They measure again when the window changes its size, which takes them
+        // a moment. Without this, such a line has the width of the font of the machine or of
+        // the font of the screenshot, depending on when the component rendered last.
+        await page.addStyleTag({ path: 'e2e/screenshots.css' });
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await page.waitForTimeout(300);
+
         // Playwright takes screenshots until two in a row are the same. A screenshot of a
         // long post takes more than a second in CI, the default of 5 seconds is enough for
         // three of them, and too short when the first one is taken a moment too early.
