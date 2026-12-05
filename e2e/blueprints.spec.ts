@@ -40,8 +40,10 @@ const BLUEPRINT_POSTS = [
   'scaffolder-template-filter-blueprint',
   'scaffolder-template-outputs-blueprint',
   'addon-blueprint',
+  'entity-header-blueprint',
   // Posts of the series about extensions that are not created from a blueprint.
   'techdocs-empty-state',
+  'app-skeleton',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1025,5 +1027,67 @@ test.describe('TechDocs empty state', () => {
 
     await expect(app.getByRole('heading', { level: 2, name: 'Getting started' })).toBeVisible();
     await expect(app.getByText('has no documentation yet')).toHaveCount(0);
+  });
+});
+
+test.describe('EntityHeaderBlueprint', () => {
+  test('replaces the header of experimental entities, on the older entity page', async ({
+    page,
+  }) => {
+    const app = await openApp(page, 'entity-header-blueprint', 'Older entity header app');
+
+    await expect(entityTitle(app)).toHaveText('Invoice worker');
+    await expect(app.getByText('This is an experiment')).toBeVisible();
+    // The older page renders its tabs itself, the current one has links in its header.
+    await expect(app.getByRole('tab')).toHaveText(['Overview']);
+    await expect(app.getByRole('navigation', { name: 'Content navigation' })).toHaveCount(0);
+    await expect(app.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+
+    await openCatalog(app);
+    await openEntity(app, 'Shop API');
+    await expect(app.getByText('This is an experiment')).toHaveCount(0);
+    await expect(app.getByRole('tab')).toHaveCount(0);
+    await expect(
+      app.getByRole('navigation', { name: 'Content navigation' }).getByRole('link'),
+    ).toHaveText(['Overview']);
+    await expect(app.getByRole('button', { name: 'More actions' })).toBeVisible();
+  });
+});
+
+test.describe('app skeleton', () => {
+  test('shows the five extensions of the running app and what is attached to them', async ({
+    page,
+  }) => {
+    // The app starts at a path that the config of `app/routes` redirects to this page.
+    const app = await openApp(page, 'app-skeleton', 'App skeleton app');
+
+    const extension = (id: string) => app.locator(`section[aria-label="${id}"]`);
+    const attached = (id: string, input: string) =>
+      extension(id).getByRole('list', { name: `${id} ${input}`, exact: true });
+
+    for (const id of ['app', 'app/root', 'app/layout', 'app/nav', 'app/routes']) {
+      await expect(extension(id)).toBeVisible();
+    }
+    // The skeleton is nested the way the extensions are attached to each other.
+    await expect(attached('app', 'root').locator('section[aria-label="app/root"]')).toBeVisible();
+    await expect(
+      attached('app/root', 'children').locator('section[aria-label="app/layout"]'),
+    ).toBeVisible();
+    await expect(
+      attached('app/layout', 'nav').locator('section[aria-label="app/nav"]'),
+    ).toBeVisible();
+    await expect(
+      attached('app/layout', 'content').locator('section[aria-label="app/routes"]'),
+    ).toBeVisible();
+
+    await expect(attached('app/routes', 'routes').getByRole('listitem')).toHaveText([
+      'page:skeleton',
+    ]);
+    await expect(attached('app/nav', 'content').getByRole('listitem')).toHaveText([
+      'nav-content:app',
+    ]);
+    await expect(attached('app/root', 'elements').getByRole('listitem')).toContainText([
+      'app-root-element:app/alert-display',
+    ]);
   });
 });

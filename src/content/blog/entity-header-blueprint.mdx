@@ -1,0 +1,71 @@
+---
+title: 'EntityHeaderBlueprint: the older way to replace a header'
+description: A deprecated blueprint that apps still use. What its header looks like, and how to move it to the newer blueprint.
+pubDate: 2026-12-10T10:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import EntityHeadersApp from '../../backstage/entity-headers/EntityHeadersApp.astro';
+import moduleSource from '../../backstage/entity-headers/experimentalHeaderModule.tsx?raw';
+import layoutSource from '../../backstage/entity-header-layouts/experimentalHeaderModule.tsx?raw';
+
+`EntityHeaderBlueprint` from `@backstage/plugin-catalog-react/alpha` replaces the header of
+an entity page with an element. It is deprecated: the
+[EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/) does the same in a better
+way. But the older blueprint still works, and apps still have such headers. This app has
+one:
+
+<AppFrame>
+  <EntityHeadersApp />
+</AppFrame>
+
+The **Invoice worker** is experimental and has a header that says so. Look at what is
+below the header: the tab and the cards have the older look of Backstage. Open the catalog
+and go to one of the other components. They have the header and the look of the current
+catalog plugin.
+
+## The header
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The loader returns an element, and that is all the catalog plugin gets. It can't give the
+element the tabs of the page. So for an entity with such a header it falls back to the older
+entity page, which renders the tabs itself.
+
+## Moving to the newer blueprint
+
+This is the same header with `EntityHeaderLayoutBlueprint`:
+
+<Code code={layoutSource} lang="tsx" themes={codeThemes} />
+
+Three things change:
+
+- The loader returns a component, not an element.
+- The component gets the `tabs` of the page and the ID of the active one, and renders them.
+  The `Header` of `@backstage/ui` takes both as they are.
+- The element for the grid of the older page is gone. The page keeps the current look.
+
+The filter, the name and the module stay the same. The ID of the extension changes from
+`entity-header:catalog/experimental` to `entity-header-layout:catalog/experimental`, which
+matters when the config of the app mentions it.
+
+## Things to know
+
+- The extensions attach to the `headers` input of `page:catalog/entity`.
+- Headers with a filter are asked first, then the ones without. The first that matches the
+  entity is used.
+- A header layout wins: when an `EntityHeaderLayoutBlueprint` extension matches the entity
+  as well, the header of the older blueprint is not rendered.
+- The older entity page is a grid, and the element is one of its children. It needs the
+  grid area `pageHeader`. The `Header` of `@backstage/core-components` has it, other
+  elements set it themselves.
+- The older entity page is as tall as the window and scrolls in itself, except on small
+  screens.
+- The header is replaced as a whole, as with the newer blueprint: there is no star and no
+  menu.
+- Editors and the type check mark the import as deprecated. The app works as before.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).
