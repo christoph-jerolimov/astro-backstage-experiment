@@ -1,70 +1,56 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { sections } from '../src/series';
 import { backstageAppsLoaded, hydrated } from './helpers';
 
 test.describe('home page', () => {
-  test('lists all posts, newest first', async ({ page }) => {
+  test('lists the posts in sections, the newest section first', async ({ page }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+    const newestFirst = [...sections].reverse();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+      newestFirst.map((section) => section.title),
+    );
+    // In a section, the posts are in the order to read them.
+    for (const section of [newestFirst[0], sections[0]]) {
+      const links = page.getByRole('region', { name: section.title }).getByRole('link');
+      await expect(links).toHaveCount(section.posts.length);
+      for (const [index, id] of section.posts.entries()) {
+        await expect(links.nth(index)).toHaveAttribute('href', new RegExp(`/blog/${id}/$`));
+      }
+    }
+    await expect(page.getByRole('heading', { level: 3 })).toHaveCount(
+      sections.flatMap((section) => section.posts).length,
+    );
+    await expect(
+      page
+        .getByRole('region', { name: 'Routes and conditions' })
+        .getByRole('heading', { level: 3 }),
+    ).toHaveText([
       'Routes between plugins: external routes and their bindings',
       'Conditional extensions: if, and feature flags',
       'Permissions: parts of a plugin for some viewers',
-      'The app visualizer: every extension of a running app',
-      'app.extensions: the config of the extensions, in depth',
-      'page:catalog: the list of the catalog, in pages or replaced',
-      'page:catalog/entity: groups for the tabs of an entity',
-      'sub-page:scaffolder/templates: groups of templates',
-      'page:techdocs/reader: the reader without its header',
-      'app: the extension around everything',
-      'app/root: the router, the sign-in page and what is around the layout',
-      'app/layout: where the navigation and the content go',
-      'app/nav: from the pages of the app to a navigation',
-      'app/routes: the page for the current location',
-      'EntityHeaderBlueprint (deprecated): the older way to replace a header',
-      'The app skeleton: five extensions that every app has',
-      'AddonBlueprint: addons for the documentation',
-      'The TechDocs empty state: replacing an extension without a blueprint',
-      'FormFieldBlueprint: fields for the forms of templates',
-      'FormDecoratorBlueprint: add values and secrets to a template',
-      'ScaffolderTemplateFilterBlueprint: which templates a viewer sees',
-      'scaffolderTemplateOutputsBlueprint: what a finished task shows',
-      'HomePageWidgetBlueprint: widgets for the home page',
-      'HomePageLayoutBlueprint: another layout for the home page',
-      'EntityCardBlueprint: cards on the pages of the catalog',
-      'EntityContentBlueprint: tabs on the pages of the catalog',
-      'EntityContentLayoutBlueprint: where the cards of an entity go',
-      'EntityHeaderLayoutBlueprint: your own header for entities',
-      'EntityContextMenuItemBlueprint: items in the menu of an entity',
-      'EntityIconLinkBlueprint: links in the about card',
-      'CatalogFilterBlueprint: filters for the list of the catalog',
-      'CatalogExportConfigBlueprint: formats and columns for the export',
-      'SearchResultListItemBlueprint: how a search result looks',
-      'SearchFilterResultTypeBlueprint: types of search results',
-      'SearchFilterBlueprint: filters for the search',
-      'The extension blueprints of the new frontend system',
-      'Your own extension blueprint',
-      'PageBlueprint: pages and their routes',
-      'SubPageBlueprint: tabs in the header of a page',
-      'PluginHeaderActionBlueprint: actions in the header of a plugin',
-      'PluginWrapperBlueprint: a provider around a plugin',
-      'ApiBlueprint: utility APIs and how to replace them',
-      'AppRootElementBlueprint: elements outside of the layout',
-      'NavContentBlueprint: your own navigation',
-      'AppRootWrapperBlueprint: a provider around the app',
-      'SwappableComponentBlueprint: replace components of the app',
-      'ThemeBlueprint: themes for the app',
-      'IconBundleBlueprint: icons by key',
-      'TranslationBlueprint: languages and other words',
-      'SignInPageBlueprint: your own sign-in page',
-      'AnalyticsImplementationBlueprint: where the events go',
-      'Two tiny Backstage apps',
-      'Two Backstage apps in one blog post',
-      'A temperature converter',
-      'An interactive counter',
-      'Formatted source code',
-      'Hello, world!',
     ]);
+  });
+
+  test('jumps to a section from the list of sections', async ({ page }) => {
+    await page.goto('/');
+
+    const heading = page.getByRole('heading', { level: 2, name: 'Blueprints of the catalog' });
+    await expect(heading).not.toBeInViewport();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Blueprints of the catalog 9' })
+      .click();
+    await expect(page).toHaveURL(/#blueprints-of-the-catalog$/);
+    await expect(heading).toBeInViewport();
+  });
+
+  test('links to the overview of the series', async ({ page }) => {
+    await page.goto('/');
+
+    await page.getByRole('link', { name: 'the overview of the series' }).click();
+    await expect(page).toHaveURL(/\/blog\/extension-blueprints\/$/);
   });
 
   test('navigates to a post and back', async ({ page }) => {
@@ -77,6 +63,53 @@ test.describe('home page', () => {
 
     await page.getByRole('link', { name: 'Astro Backstage Blog' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
+  });
+});
+
+test.describe('post', () => {
+  const around = (page: Page) => page.getByRole('navigation', { name: 'Posts before and after' });
+
+  test('links to the posts before and after it', async ({ page }) => {
+    await page.goto('/blog/hello-world/');
+
+    // The first post has no post before it.
+    await expect(around(page).getByRole('link')).toHaveText([/^Next\s*Formatted source code$/]);
+    await around(page).getByRole('link', { name: /Next/ }).click();
+    await expect(page).toHaveURL(/\/blog\/formatted-source-code\/$/);
+
+    await expect(around(page).getByRole('link')).toHaveText([
+      /^Previous\s*Hello, world!$/,
+      /^Next\s*An interactive counter$/,
+    ]);
+    await around(page)
+      .getByRole('link', { name: /Previous/ })
+      .click();
+    await expect(page).toHaveURL(/\/blog\/hello-world\/$/);
+  });
+
+  test('goes on with the first post of the next section', async ({ page }) => {
+    await page.goto('/blog/backstage-apps/');
+
+    await expect(around(page).getByRole('link', { name: /Next/ })).toHaveAttribute(
+      'href',
+      /\/blog\/extension-blueprints\/$/,
+    );
+
+    // The last post has no post after it.
+    const last = sections.at(-1)!.posts.at(-1)!;
+    await page.goto(`/blog/${last}/`);
+    await expect(around(page).getByRole('link')).toHaveCount(1);
+    await expect(around(page).getByRole('link', { name: /Previous/ })).toBeVisible();
+  });
+
+  test('links to its section on the home page', async ({ page }) => {
+    await page.goto('/blog/theme-blueprint/');
+
+    await page.getByRole('link', { name: 'Blueprints for the app', exact: true }).click();
+    await expect(page).toHaveURL(/#blueprints-for-the-app$/);
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Blueprints for the app' }),
+    ).toBeInViewport();
   });
 });
 

@@ -109,7 +109,9 @@ test.describe('overview of the blueprints', () => {
       await expect(page.locator('pre.astro-code').first()).toBeVisible();
       expect(errors).toEqual([]);
 
+      // The link in the text of the post. The post after the overview links to it twice.
       await page
+        .getByRole('article')
         .getByRole('link', { name: 'the extension blueprints of the new frontend system' })
         .click();
       await expect(page).toHaveURL(new RegExp(`/blog/${OVERVIEW}/$`));
