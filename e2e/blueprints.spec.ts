@@ -59,6 +59,7 @@ const BLUEPRINT_POSTS = [
   'app-extensions-config',
   // Posts about what connects the plugins of an app.
   'route-bindings',
+  'conditional-extensions',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1475,5 +1476,73 @@ test.describe('route bindings', () => {
     await expect(app.getByRole('heading', { name: 'App startup failed' })).toBeVisible();
     await expect(app).toContainText("'support.start' is not a valid route");
     await expect(nav(app)).toHaveCount(0);
+  });
+});
+
+test.describe('conditional extensions', () => {
+  const POST = 'conditional-extensions';
+  const TITLE = 'Conditional extensions app';
+  const CHARTS = /^reports-charts:/;
+  const EXPORT = /^reports-export:/;
+
+  /** Turns on flags on the page with the switches, and starts the app again. */
+  async function startWith(app: Locator, ...flags: RegExp[]) {
+    await navigate(app, 'Feature flags');
+    for (const flag of flags) {
+      await app.getByText(flag).click();
+      await expect(app.getByRole('switch', { name: flag })).toBeChecked();
+    }
+    await app.getByRole('button', { name: 'Start the app again' }).click();
+    await expect(app.getByRole('heading', { level: 1, name: 'Reports' })).toBeVisible();
+  }
+
+  test('starts without the extensions of the flags', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Reports', 'Feature flags']);
+    await expect(
+      app.getByRole('list', { name: 'Reports as a table' }).getByRole('listitem'),
+    ).toHaveText(['Q1: 120 orders', 'Q2: 180 orders', 'Q3: 90 orders']);
+    await expect(app.getByRole('button', { name: 'Export the charts' })).toHaveCount(0);
+  });
+
+  test('replaces a page with a flag, after the app started again', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await navigate(app, 'Feature flags');
+    await app.getByText(CHARTS).click();
+    await expect(app.getByRole('switch', { name: CHARTS })).toBeChecked();
+    // The app that is running does not change.
+    await navigate(app, 'Reports');
+    await expect(app.getByRole('list', { name: 'Reports as a table' })).toBeVisible();
+
+    await startWith(app);
+    await expect(app.getByRole('list', { name: 'Reports as charts' }).getByRole('img')).toHaveCount(
+      3,
+    );
+    await expect(app.getByRole('list', { name: 'Reports as a table' })).toHaveCount(0);
+    await expect(nav(app).getByRole('link')).toHaveText(['Reports', 'Feature flags']);
+    await expect(app.getByRole('button', { name: 'Export the charts' })).toHaveCount(0);
+  });
+
+  test('adds a page with one flag and an action with both', async ({ page }) => {
+    let app = await openApp(page, POST, TITLE);
+
+    await startWith(app, EXPORT);
+    await expect(nav(app).getByRole('link')).toHaveText(['Reports', 'Export', 'Feature flags']);
+    await expect(app.getByRole('list', { name: 'Reports as a table' })).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Export the charts' })).toHaveCount(0);
+
+    await startWith(app, CHARTS);
+    await expect(app.getByRole('button', { name: 'Export the charts' })).toBeVisible();
+    await navigate(app, 'Export');
+    await expect(app.getByRole('status')).toHaveText(
+      'The export writes the reports of the year to a file.',
+    );
+
+    // The flags are in the local storage of the browser.
+    app = await openApp(page, POST, TITLE);
+    await expect(nav(app).getByRole('link')).toHaveText(['Reports', 'Export', 'Feature flags']);
+    await expect(app.getByRole('list', { name: 'Reports as charts' })).toBeVisible();
   });
 });
