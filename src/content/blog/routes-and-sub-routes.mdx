@@ -1,0 +1,85 @@
+---
+title: 'Routes and sub-routes: how pages and sub-pages navigate'
+description: A page owns a path and everything below it. Route refs are the addresses of pages and sub-pages, sub-route refs the addresses inside them.
+pubDate: 2026-12-15T10:00:00Z
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import RoutesApp from '../../backstage/routes/RoutesApp.astro';
+import pluginSource from '../../backstage/routes/projectsPlugin.tsx?raw';
+
+The posts about the [PageBlueprint](../page-blueprint/) and the
+[SubPageBlueprint](../sub-page-blueprint/) each have a few links in them. This post is only
+about the links: which paths an app has, who owns which part of a path, and how a component
+gets from one place to another without a path in its code.
+
+The plugin of this app has two pages. The line at the bottom of each shows the path:
+
+<AppFrame>
+  <RoutesApp />
+</AppFrame>
+
+- **Projects** is one page for two paths. Open a project: the path is `/projects/apollo`,
+  and the same page extension renders it.
+- **The lead of the project** leads into the other page, to a tab, and to one member in the
+  tab: `/team/members/ada`.
+- **Team** is a page with two sub-pages. The page itself is at `/team`, and sends the app on
+  to its first tab, `/team/members`.
+- **All roles** is a link from one tab to the other.
+
+## Who owns which part of the path
+
+| Path                | Owner                                     | Address         |
+| :------------------ | :---------------------------------------- | :-------------- |
+| `/projects`         | The page `page:projects`                  | A route ref     |
+| `/projects/apollo`  | The same page, with routes of its own     | A sub-route ref |
+| `/team`             | The page `page:projects/team`             | A route ref     |
+| `/team/members`     | The sub-page `sub-page:projects/members`  | A route ref     |
+| `/team/members/ada` | The same sub-page, with routes of its own | A sub-route ref |
+| `/team/roles`       | The sub-page `sub-page:projects/roles`    | A route ref     |
+
+The app finds the extension for a path: a page gets its own path and all paths below it, and
+a page with sub-pages hands the next part of the path to one of them. What is left after
+that belongs to the component of the page or sub-page. It can ignore the rest, or render
+routes of its own for it.
+
+## The plugin
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## From one place to another
+
+- **A link**: `useRouteRef` returns a function, and the function returns the path. The
+  parameters of the route are the arguments, and TypeScript checks their names. The `Link`
+  of Backstage UI takes the path as its `href`.
+- **From code**: `useAppNavigate` returns a function that takes such a path.
+- **The parameters**: `useRouteRefParams` returns the parameters of the current location,
+  for the route ref that the component is rendered for.
+
+None of these needs React Router. The plugin only uses it for the routes inside the page
+and inside the tab, between `ReactRouterV6PageRouter` and its closing tag.
+
+## Things to know
+
+- The path of a sub-page has no slash at its start. The path of a sub-route ref has one.
+- A sub-route ref can have a sub-page as its parent, as `memberRouteRef` here. Its
+  parameters must have other names than the ones of its parent.
+- `useRouteRef` returns `undefined` when the app has no extension for the route, for example
+  because the app turned the page off. That is why the links have a `?.`.
+- The paths belong to the app. Its config can move the page to another path, and all links
+  follow, the ones of the sub-routes too.
+- Without `ReactRouterV6PageRouter`, the routes inside a page work as well, and the console
+  has a warning that asks for the adapter. It comes from
+  `@backstage/frontend-adapter-react-router-v6`.
+- `useRouteRefParams` reads what is left of the path below the page or sub-page. Ask it for
+  the route that the component is in: with another sub-route ref it returns the same part
+  of the path under the names of that ref.
+- `useAppNavigate` wants a path that starts with a slash. For a relative link, like `..` for
+  one level up, there is `RouterLink` inside of the adapter.
+- A sub-route ref can be in `routes` of the plugin, like `project` here. Another plugin can
+  then link to a single project with an external route.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

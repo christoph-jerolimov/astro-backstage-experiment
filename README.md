@@ -256,6 +256,12 @@ viewers:
 | `conditional-extensions` | `conditional/`          | Extensions with `if`, and a page that turns feature flags on                            |
 | `permissions`            | `permissions/`          | A plugin for viewers with different permissions, and a permission API without a backend |
 
+The newest posts are about the routes and the titles of pages, sub-pages and entity tabs:
+
+| Post                    | App in `src/backstage/` | The app shows                                                    |
+| :---------------------- | :---------------------- | :--------------------------------------------------------------- |
+| `routes-and-sub-routes` | `routes/`               | A page with routes of its own, sub-pages, and links between them |
+
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
   replaces the search API with one that searches a list of documents, and a small FAQ plugin.

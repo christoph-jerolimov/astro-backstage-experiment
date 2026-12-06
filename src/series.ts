@@ -122,6 +122,10 @@ export const sections: Section[] = [
     title: 'Routes and conditions',
     posts: ['route-bindings', 'conditional-extensions', 'permissions'],
   },
+  {
+    title: 'Routes and titles of pages',
+    posts: ['routes-and-sub-routes'],
+  },
 ];
 
 /** The ID of the heading of a section on the tutorials page. */
