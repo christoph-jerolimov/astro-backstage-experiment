@@ -7,9 +7,16 @@ import { THEME_STORAGE_KEY } from '../theme';
 interface Props {
   title: string;
   description?: string;
+  /** The page of the navigation in the header that this page is, or belongs to. */
+  current?: 'blog' | 'tutorials';
 }
 
-const { title, description = 'A simple blog built with Astro.' } = Astro.props;
+const { title, description = 'A simple blog built with Astro.', current } = Astro.props;
+
+const pages = [
+  { id: 'blog', label: 'Blog', path: '/' },
+  { id: 'tutorials', label: 'Tutorials', path: '/tutorials/' },
+] as const;
 ---
 
 <!doctype html>
@@ -39,14 +46,27 @@ const { title, description = 'A simple blog built with Astro.' } = Astro.props;
       in a heading. Otherwise it widens the page, and a phone zooms out to show all of it.
     -->
     <div class="mx-auto max-w-3xl px-4 py-8 wrap-break-word">
-      <header class="mb-10 flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
+      <header class="mb-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-slate-200 pb-4 dark:border-slate-800">
         <a
           href={withBase('/')}
           class="text-xl font-bold hover:text-indigo-600 dark:hover:text-indigo-400"
         >
           Astro Backstage Blog
         </a>
-        <ThemeToggle />
+        <div class="flex grow items-center justify-end gap-4">
+          <nav aria-label="Pages" class="flex gap-4 text-sm font-medium">
+            {pages.map((page) => (
+              <a
+                href={withBase(page.path)}
+                aria-current={page.id === current ? 'page' : undefined}
+                class="text-slate-600 hover:text-indigo-600 aria-[current]:text-slate-900 aria-[current]:underline aria-[current]:underline-offset-4 dark:text-slate-300 dark:hover:text-indigo-400 dark:aria-[current]:text-slate-100"
+              >
+                {page.label}
+              </a>
+            ))}
+          </nav>
+          <ThemeToggle />
+        </div>
       </header>
       <main>
         <slot />

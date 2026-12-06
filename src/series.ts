@@ -5,8 +5,8 @@ export interface Section {
 }
 
 /**
- * All posts of the blog, in sections and in the order to read them. The home page shows the
- * sections with the newest one first, a post links to the posts before and after it.
+ * All posts of the blog, in sections and in the order to read them. The tutorials page shows
+ * the sections, a post links to its section and to the posts before and after it.
  *
  * Every post has to be in this list, the build fails for one that is missing.
  */
@@ -124,7 +124,7 @@ export const sections: Section[] = [
   },
 ];
 
-/** The ID of the heading of a section on the home page. */
+/** The ID of the heading of a section on the tutorials page. */
 export function sectionId(section: Section): string {
   return section.title
     .toLowerCase()

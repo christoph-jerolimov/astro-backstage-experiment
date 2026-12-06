@@ -3,16 +3,47 @@ import { sections } from '../src/series';
 import { backstageAppsLoaded, hydrated } from './helpers';
 
 test.describe('home page', () => {
-  test('lists the posts in sections, the newest section first', async ({ page }) => {
+  test('lists all posts, newest first', async ({ page }) => {
     await page.goto('/');
 
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
-    const newestFirst = [...sections].reverse();
-    await expect(page.getByRole('heading', { level: 2 })).toHaveText(
-      newestFirst.map((section) => section.title),
+    const titles = page.getByRole('heading', { level: 2 });
+    await expect(titles).toHaveCount(sections.flatMap((section) => section.posts).length);
+    await expect(titles.first()).toHaveText(
+      'Routes between plugins: external routes and their bindings',
     );
-    // In a section, the posts are in the order to read them.
-    for (const section of [newestFirst[0], sections[0]]) {
+    await expect(titles.last()).toHaveText('Hello, world!');
+
+    const dates = await page
+      .locator('main time')
+      .evaluateAll((times) => times.map((time) => time.getAttribute('datetime') ?? ''));
+    expect(dates).toHaveLength(await titles.count());
+    expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  test('navigates to a post and back', async ({ page }) => {
+    await page.goto('/');
+
+    await page.getByRole('link', { name: /Hello, world!/ }).click();
+    await expect(page).toHaveURL(/\/blog\/hello-world\/$/);
+    await expect(page).toHaveTitle('Hello, world!');
+    await expect(page.getByRole('heading', { level: 1, name: 'Hello, world!' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'Astro Backstage Blog' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
+  });
+});
+
+test.describe('tutorials page', () => {
+  test('lists the posts in sections, in the order to read them', async ({ page }) => {
+    await page.goto('/tutorials/');
+
+    await expect(page).toHaveTitle('Tutorials');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tutorials' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(
+      sections.map((section) => section.title),
+    );
+    for (const section of [sections[0], sections.at(-1)!]) {
       const links = page.getByRole('region', { name: section.title }).getByRole('link');
       await expect(links).toHaveCount(section.posts.length);
       for (const [index, id] of section.posts.entries()) {
@@ -34,7 +65,7 @@ test.describe('home page', () => {
   });
 
   test('jumps to a section from the list of sections', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/tutorials/');
 
     const heading = page.getByRole('heading', { level: 2, name: 'Blueprints of the catalog' });
     await expect(heading).not.toBeInViewport();
@@ -42,27 +73,52 @@ test.describe('home page', () => {
       .getByRole('navigation', { name: 'Sections' })
       .getByRole('link', { name: 'Blueprints of the catalog 9' })
       .click();
-    await expect(page).toHaveURL(/#blueprints-of-the-catalog$/);
+    await expect(page).toHaveURL(/\/tutorials\/#blueprints-of-the-catalog$/);
     await expect(heading).toBeInViewport();
   });
 
-  test('links to the overview of the series', async ({ page }) => {
-    await page.goto('/');
+  test('links to the overview of the series and to a post', async ({ page }) => {
+    await page.goto('/tutorials/');
 
     await page.getByRole('link', { name: 'the overview of the series' }).click();
     await expect(page).toHaveURL(/\/blog\/extension-blueprints\/$/);
+
+    await page.goto('/tutorials/');
+    await page.getByRole('link', { name: /^ThemeBlueprint/ }).click();
+    await expect(page).toHaveURL(/\/blog\/theme-blueprint\/$/);
+  });
+});
+
+test.describe('header', () => {
+  const pages = (page: Page) => page.getByRole('navigation', { name: 'Pages' });
+
+  test('goes from the blog to the tutorials and back', async ({ page }) => {
+    await page.goto('/');
+    await expect(pages(page).getByRole('link')).toHaveText(['Blog', 'Tutorials']);
+    await expect(pages(page).getByRole('link', { name: 'Blog' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    await pages(page).getByRole('link', { name: 'Tutorials' }).click();
+    await expect(page).toHaveURL(/\/tutorials\/$/);
+    await expect(pages(page).getByRole('link', { name: 'Tutorials' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(pages(page).getByRole('link', { name: 'Blog' })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    await pages(page).getByRole('link', { name: 'Blog' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
   });
 
-  test('navigates to a post and back', async ({ page }) => {
-    await page.goto('/');
+  test('marks no page on a post', async ({ page }) => {
+    await page.goto('/blog/hello-world/');
 
-    await page.getByRole('link', { name: /Hello, world!/ }).click();
-    await expect(page).toHaveURL(/\/blog\/hello-world\/$/);
-    await expect(page).toHaveTitle('Hello, world!');
-    await expect(page.getByRole('heading', { level: 1, name: 'Hello, world!' })).toBeVisible();
-
-    await page.getByRole('link', { name: 'Astro Backstage Blog' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
+    await expect(pages(page).getByRole('link')).toHaveCount(2);
+    await expect(pages(page).locator('[aria-current]')).toHaveCount(0);
   });
 });
 
@@ -102,11 +158,11 @@ test.describe('post', () => {
     await expect(around(page).getByRole('link', { name: /Previous/ })).toBeVisible();
   });
 
-  test('links to its section on the home page', async ({ page }) => {
+  test('links to its section on the tutorials page', async ({ page }) => {
     await page.goto('/blog/theme-blueprint/');
 
     await page.getByRole('link', { name: 'Blueprints for the app', exact: true }).click();
-    await expect(page).toHaveURL(/#blueprints-for-the-app$/);
+    await expect(page).toHaveURL(/\/tutorials\/#blueprints-for-the-app$/);
     await expect(
       page.getByRole('heading', { level: 2, name: 'Blueprints for the app' }),
     ).toBeInViewport();
