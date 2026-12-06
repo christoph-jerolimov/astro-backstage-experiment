@@ -1329,3 +1329,159 @@ test.describe('permissions for users', () => {
     await expect(decisions(page)).toContainText(['scaffolder.task.create: allowed']);
   });
 });
+
+test.describe('the app-config.yaml', () => {
+  const name = 'Configured portal';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/app-config/');
+    const app = page.locator(`[data-backstage-app="${name}"]`);
+    await expect(nav(app)).toBeVisible();
+    return app;
+  }
+
+  const file = (page: Page, tab: string) => page.getByRole('tab', { name: tab, exact: true });
+  const editor = (page: Page) => page.getByRole('textbox', { name: /^The text of / });
+  const started = (page: Page) => page.locator('#config-start');
+  const locations = (page: Page) =>
+    page.getByRole('list', { name: 'Locations of the catalog' }).getByRole('listitem');
+  const forBrowser = (page: Page) => page.getByLabel('Config of the app in the browser');
+  const forBackend = (page: Page) => page.getByLabel('Config that stays in the backend');
+  const components = (app: Locator, count: number) =>
+    app.getByRole('heading', { name: `All Components (${count})` }).first();
+  /** A filter of the catalog page that is a field with choices. */
+  const filter = (app: Locator, label: string) => app.getByRole('textbox', { name: label });
+
+  /** Changes the text of the open file, and starts the portal with it. */
+  async function change(page: Page, from: string | RegExp, to: string) {
+    const text = await editor(page).inputValue();
+    expect(text).toMatch(from);
+    await editor(page).fill(text.replace(from, to));
+    await page.getByRole('button', { name: 'Start the portal' }).click();
+  }
+
+  test('the portal starts with the config of the first file', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(started(page)).toHaveText('Start 1 read app-config.yaml.');
+    await expect(app.getByText('Developer Portal', { exact: true })).toBeVisible();
+    await expect(app.getByRole('heading', { name: 'Example Corp Catalog' })).toBeVisible();
+    await expect(components(app, 2)).toBeVisible();
+    await expect(locations(page)).toHaveText([
+      './catalog/shop.yaml: 2 entities.',
+      './catalog/shop-api.yaml: 2 entities.',
+      './catalog/shop-frontend.yaml: 1 entity.',
+      './catalog/org.yaml: 5 entities.',
+    ]);
+    // The config turns the filter for tags off.
+    await expect(filter(app, 'Lifecycle')).toBeVisible();
+    await expect(filter(app, 'Tags')).toHaveCount(0);
+  });
+
+  test('the browser gets only the values that a schema allows', async ({ page }) => {
+    await open(page);
+
+    await expect(forBrowser(page)).toContainText('title: Developer Portal');
+    await expect(forBrowser(page)).toContainText('baseUrl: http://localhost:7007');
+    await expect(forBrowser(page)).toContainText('- host: github.com');
+    await expect(forBrowser(page)).not.toContainText('token');
+    await expect(forBrowser(page)).not.toContainText('database');
+    await expect(forBrowser(page)).not.toContainText('locations');
+
+    await expect(forBackend(page)).toContainText('- token: <secret>');
+    await expect(forBackend(page)).toContainText('client: better-sqlite3');
+    await expect(forBackend(page)).toContainText('target: ./catalog/shop.yaml');
+    await expect(forBackend(page)).not.toContainText('ghp_');
+    await expect(forBackend(page)).not.toContainText('title');
+  });
+
+  test('a change of the file is there after the next start', async ({ page }) => {
+    const app = await open(page);
+
+    await change(page, 'name: Example Corp', 'name: Acme');
+    await expect(started(page)).toHaveText('Start 2 read app-config.yaml.');
+    await expect(app.getByRole('heading', { name: 'Acme Catalog' })).toBeVisible();
+
+    // One more location, and one more extension that is off.
+    await change(
+      page,
+      '      target: ./catalog/shop-frontend.yaml',
+      '      target: ./catalog/shop-frontend.yaml\n' +
+        '    - type: file\n      target: ./catalog/invoice-worker.yaml',
+    );
+    await expect(components(app, 3)).toBeVisible();
+    await expect(locations(page)).toContainText(['./catalog/invoice-worker.yaml: 1 entity.']);
+
+    await change(
+      page,
+      '    - catalog-filter:catalog/tag: false',
+      '    - catalog-filter:catalog/tag: false\n    - catalog-filter:catalog/lifecycle: false',
+    );
+    await expect(started(page)).toHaveText('Start 4 read app-config.yaml.');
+    await expect(components(app, 3)).toBeVisible();
+    await expect(filter(app, 'Lifecycle')).toHaveCount(0);
+  });
+
+  test('the catalog takes only the kinds that a rule allows', async ({ page }) => {
+    const app = await open(page);
+
+    await change(page, /\n      rules:\n        - allow: \[User, Group\]/, '');
+    await expect(locations(page)).toContainText([
+      './catalog/org.yaml: 0 entities. No rule allows the kind Group, User from this location.',
+    ]);
+    // The owner of a component is a link to an entity that the catalog does not have.
+    await expect(components(app, 2)).toBeVisible();
+    await app.getByRole('link', { name: 'team-backend' }).first().click();
+    await expect(app.getByText('There is no group with the requested kind')).toBeVisible();
+  });
+
+  test('a second file wins where it has a value, and a variable can be missing', async ({
+    page,
+  }) => {
+    const app = await open(page);
+
+    await page.getByRole('checkbox', { name: 'Start with app-config.production.yaml too' }).check();
+    await page.getByRole('button', { name: 'Start the portal' }).click();
+
+    await expect(started(page)).toHaveText(
+      'Start 2 read app-config.yaml, then app-config.production.yaml.',
+    );
+    await expect(app.getByText('Portal of Example Corp', { exact: true })).toBeVisible();
+    // The organization is from the first file.
+    await expect(app.getByRole('heading', { name: 'Example Corp Catalog' })).toBeVisible();
+    await expect(forBrowser(page)).toContainText('baseUrl: https://portal.example.com');
+    await expect(forBackend(page)).toContainText('client: pg');
+    await expect(forBackend(page)).toContainText('host: <secret>');
+    const missing = page.getByRole('list', { name: 'Values without a variable' });
+    await expect(missing.getByRole('listitem')).toHaveText([
+      'backend.database.connection.password of app-config.production.yaml has no value: ' +
+        'the variable POSTGRES_PASSWORD is not set.',
+    ]);
+    await expect(forBackend(page)).not.toContainText('password');
+
+    // The environment has the variable after one more line.
+    await file(page, 'Environment').click();
+    await change(page, /$/, 'POSTGRES_PASSWORD=something\n');
+    await expect(started(page)).toHaveText(
+      'Start 3 read app-config.yaml, then app-config.production.yaml.',
+    );
+    await expect(missing).toHaveCount(0);
+    await expect(forBackend(page)).toContainText('password: <secret>');
+    await expect(forBackend(page)).not.toContainText('something');
+  });
+
+  test('a file that is not YAML does not start a portal', async ({ page }) => {
+    const app = await open(page);
+
+    await change(page, 'title: Developer Portal', 'title: "Developer Portal');
+    await expect(page.getByRole('alert')).toContainText(
+      'The portal did not start, this is still the one from before. app-config.yaml is not YAML:',
+    );
+    await expect(started(page)).toHaveText('Start 1 read app-config.yaml.');
+    await expect(app.getByRole('heading', { name: 'Example Corp Catalog' })).toBeVisible();
+
+    await change(page, 'title: "Developer Portal', 'title: Fixed Portal');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(app.getByText('Fixed Portal', { exact: true })).toBeVisible();
+  });
+});

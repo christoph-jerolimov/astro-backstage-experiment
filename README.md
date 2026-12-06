@@ -365,6 +365,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | sign-in resolvers, and the identity of the session below     |
 | `permissions-for-users`     | PermissionsIntroApp                  | A catalog and templates behind a sign-in, four policies, and |
 |                             |                                      | the decisions of the policy for the user below the app       |
+| `app-config`                | ConfigIntroApp                       | An editor for two config files and the environment, a portal |
+|                             |                                      | that starts with them, and the config that the browser gets  |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -411,6 +413,13 @@ its catalog API. It asks a policy of `policies.ts`, which are classes as a real 
 them. For a conditional decision it does the part of the catalog backend: it checks the
 conditions for one entity (`catalogConditions.ts`), and leaves the entities out of every
 answer of the catalog that the user may not read.
+
+The portal of `app-config` starts with the config of an editor. `loadConfig.ts` in
+`src/backstage/config-intro` has the rules of the config loader of Backstage: the order of
+the files, the merge, and the variables of the environment. `visibility.ts` has the
+visibilities of the real config schemas for the keys of the example, and `catalogFromConfig.ts`
+reads the files of `catalog.locations` with the rules for kinds. `EmbeddedBackstageApp` takes
+more config with `config`, and a `name` for an app whose title changes.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
