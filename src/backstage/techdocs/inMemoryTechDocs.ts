@@ -54,32 +54,61 @@ const origin = () => window.location.origin;
 /** The files of the built documentation that are not pages are in the `public` folder. */
 const files = () => `${origin()}${import.meta.env.BASE_URL.replace(/\/$/, '')}/techdocs/`;
 
-/** What the TechDocs backend knows about the documentation of an entity. */
-const techdocsApi: TechDocsApi = {
-  getApiOrigin: async () => origin(),
-  getCookie: async () => ({ expiresAt: new Date(Date.now() + 3600_000).toISOString() }),
-  getEntityMetadata: async (ref) => entityOf(ref),
-  getTechDocsMetadata: async (ref) => ({
-    site_name: entityOf(ref).metadata.title ?? ref.name,
-    site_description: entityOf(ref).metadata.description ?? '',
-  }),
-};
+/** The documentation of the entities of an app, in place of a TechDocs backend. */
+export interface DocsSource {
+  /** The entity with documentation. Throws for an entity without. */
+  entity(ref: CompoundEntityRef): Entity;
+  /** The name and the description of the documentation, from its `mkdocs.yml`. */
+  site?(ref: CompoundEntityRef): { name: string; description: string };
+  /** The HTML of a built page. `path` is empty for the first page. Throws without a page. */
+  page(ref: CompoundEntityRef, path: string, readerPath: string): string;
+}
 
-/** The built documentation. A backend reads these files from a bucket, or builds them. */
-const techdocsStorageApi: TechDocsStorageApi = {
-  getApiOrigin: async () => origin(),
-  getStorageUrl: async () => `${origin()}/docs`,
-  getBuilder: async () => 'external',
-  syncEntityDocs: async () => 'cached',
-  // Called for the stylesheets and the images of a page, with their path relative to the page.
-  getBaseUrl: async (oldBaseUrl, _ref, path) => new URL(oldBaseUrl, `${files()}${path}`).href,
-  getEntityDocs: async (ref, path) => {
-    entityOf(ref);
-    const page = pages.find((other) => other.path === path.replace(/\/$/, ''));
+/** The documentation of the shop API, from the pages in `docs.ts`. */
+const shopApiDocs: DocsSource = {
+  entity: entityOf,
+  page: (_ref, path, readerPath) => {
+    const page = pages.find((other) => other.path === path);
     if (!page) throw new Error(`Page not found: ${path}`);
-    return renderDocsPage(page, pages, `/docs/${ref.namespace}/${ref.kind}/${ref.name}`);
+    return renderDocsPage(page, pages, readerPath);
   },
 };
+
+function techdocsApis(source: DocsSource) {
+  /** What the TechDocs backend knows about the documentation of an entity. */
+  const techdocsApi: TechDocsApi = {
+    getApiOrigin: async () => origin(),
+    getCookie: async () => ({ expiresAt: new Date(Date.now() + 3600_000).toISOString() }),
+    getEntityMetadata: async (ref) => source.entity(ref),
+    getTechDocsMetadata: async (ref) => {
+      const entity = source.entity(ref);
+      const site = source.site?.(ref);
+      return {
+        site_name: site?.name ?? entity.metadata.title ?? ref.name,
+        site_description: site?.description ?? entity.metadata.description ?? '',
+      };
+    },
+  };
+
+  /** The built documentation. A backend reads these files from a bucket, or builds them. */
+  const techdocsStorageApi: TechDocsStorageApi = {
+    getApiOrigin: async () => origin(),
+    getStorageUrl: async () => `${origin()}/docs`,
+    getBuilder: async () => 'external',
+    syncEntityDocs: async () => 'cached',
+    // Called for the stylesheets and the images of a page, with their path relative to the page.
+    getBaseUrl: async (oldBaseUrl, _ref, path) => new URL(oldBaseUrl, `${files()}${path}`).href,
+    getEntityDocs: async (ref, path) => {
+      source.entity(ref);
+      return source.page(
+        ref,
+        path.replace(/\/$/, ''),
+        `/docs/${ref.namespace}/${ref.kind}/${ref.name}`,
+      );
+    },
+  };
+  return { techdocsApi, techdocsStorageApi };
+}
 
 /**
  * The reader of TechDocs asks its backend for a cookie before it shows a page, images of the
@@ -94,35 +123,45 @@ const cookieFetchApi = ApiBlueprint.make({
       factory: () => ({
         fetch: async (input, init) =>
           String(input).endsWith('/.backstage/auth/v1/cookie')
-            ? Response.json(await techdocsApi.getCookie())
+            ? Response.json({ expiresAt: new Date(Date.now() + 3600_000).toISOString() })
             : fetch(input, init),
       }),
     }),
 });
 
 /**
- * The TechDocs plugin with the documentation of one entity, without a backend. An app adds
- * its own catalog, with an entity that has the annotation for TechDocs.
+ * The TechDocs plugin without a backend, with the documentation of a source. An app adds
+ * its own catalog, with entities that have the annotation for TechDocs.
  */
-export const techDocsFeatures: FrontendFeature[] = [
-  techdocsPlugin,
-  createFrontendModule({
-    pluginId: 'techdocs',
-    extensions: [
-      ApiBlueprint.make({
-        params: (defineParams) =>
-          defineParams({ api: techdocsApiRef, deps: {}, factory: () => techdocsApi }),
-      }),
-      ApiBlueprint.make({
-        name: 'storage',
-        params: (defineParams) =>
-          defineParams({ api: techdocsStorageApiRef, deps: {}, factory: () => techdocsStorageApi }),
-      }),
-    ],
-  }),
-  createFrontendModule({ pluginId: 'app', extensions: [cookieFetchApi] }),
-  keepWindowScrollModule,
-];
+export function techDocsWith(source: DocsSource): FrontendFeature[] {
+  const { techdocsApi, techdocsStorageApi } = techdocsApis(source);
+  return [
+    techdocsPlugin,
+    createFrontendModule({
+      pluginId: 'techdocs',
+      extensions: [
+        ApiBlueprint.make({
+          params: (defineParams) =>
+            defineParams({ api: techdocsApiRef, deps: {}, factory: () => techdocsApi }),
+        }),
+        ApiBlueprint.make({
+          name: 'storage',
+          params: (defineParams) =>
+            defineParams({
+              api: techdocsStorageApiRef,
+              deps: {},
+              factory: () => techdocsStorageApi,
+            }),
+        }),
+      ],
+    }),
+    createFrontendModule({ pluginId: 'app', extensions: [cookieFetchApi] }),
+    keepWindowScrollModule,
+  ];
+}
+
+/** The TechDocs plugin with the documentation of the shop API, without a backend. */
+export const techDocsFeatures: FrontendFeature[] = techDocsWith(shopApiDocs);
 
 /** The TechDocs plugin with documentation for one entity of the catalog, without a backend. */
 export const inMemoryTechDocs: FrontendFeature[] = [

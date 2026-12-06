@@ -1,0 +1,8 @@
+site_name: Shop API
+site_description: How to run, change and deploy the shop API.
+nav:
+  - Home: index.md
+  - Deployments: deploy.md
+  - Runbook: runbook.md
+plugins:
+  - techdocs-core
