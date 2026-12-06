@@ -61,6 +61,8 @@ const BLUEPRINT_POSTS = [
   'route-bindings',
   'conditional-extensions',
   'permissions',
+  // Posts about the routes and the titles of pages.
+  'routes-and-sub-routes',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1602,5 +1604,63 @@ test.describe('permissions', () => {
     await expect(app.getByRole('button', { name: 'Send reminders' })).toBeEnabled();
     await expect(app.getByRole('button', { name: 'Delete paid invoices' })).toBeVisible();
     await expect(app.getByText('Only admins delete invoices.')).toHaveCount(0);
+  });
+});
+
+test.describe('routes and sub-routes', () => {
+  const POST = 'routes-and-sub-routes';
+  const TITLE = 'Routes app';
+  const where = (app: Locator) => app.getByRole('status');
+
+  test('renders two paths with one page', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await expect(where(app)).toHaveText('The app is at /projects.');
+    await expect(app.getByRole('list', { name: 'Projects' }).getByRole('link')).toHaveText([
+      'Apollo',
+      'Gemini',
+    ]);
+
+    await app.getByRole('link', { name: 'Gemini' }).click();
+    await expect(where(app)).toHaveText('The app is at /projects/gemini.');
+    await expect(app.getByText('Project Gemini')).toBeVisible();
+    await expect(app.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible();
+
+    // Navigation from code.
+    await app.getByRole('button', { name: 'Back to all projects' }).click();
+    await expect(where(app)).toHaveText('The app is at /projects.');
+    await expect(app.getByRole('list', { name: 'Projects' })).toBeVisible();
+  });
+
+  test('links from a page into a sub-route of a sub-page', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await app.getByRole('link', { name: 'Apollo' }).click();
+    await app.getByRole('link', { name: 'The lead of the project' }).click();
+    await expect(where(app)).toHaveText('The app is at /team/members/ada.');
+    await expect(app.getByText('Ada is a Lead.')).toBeVisible();
+    await expect(app.getByRole('tab', { name: 'Members' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await app.getByRole('link', { name: 'Linus' }).click();
+    await expect(where(app)).toHaveText('The app is at /team/members/linus.');
+    await expect(app.getByText('Linus is a Developer.')).toBeVisible();
+  });
+
+  test('opens the first sub-page for the path of the page, and links between tabs', async ({
+    page,
+  }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await navigate(app, 'Team');
+    await expect(where(app)).toHaveText('The app is at /team/members.');
+    await expect(app.getByText('Choose a member.')).toBeVisible();
+
+    await app.getByRole('link', { name: 'All roles' }).click();
+    await expect(where(app)).toHaveText('The app is at /team/roles.');
+    await expect(app.getByRole('tab', { name: 'Roles' })).toHaveAttribute('aria-selected', 'true');
+    await expect(app.getByText('Lead, Developer')).toBeVisible();
   });
 });
