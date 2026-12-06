@@ -408,6 +408,23 @@ The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts
 the keys of a filter that follow a key with a list of values. The card of the org plugin with
 what a team owns needs such a filter.
 
+## Guides for plugin developers
+
+These posts are about a task of a plugin developer, not about one blueprint. Their tests are
+in `e2e/guides.spec.ts`.
+
+| Post            | Apps           | What they show                                              |
+| :-------------- | :------------- | :---------------------------------------------------------- |
+| `user-identity` | IdentityDevApp | A plugin that asks the identity API for the user, lists the |
+|                 |                | owned components, and calls its backend with the fetch API  |
+
+The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
+the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
+with `createFetchApi` of `@backstage/core-app-api` and the two middlewares of the default
+one. Its last function is `createFakeBackend` of `fakeBackend.ts` in place of the network: a
+backend with one route that reads the user from the token. The token has the shape of a
+Backstage token, and no signature.
+
 ## CI and publishing
 
 - `.github/workflows/ci.yml` checks the formatting, type-checks, tests (unit and end-to-end) and builds every pull request and the `main` branch. The end-to-end tests run in parallel, with a worker for every core.
