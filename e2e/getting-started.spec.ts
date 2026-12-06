@@ -183,3 +183,129 @@ test.describe('how Backstage works', () => {
     );
   });
 });
+
+test.describe('the software catalog', () => {
+  const POST = 'software-catalog';
+
+  /** The app is ready when the page of the catalog plugin has its title. */
+  async function openCatalogApp(page: Page, title: string): Promise<Locator> {
+    const app = await openApp(page, POST, title);
+    await expect(app.getByRole('heading', { level: 1, name: 'Catalog' })).toBeVisible();
+    return app;
+  }
+
+  /** The picture of the relations of an entity, of the catalog graph plugin. */
+  const graph = (app: Locator) => app.locator('svg').filter({ hasText: 'ownedBy' }).first();
+
+  test('the catalog shows the relations of an entity, and what a team owns', async ({ page }) => {
+    const app = await openCatalogApp(page, 'Software catalog app');
+    await expect(app.getByRole('heading', { name: 'All Components (3)' }).first()).toBeVisible();
+
+    await app.getByRole('link', { name: 'Shop frontend' }).first().click();
+    await expect(entityTitle(app)).toHaveText('Shop frontend');
+    // The picture of the catalog graph plugin has an entity for every relation of the file.
+    await expect(app.getByRole('heading', { level: 3, name: 'Relations' })).toBeVisible();
+    await expect(graph(app)).toContainText('consumesApi');
+    await expect(graph(app)).toContainText('Orders API');
+
+    // The cards of the org plugin: the members of a team, and what it owns. Team Web owns
+    // the website. The services belong to the other team.
+    await app.getByRole('link', { name: 'Team Web' }).first().click();
+    await expect(entityTitle(app)).toHaveText('Team Web');
+    await expect(app.getByText('Team Web members (1 of 1)')).toBeVisible();
+    await expect(app.getByRole('link', { name: 'ada@example.com' })).toBeVisible();
+    await expect(app.getByText('WEBSITE', { exact: true })).toBeVisible();
+    await expect(app.getByText('SERVICES', { exact: true })).toHaveCount(0);
+  });
+
+  test.describe('the editor', () => {
+    const file = (page: Page) => page.getByRole('textbox', { name: 'catalog-info.yaml' });
+    const example = (page: Page, name: string) =>
+      page.getByRole('group', { name: 'Examples' }).getByRole('button', { name });
+    const status = (page: Page) => page.getByText(/^The catalog has \d+ entities\./);
+    const open = (page: Page) => openCatalogApp(page, 'Catalog editor app');
+
+    test('starts with a component, on the page of its entity', async ({ page }) => {
+      const app = await open(page);
+
+      await expect(file(page)).toHaveValue(/^apiVersion: backstage.io\/v1alpha1\nkind: Component/);
+      await expect(status(page)).toHaveText(
+        'The catalog has 13 entities. From this file: Component Shop search.',
+      );
+      await expect(entityTitle(app)).toHaveText('Shop search');
+      // The other end of the relation is on the entity of another file.
+      await app.getByRole('link', { name: 'Shop API' }).first().click();
+      await expect(entityTitle(app)).toHaveText('Shop API');
+      await expect(graph(app)).toContainText('Shop search');
+    });
+
+    test('reads a file with two entities', async ({ page }) => {
+      const app = await open(page);
+      await example(page, 'A team and a person').click();
+
+      await expect(status(page)).toHaveText(
+        'The catalog has 14 entities. From this file: Group Team Search, User Margaret.',
+      );
+      await expect(entityTitle(app)).toHaveText('Team Search');
+      await expect(app.getByText('Team Search members (1 of 1)')).toBeVisible();
+      // The parent is a link to the group of another file, which has the new team as a child.
+      await app.getByRole('link', { name: 'Team Web' }).first().click();
+      await expect(entityTitle(app)).toHaveText('Team Web');
+      await expect(app.getByRole('link', { name: 'Team Search' }).first()).toBeVisible();
+    });
+
+    test('reads the changes of a reader', async ({ page }) => {
+      const app = await open(page);
+      await expect(app.getByRole('link', { name: 'Team Web' }).first()).toBeVisible();
+
+      const text = await file(page).inputValue();
+      await file(page).fill(
+        text.replace('owner: team-web', 'owner: team-backend').replace('Shop search', 'Finder'),
+      );
+      await page.getByRole('button', { name: 'Read the file' }).click();
+
+      await expect(status(page)).toHaveText(/From this file: Component Finder\.$/);
+      await expect(entityTitle(app)).toHaveText('Finder');
+      await expect(app.getByRole('link', { name: 'Team Backend' }).first()).toBeVisible();
+    });
+
+    test('takes an entity with a relation to nothing, and its page warns', async ({ page }) => {
+      const app = await open(page);
+      await example(page, 'An owner that is missing').click();
+
+      await expect(status(page)).toBeVisible();
+      await expect(app.getByText("which can't be found in the catalog")).toBeVisible();
+      await expect(
+        app.getByText('Entities not found are: group:default/team-nobody'),
+      ).toBeVisible();
+    });
+
+    test('does not take a file that breaks the rules of the catalog', async ({ page }) => {
+      const app = await open(page);
+      await example(page, 'A component without a type').click();
+
+      // The message of the validator of Backstage.
+      await expect(page.getByRole('alert')).toHaveText(
+        "The catalog does not take this file. Component shop-search: /spec must have required property 'type' - missingProperty: type",
+      );
+      await expect(status(page)).toHaveCount(0);
+      // The catalog still has the entity from before.
+      await expect(entityTitle(app)).toHaveText('Shop search');
+      await expect(app.getByRole('link', { name: 'Team Web' }).first()).toBeVisible();
+
+      await file(page).fill('kind: [');
+      await page.getByRole('button', { name: 'Read the file' }).click();
+      await expect(page.getByRole('alert')).toContainText('The catalog does not take this file.');
+      await expect(page.getByRole('alert')).not.toContainText('required property');
+
+      await file(page).fill('');
+      await page.getByRole('button', { name: 'Read the file' }).click();
+      await expect(page.getByRole('alert')).toContainText('The file has no entity');
+
+      // A file that is right again takes the message away.
+      await example(page, 'An API').click();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(entityTitle(app)).toHaveText('Search API');
+    });
+  });
+});

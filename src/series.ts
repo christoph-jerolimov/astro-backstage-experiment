@@ -24,7 +24,7 @@ export const sections: Section[] = [
   },
   {
     title: 'Getting started with Backstage',
-    posts: ['what-is-backstage', 'how-backstage-works'],
+    posts: ['what-is-backstage', 'how-backstage-works', 'software-catalog'],
   },
   {
     title: 'Start of the series',

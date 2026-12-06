@@ -1,0 +1,10 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-search
+  title: Shop search
+spec:
+  type: service
+  lifecycle: experimental
+  # There is no group with this name in the catalog.
+  owner: team-nobody

@@ -1,4 +1,3 @@
-import { InMemoryCatalogClient } from '@backstage/catalog-client/testUtils';
 import { parseEntityRef, type CompoundEntityRef } from '@backstage/catalog-model';
 import {
   ApiBlueprint,
@@ -13,6 +12,7 @@ import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
 import { searchApiRef } from '@backstage/plugin-search-react';
 import searchPlugin from '@backstage/plugin-search/alpha';
+import { BrowserCatalogClient } from '../catalog/BrowserCatalogClient';
 import { portalEntities, portalSearchIndex, portalTemplates } from '../portal/portalCatalog';
 import { InMemoryScaffolderApi } from '../scaffolder/InMemoryScaffolderApi';
 import { scrollTargetModule } from '../scaffolder/scrollTargetModule';
@@ -39,7 +39,7 @@ const catalogModule = createFrontendModule({
           api: catalogApiRef,
           deps: {},
           factory: () =>
-            requestLog.logged('catalog', new InMemoryCatalogClient({ entities: portalEntities }), {
+            requestLog.logged('catalog', new BrowserCatalogClient({ entities: portalEntities }), {
               getEntities: () => 'GET /entities',
               queryEntities: () => 'GET /entities/by-query',
               getEntitiesByRefs: () => 'POST /entities/by-refs',
