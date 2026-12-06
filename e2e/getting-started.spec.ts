@@ -1719,3 +1719,151 @@ test.describe('API docs', () => {
     await expect(card(app, 'About').first()).toContainText('openapi');
   });
 });
+
+test.describe('Kubernetes', () => {
+  const title = 'Portal with Kubernetes';
+  const crashingPod = 'shop-api-5f6d7c8b9-x4j8l';
+
+  /** The portal starts on the tab Kubernetes of the service. */
+  async function open(page: Page): Promise<Locator> {
+    const app = await openApp(page, 'kubernetes', title);
+    await expect(app.getByRole('heading', { name: 'Your Clusters' })).toBeVisible();
+    return app;
+  }
+
+  /** A button above the portal starts it again, with other clusters. */
+  async function choose(page: Page, name: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'What happens on the clusters' })
+      .getByRole('button', { name })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(app.getByRole('heading', { name: 'Your Clusters' })).toBeVisible();
+    return app;
+  }
+
+  /** The row of a cluster. A click opens its objects. */
+  const cluster = (app: Locator, name: string) =>
+    app.getByRole('button', { name: new RegExp(`^${name}\\s*Cluster`) });
+
+  /** Opens a cluster and the pods of its deployment. */
+  async function openPods(app: Locator, name: string, pods: string) {
+    await cluster(app, name).click();
+    // The row of the deployment has buttons for details. The text with the pods has none.
+    const deployment = app
+      .getByRole('button')
+      .filter({ has: app.page().getByRole('button', { name: /Deployment/ }) });
+    await deployment.getByText(pods, { exact: true }).click();
+    await expect(app.getByRole('columnheader', { name: 'Total Restarts' })).toBeVisible();
+  }
+
+  /** The panel that opens for a pod, at the side of the page. */
+  const panel = (page: Page, pod: string) =>
+    page.getByRole('presentation').filter({ hasText: pod }).last();
+
+  test('the tab has the clusters with their pods', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(entityTitle(app)).toHaveText('Shop API');
+    await expect(cluster(app, 'Production')).toContainText('3 pods');
+    await expect(cluster(app, 'Production')).toContainText('No pods with errors');
+    await expect(cluster(app, 'Staging')).toContainText('2 pods');
+    await expect(app.getByText('Error Reporting')).toHaveCount(0);
+  });
+
+  test('a deployment has a table with its pods', async ({ page }) => {
+    const app = await open(page);
+    await openPods(app, 'Production', '3 pods');
+
+    await expect(app.getByText('min replicas 2 / max replicas 6')).toBeVisible();
+    await expect(app.getByText('current CPU usage: 41%')).toBeVisible();
+    for (const pod of ['k2xqv', 'p8w4n', 'zt6hd']) {
+      const row = app.getByRole('row').filter({ hasText: `shop-api-7c9d8b6f5-${pod}` });
+      await expect(row).toContainText('Running');
+      await expect(row).toContainText('1/1');
+      await expect(row).toContainText('of 250m');
+    }
+  });
+
+  test('a pod has a panel with its containers, the logs and the YAML', async ({ page }) => {
+    const app = await open(page);
+    await openPods(app, 'Production', '3 pods');
+    const pod = 'shop-api-7c9d8b6f5-k2xqv';
+    await app.getByText(pod).click();
+
+    const details = panel(page, pod);
+    await expect(details.getByText('registry.example.com/shop-api:1.8.0')).toBeVisible();
+    await expect(details.getByText('Started: 3 days ago')).toBeVisible();
+    await expect(details.getByText('Status: Running')).toBeVisible();
+
+    await details.getByRole('button', { name: 'get logs' }).click();
+    const logs = page.getByRole('dialog').last();
+    await expect(logs).toContainText('shop-api logs on cluster Production');
+    await expect(logs).toContainText('Listening on port 8080');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await details.getByText('YAML', { exact: true }).click();
+    await expect(details.getByText('kind: Pod')).toBeVisible();
+    await expect(details.getByText('backstage.io/kubernetes-id: shop-api')).toBeVisible();
+  });
+
+  test('a release that crashes is in the error reporting', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'A release crashes');
+
+    await expect(app.getByText('Error Reporting')).toBeVisible();
+    const errors = app.getByRole('row').filter({ hasText: crashingPod });
+    await expect(errors).toHaveCount(2);
+    await expect(errors.first()).toContainText('Staging');
+    await expect(errors.first()).toContainText('back-off 5m0s restarting failed container');
+    await expect(errors.last()).toContainText('restarted 6 times');
+
+    await expect(cluster(app, 'Production')).toContainText('No pods with errors');
+    await expect(cluster(app, 'Staging')).toContainText('3 pods');
+    await expect(cluster(app, 'Staging')).toContainText('1 pod with errors');
+  });
+
+  test('the help of an error explains it and shows the logs of the crash', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'A release crashes');
+    await openPods(app, 'Staging', '3 pods');
+
+    // The old pods run, the pod of the new release does not.
+    const row = app.getByRole('row').filter({ hasText: crashingPod }).last();
+    await expect(row).toContainText('CrashLoopBackOff');
+    await expect(row).toContainText('0/1');
+    await row.getByText(crashingPod).click();
+
+    const details = panel(page, crashingPod);
+    await expect(details.getByText('registry.example.com/shop-api:1.9.0')).toBeVisible();
+    await expect(details.getByText('Restarts: 6')).toBeVisible();
+    await details.getByRole('button', { name: 'fix issue' }).first().click();
+
+    const help = page.getByRole('dialog').last();
+    await expect(help).toContainText('has crashed many times');
+    await expect(help).toContainText('Check the crash logs for stacktraces');
+    await expect(help).toContainText('Error: the setting PAYMENTS_URL is missing');
+  });
+
+  test('a cluster that does not answer gives a warning', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'A cluster does not answer');
+
+    await expect(app.getByText('There was a problem retrieving Kubernetes objects')).toBeVisible();
+    await expect(cluster(app, 'Production')).toContainText('3 pods');
+    await expect(cluster(app, 'Staging')).toContainText('0 pods');
+  });
+
+  test('an entity without the annotation has no tab', async ({ page }) => {
+    const app = await open(page);
+    const tab = app.getByRole('main').getByRole('link', { name: 'Kubernetes' });
+    await expect(tab).toBeVisible();
+
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Shop frontend' }).first().click();
+    await expect(entityTitle(app)).toHaveText('Shop frontend');
+    await expect(app.getByText('The website of the shop.')).toBeVisible();
+    await expect(tab).toHaveCount(0);
+  });
+});
