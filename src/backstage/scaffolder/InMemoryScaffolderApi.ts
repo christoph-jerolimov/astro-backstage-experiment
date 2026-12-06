@@ -18,10 +18,24 @@ interface Run {
 
 const notInThisBlog = () => Promise.reject(new Error('Not available without a backend'));
 
+/** What an action gets: its input, a place for the files of the task, and the log. */
+export interface ActionContext {
+  input: JsonObject;
+  /** The files of the task, by their path. All steps of a task share them. */
+  workspace: Map<string, string>;
+  log: (message: string) => void;
+}
+
+/** An action that does something in the browser. What it returns is the output of its step. */
+export type BrowserAction = (
+  context: ActionContext,
+) => JsonObject | void | Promise<JsonObject | void>;
+
 /**
  * Stands in for the scaffolder backend. It knows the templates of an app, and it "runs" a
- * template right away: no step does anything, the log has the input that every step would
- * have got, and the output of the task is the output of the template.
+ * template right away. A step with an action that the API has runs it. Every other step
+ * does nothing, and the log has the input that it would have got. The output of the task is
+ * the output of the template.
  */
 export class InMemoryScaffolderApi implements ScaffolderApi {
   private readonly runs = new Map<string, Run>();
@@ -29,6 +43,7 @@ export class InMemoryScaffolderApi implements ScaffolderApi {
   constructor(
     private readonly templates: TemplateEntity[],
     private readonly identityApi: IdentityApi,
+    private readonly actions: { [id: string]: BrowserAction } = {},
   ) {}
 
   private template(templateRef: string): TemplateEntity {
@@ -78,21 +93,50 @@ export class InMemoryScaffolderApi implements ScaffolderApi {
       id: step.id ?? `step-${index + 1}`,
       name: step.name ?? step.action,
     }));
+    const workspace = new Map<string, string>();
+    const outputs: JsonObject = {};
+    context.steps = outputs;
+    let failed = false;
     for (const step of steps) {
+      // A step with a condition that is not true is left out.
+      if (step.if !== undefined && !renderTemplate(step.if, context)) {
+        log(`Skipping step ${step.name}`, step.id, 'skipped');
+        continue;
+      }
       log(`Beginning step ${step.name}`, step.id, 'processing');
-      const input = renderTemplate(step.input ?? {}, context);
-      log(`info: ${step.action} would run with ${JSON.stringify(input)}`, step.id);
+      const input = renderTemplate(step.input ?? {}, context) as JsonObject;
+      const action = this.actions[step.action];
+      if (!action) {
+        log(`info: ${step.action} would run with ${JSON.stringify(input)}`, step.id);
+      } else {
+        try {
+          const output = await action({
+            input,
+            workspace,
+            log: (message) => log(`info: ${message}`, step.id),
+          });
+          outputs[step.id] = { output: output ?? {} };
+        } catch (error) {
+          // As in the backend, a step that fails ends the task.
+          log(`error: ${error instanceof Error ? error.message : error}`, step.id, 'failed');
+          failed = true;
+          break;
+        }
+      }
       log(`Finished step ${step.name}`, step.id, 'completed');
     }
-    const output = renderTemplate(spec.output ?? {}, context) as { [name: string]: JsonValue };
+    const status = failed ? 'failed' : 'completed';
+    const output = failed
+      ? {}
+      : (renderTemplate(spec.output ?? {}, context) as { [name: string]: JsonValue });
     events.push({
       type: 'completion',
       id: events.length + 1,
       taskId,
       createdAt,
       body: {
-        message: 'Run completed with status: completed',
-        status: 'completed',
+        message: `Run completed with status: ${status}`,
+        status,
         output: output as ScaffolderTaskOutput,
       } as LogEvent['body'],
     });
@@ -101,7 +145,7 @@ export class InMemoryScaffolderApi implements ScaffolderApi {
       events,
       task: {
         id: taskId,
-        status: 'completed',
+        status,
         createdAt,
         lastHeartbeatAt: createdAt,
         spec: {

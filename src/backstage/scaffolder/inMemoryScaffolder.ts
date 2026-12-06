@@ -1,3 +1,4 @@
+import type { CatalogApi } from '@backstage/catalog-client';
 import type { Entity } from '@backstage/catalog-model';
 import {
   ApiBlueprint,
@@ -11,7 +12,7 @@ import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
 import { BrowserCatalogClient } from '../catalog/BrowserCatalogClient';
 import { entities } from '../catalog/entities';
-import { InMemoryScaffolderApi } from './InMemoryScaffolderApi';
+import { InMemoryScaffolderApi, type BrowserAction } from './InMemoryScaffolderApi';
 import { scrollTargetModule } from './scrollTargetModule';
 import type { TemplateEntity } from './templateEntity';
 
@@ -27,6 +28,14 @@ export function inMemoryScaffolder(
 ): FrontendFeature[] {
   const all = [...catalog.filter((entity) => entity.kind !== 'Template'), ...templates];
   return [
+    catalogWith(new BrowserCatalogClient({ entities: all })),
+    ...scaffolderWith(templates),
+  ].flat();
+}
+
+/** The catalog plugin, with a client that answers in the browser. */
+export function catalogWith(client: CatalogApi): FrontendFeature[] {
+  return [
     catalogPlugin,
     createFrontendModule({
       pluginId: 'catalog',
@@ -36,11 +45,23 @@ export function inMemoryScaffolder(
             defineParams({
               api: catalogApiRef,
               deps: {},
-              factory: () => new BrowserCatalogClient({ entities: all }),
+              factory: () => client,
             }),
         }),
       ],
     }),
+  ];
+}
+
+/**
+ * The scaffolder plugin, with an API that runs the templates in the browser. The actions are
+ * the ones that do something there, see `InMemoryScaffolderApi`.
+ */
+export function scaffolderWith(
+  templates: TemplateEntity[],
+  actions: { [id: string]: BrowserAction } = {},
+): FrontendFeature[] {
+  return [
     scaffolderPlugin,
     createFrontendModule({
       pluginId: 'scaffolder',
@@ -50,7 +71,8 @@ export function inMemoryScaffolder(
             defineParams({
               api: scaffolderApiRef,
               deps: { identityApi: coreApis.identity },
-              factory: ({ identityApi }) => new InMemoryScaffolderApi(templates, identityApi),
+              factory: ({ identityApi }) =>
+                new InMemoryScaffolderApi(templates, identityApi, actions),
             }),
         }),
       ],

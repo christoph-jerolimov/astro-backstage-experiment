@@ -1,0 +1,14 @@
+- title: Texts and numbers
+  properties:
+    name:
+      title: Name
+      type: string
+      description: The description of a field is below it.
+    summary:
+      title: Summary
+      type: string
+      ui:widget: textarea
+    replicas:
+      title: Replicas
+      type: integer
+      default: 2

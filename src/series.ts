@@ -30,6 +30,7 @@ export const sections: Section[] = [
       'software-catalog',
       'backstage-search',
       'home-page',
+      'software-templates',
     ],
   },
   {

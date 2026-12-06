@@ -1,0 +1,16 @@
+- title: Rules for the values
+  required:
+    - name
+  properties:
+    name:
+      title: Name
+      type: string
+      description: Lowercase letters, digits and dashes. At least three characters.
+      pattern: ^[a-z][a-z0-9-]*$
+      minLength: 3
+    replicas:
+      title: Replicas
+      type: integer
+      minimum: 1
+      maximum: 5
+      default: 2
