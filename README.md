@@ -38,8 +38,8 @@ the blog, and the theme toggle tells the apps on the page about a change.
 
 ## Screenshot tests
 
-The end-to-end tests take a full-page screenshot of the home page and of every post, in
-both themes, and compare them with the images in `e2e/screenshots`. A layout change makes
+The end-to-end tests take a full-page screenshot of the home page, of the tutorials page and
+of every post, in both themes, and compare them with the images in `e2e/screenshots`. A layout change makes
 the tests (and with them the CI workflow) fail. The workflow then uploads a
 `playwright-report` artifact, its HTML report shows the expected and the actual screenshot
 and their difference.
