@@ -431,16 +431,18 @@ what a team owns needs such a filter.
 These posts are about a task of a plugin developer, not about one blueprint. Their tests are
 in `e2e/guides.spec.ts`.
 
-| Post                | Apps           | What they show                                               |
-| :------------------ | :------------- | :----------------------------------------------------------- |
-| `user-identity`     | IdentityDevApp | A plugin that asks the identity API for the user, lists the  |
-|                     |                | owned components, and calls its backend with the fetch API   |
-| `changing-a-plugin` | OverridesApp   | A plugin and six ways to change it from outside: config, a   |
-|                     |                | translation, a component, an API and two kinds of overrides  |
-| `your-first-plugin` | FirstPluginApp | A plugin in three steps: a page, an API that asks a backend, |
-|                     |                | and a card on the pages of components in the catalog         |
-| `testing-a-plugin`  | TestCasesApp   | The cases of the unit test of a card, rendered in an app     |
-|                     |                | with the fake API of each case and a check for its text      |
+| Post                 | Apps           | What they show                                               |
+| :------------------- | :------------- | :----------------------------------------------------------- |
+| `user-identity`      | IdentityDevApp | A plugin that asks the identity API for the user, lists the  |
+|                      |                | owned components, and calls its backend with the fetch API   |
+| `changing-a-plugin`  | OverridesApp   | A plugin and six ways to change it from outside: config, a   |
+|                      |                | translation, a component, an API and two kinds of overrides  |
+| `your-first-plugin`  | FirstPluginApp | A plugin in three steps: a page, an API that asks a backend, |
+|                      |                | and a card on the pages of components in the catalog         |
+| `testing-a-plugin`   | TestCasesApp   | The cases of the unit test of a card, rendered in an app     |
+|                      |                | with the fake API of each case and a check for its text      |
+| `migrating-a-plugin` | MigrationApp   | A plugin of the old frontend system at three steps of its    |
+|                      |                | migration: converted, with blueprints, and migrated          |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -463,6 +465,12 @@ of `your-first-plugin` with `@backstage/frontend-test-utils`, and `npm test` run
 other unit tests. For them, `vitest.config.ts` lets Vite bundle the packages of Backstage and
 Material UI, and `src/testSetup.ts` removes what a test rendered. `cases.ts` has the cases of
 the test of the card, and the app of the post shows the same cases.
+
+`src/backstage/migration/legacy.tsx` of `migrating-a-plugin` is a plugin for the old frontend
+system on purpose. It uses `@backstage/core-plugin-api` and `@backstage/core-components`, and the
+type check has hints about deprecated APIs for this file. `step1Converted.tsx` converts it with
+`@backstage/core-compat-api`, `step2Blueprints.tsx` puts blueprints around its components, and
+the last step is the plugin of `your-first-plugin`.
 
 ## CI and publishing
 
