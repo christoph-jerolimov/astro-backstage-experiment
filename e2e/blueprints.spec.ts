@@ -63,6 +63,7 @@ const BLUEPRINT_POSTS = [
   'permissions',
   // Posts about the routes and the titles of pages.
   'routes-and-sub-routes',
+  'entity-content-routes',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1662,5 +1663,71 @@ test.describe('routes and sub-routes', () => {
     await expect(where(app)).toHaveText('The app is at /team/roles.');
     await expect(app.getByRole('tab', { name: 'Roles' })).toHaveAttribute('aria-selected', 'true');
     await expect(app.getByText('Lead, Developer')).toBeVisible();
+  });
+});
+
+test.describe('routes in a tab of the catalog', () => {
+  const POST = 'entity-content-routes';
+  const TITLE = 'Entity routes app';
+  const SHOP_FRONTEND = '/catalog/default/component/shop-frontend';
+  const SHOP_API = '/catalog/default/component/shop-api';
+  const where = (app: Locator) => app.getByRole('status');
+  const tabs = (app: Locator) => app.getByRole('navigation', { name: 'Content navigation' });
+
+  test('links from a card on the overview into a sub-route of the tab', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await expect(where(app)).toHaveText(`The app is at ${SHOP_FRONTEND}.`);
+    await app.getByRole('link', { name: 'Release v128' }).click();
+    await expect(where(app)).toHaveText(`The app is at ${SHOP_FRONTEND}/releases/v128.`);
+    await expect(app.getByText('v128 of Shop frontend: A faster cart.')).toBeVisible();
+
+    await app.getByRole('link', { name: 'v127', exact: true }).click();
+    await expect(where(app)).toHaveText(`The app is at ${SHOP_FRONTEND}/releases/v127.`);
+    await expect(app.getByText('v127 of Shop frontend: New product pages.')).toBeVisible();
+
+    await app.getByRole('link', { name: 'All releases' }).click();
+    await expect(where(app)).toHaveText(`The app is at ${SHOP_FRONTEND}/releases.`);
+    await expect(app.getByText('Choose a release.')).toBeVisible();
+  });
+
+  test('opens the tab from the tabs of the entity page', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await tabs(app).getByRole('link', { name: 'Releases' }).click();
+    await expect(where(app)).toHaveText(`The app is at ${SHOP_FRONTEND}/releases.`);
+    await expect(app.getByRole('list', { name: 'Releases' }).getByRole('link')).toHaveText([
+      'v128',
+      'v127',
+    ]);
+  });
+
+  test('links to the same tab of another entity', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await app.getByRole('link', { name: 'Release v128' }).click();
+    await app.getByRole('link', { name: 'It needs v42 of shop-api' }).click();
+    await expect(where(app)).toHaveText(`The app is at ${SHOP_API}/releases/v42.`);
+    await expect(
+      app.getByText('v42 of Shop API: Carts keep their items for a week.'),
+    ).toBeVisible();
+    await expect(entityTitle(app)).toHaveText('Shop API');
+  });
+
+  test('links into the tabs from a page outside the catalog', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await navigate(app, 'Latest releases');
+    await expect(where(app)).toHaveText('The app is at /latest-releases.');
+    await expect(app.getByRole('list', { name: 'Latest releases' }).getByRole('link')).toHaveText([
+      'Shop frontend v128',
+      'Shop API v42',
+    ]);
+
+    await app.getByRole('link', { name: 'Shop API v42' }).click();
+    await expect(where(app)).toHaveText(`The app is at ${SHOP_API}/releases/v42.`);
+    await expect(
+      app.getByText('v42 of Shop API: Carts keep their items for a week.'),
+    ).toBeVisible();
   });
 });

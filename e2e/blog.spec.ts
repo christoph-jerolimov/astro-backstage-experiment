@@ -13,14 +13,14 @@ test.describe('home page', () => {
     const latest = page.locator('main > ul').getByRole('heading', { level: 2 });
     await expect(latest).toHaveText([
       'Routes and sub-routes: how pages and sub-pages navigate',
+      'Routes in a tab of the catalog: entity contents and their sub-routes',
       'Routes between plugins: external routes and their bindings',
-      'Conditional extensions: if, and feature flags',
     ]);
 
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Permissions: parts of a plugin for some viewers',
+      'Conditional extensions: if, and feature flags',
     );
 
     // The 13 posts are the newest, in the order of their dates.
@@ -33,8 +33,8 @@ test.describe('home page', () => {
 
   test('opens a post from the large ones and from the list', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: /^December 14, 2026\s*Conditional extensions/ }).click();
-    await expect(page).toHaveURL(/\/blog\/conditional-extensions\/$/);
+    await page.getByRole('link', { name: /^December 15, 2026\s*Routes and sub-routes/ }).click();
+    await expect(page).toHaveURL(/\/blog\/routes-and-sub-routes\/$/);
 
     await page.goto('/');
     await page.getByRole('link', { name: /^The app visualizer/ }).click();

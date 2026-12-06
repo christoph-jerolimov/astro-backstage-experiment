@@ -258,9 +258,10 @@ viewers:
 
 The newest posts are about the routes and the titles of pages, sub-pages and entity tabs:
 
-| Post                    | App in `src/backstage/` | The app shows                                                    |
-| :---------------------- | :---------------------- | :--------------------------------------------------------------- |
-| `routes-and-sub-routes` | `routes/`               | A page with routes of its own, sub-pages, and links between them |
+| Post                    | App in `src/backstage/` | The app shows                                                      |
+| :---------------------- | :---------------------- | :----------------------------------------------------------------- |
+| `routes-and-sub-routes` | `routes/`               | A page with routes of its own, sub-pages, and links between them   |
+| `entity-content-routes` | `entity-routes/`        | A tab of the entity page with routes of its own, and links into it |
 
 - `src/backstage/catalog/` has the entities of these apps, and a module that replaces the
   catalog API with an `InMemoryCatalogClient`. `src/backstage/search/` has a module that
