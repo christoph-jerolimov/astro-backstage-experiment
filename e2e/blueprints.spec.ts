@@ -64,6 +64,7 @@ const BLUEPRINT_POSTS = [
   // Posts about the routes and the titles of pages.
   'routes-and-sub-routes',
   'entity-content-routes',
+  'translated-titles',
 ];
 
 async function openApp(page: Page, post: string, title: string): Promise<Locator> {
@@ -1729,5 +1730,52 @@ test.describe('routes in a tab of the catalog', () => {
     await expect(
       app.getByText('v42 of Shop API: Carts keep their items for a week.'),
     ).toBeVisible();
+  });
+});
+
+test.describe('translated titles', () => {
+  const POST = 'translated-titles';
+  const TITLE = 'Titles app';
+  const pageTabs = (app: Locator) => app.getByRole('tablist').getByRole('tab');
+  const entityTabs = (app: Locator) =>
+    app.getByRole('navigation', { name: 'Content navigation' }).getByRole('listitem');
+
+  test('translates the titles of a page and its sub-pages with the language', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Notes']);
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Notes');
+    await expect(pageTabs(app)).toHaveText(['My notes', 'Shared notes']);
+    await expect(app.getByText('You have 3 notes.')).toBeVisible();
+
+    await app.getByRole('radio', { name: 'Deutsch' }).click();
+    // The catalog plugin has no German messages in this app.
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Notizen']);
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Notizen');
+    await expect(pageTabs(app)).toHaveText(['Meine Notizen', 'Geteilte Notizen']);
+    await expect(app.getByText('Du hast 3 Notizen.')).toBeVisible();
+
+    await pageTabs(app).filter({ hasText: 'Geteilte Notizen' }).click();
+    await expect(app.getByText('Niemand hat eine Notiz mit dir geteilt.')).toBeVisible();
+
+    await app.getByRole('radio', { name: 'English' }).click();
+    await expect(pageTabs(app)).toHaveText(['My notes', 'Shared notes']);
+    await expect(app.getByText('Nobody shared a note with you.')).toBeVisible();
+  });
+
+  test('translates the title of an entity content', async ({ page }) => {
+    const app = await openApp(page, POST, TITLE);
+
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Shop frontend' }).click();
+    await expect(entityTabs(app)).toHaveText(['Overview', 'Notes']);
+
+    await entityTabs(app).getByRole('link', { name: 'Notes' }).click();
+    await expect(app.getByText('No notes about this entity.')).toBeVisible();
+
+    await app.getByRole('radio', { name: 'Deutsch' }).click();
+    await expect(entityTabs(app)).toHaveText(['Overview', 'Notizen']);
+    await expect(app.getByText('Keine Notizen zu dieser Entität.')).toBeVisible();
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Notizen']);
   });
 });

@@ -124,7 +124,7 @@ export const sections: Section[] = [
   },
   {
     title: 'Routes and titles of pages',
-    posts: ['routes-and-sub-routes', 'entity-content-routes'],
+    posts: ['routes-and-sub-routes', 'entity-content-routes', 'translated-titles'],
   },
 ];
 
