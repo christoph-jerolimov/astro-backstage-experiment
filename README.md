@@ -369,6 +369,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | that starts with them, and the config that the browser gets  |
 | `feature-flags`             | FlagsIntroApp                        | The settings page of Backstage with two flags of a plugin,   |
 |                             |                                      | and a panel with what the browser stored for them            |
+| `api-docs`                  | ApiDocsIntroApp                      | The API docs plugin with an OpenAPI and a gRPC API, their    |
+|                             |                                      | providers and consumers, read from YAML files                |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -427,6 +429,10 @@ The portal of `feature-flags` has the real user settings plugin (`@backstage/plu
 Its flags are in the local storage of the browser under the key `featureFlags`, as in every
 Backstage app, so they are shared with the app of `conditional-extensions`. "Open the portal in
 another browser" removes only the flags of this post.
+
+The portal of `api-docs` has the real API docs plugin (`@backstage/plugin-api-docs`). Its catalog
+is `src/backstage/api-docs-intro/apiCatalog.ts`: three YAML files of the post, and the website,
+the system and the teams of the portal.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
