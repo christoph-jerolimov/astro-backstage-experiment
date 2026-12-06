@@ -14,13 +14,13 @@ test.describe('home page', () => {
     await expect(latest).toHaveText([
       'Routes and sub-routes: how pages and sub-pages navigate',
       'Routes in a tab of the catalog: entity contents and their sub-routes',
-      'Routes between plugins: external routes and their bindings',
+      'Translated titles: pages, sub-pages and entity tabs in the language of the reader',
     ]);
 
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Conditional extensions: if, and feature flags',
+      'Routes between plugins: external routes and their bindings',
     );
 
     // The 13 posts are the newest, in the order of their dates.
