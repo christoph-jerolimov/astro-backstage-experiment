@@ -7,10 +7,17 @@ describe('checkTags', () => {
     expect(checkTags(['backstage', 'frontend-system', 'users'])).toBeUndefined();
   });
 
-  it('accepts other posts with fewer tags, and posts without tags', () => {
+  it('accepts other posts with a topic and an audience, or only an audience', () => {
     expect(checkTags(['astro', 'developers'])).toBeUndefined();
-    expect(checkTags(['astro'])).toBeUndefined();
-    expect(checkTags([])).toBeUndefined();
+    expect(checkTags(['users'])).toBeUndefined();
+  });
+
+  it('wants one audience for every post', () => {
+    expect(checkTags(['astro'])).toBe('A post needs one of these tags: users, developers');
+    expect(checkTags([])).toBe('A post needs one of these tags: users, developers');
+    expect(checkTags(['astro', 'users', 'developers'])).toBe(
+      'A post needs one of these tags: users, developers',
+    );
   });
 
   it('wants a plugin for a post about Backstage', () => {

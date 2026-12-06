@@ -1,6 +1,7 @@
 /**
- * The tags of the posts, in the order that lists of tags have. A post about Backstage has
- * three: `backstage`, the plugin that it is mostly about, and who it is for.
+ * The tags of the posts, in the order that lists of tags have. Every post says who it is
+ * for. A post about Backstage has three tags: `backstage`, the plugin that it is mostly
+ * about, and who it is for.
  */
 export const tags = {
   backstage: 'Posts about Backstage and its new frontend system.',
@@ -40,8 +41,8 @@ const plugins = tagNames.filter((tag) => !audiences.includes(tag) && !topics.inc
 /**
  * Checks the tags of one post. Returns what is wrong with them, or nothing.
  *
- * A post about Backstage names one plugin and one audience, and tags are in the order of
- * `tags`, without duplicates.
+ * Every post names one audience, a post about Backstage also one plugin, and tags are in
+ * the order of `tags`, without duplicates.
  */
 export function checkTags(postTags: readonly Tag[]): string | undefined {
   const sorted = tagNames.filter((tag) => postTags.includes(tag));
@@ -54,9 +55,9 @@ export function checkTags(postTags: readonly Tag[]): string | undefined {
     if (count > 1 || (count === 0 && !postTags.includes('getting-started'))) {
       return `A post about Backstage needs one of these tags: ${plugins.join(', ')}`;
     }
-    if (postTags.filter((tag) => audiences.includes(tag)).length !== 1) {
-      return `A post about Backstage needs one of these tags: ${audiences.join(', ')}`;
-    }
+  }
+  if (postTags.filter((tag) => audiences.includes(tag)).length !== 1) {
+    return `A post needs one of these tags: ${audiences.join(', ')}`;
   }
   return undefined;
 }
