@@ -1867,3 +1867,141 @@ test.describe('Kubernetes', () => {
     await expect(tab).toHaveCount(0);
   });
 });
+
+test.describe('user settings', () => {
+  const title = 'Portal with settings';
+
+  /** The portal starts on the settings page, signed in. */
+  async function open(page: Page): Promise<Locator> {
+    const app = await openApp(page, 'user-settings', title);
+    await expect(app.getByText('Appearance')).toBeVisible();
+    return app;
+  }
+
+  /** What the panel below the portal shows for a key of the local storage. */
+  const stored = (page: Page, key: string) => page.getByRole('status', { name: `Stored ${key}` });
+
+  const darkBlog = /(^|\s)dark(\s|$)/;
+
+  test('the page has the profile and the identity of the person', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Releases', 'Settings']);
+    await expect(app.getByRole('tab')).toHaveText([
+      'General',
+      'Authentication Providers',
+      'Feature Flags',
+    ]);
+    await expect(app.getByText('grace@example.com')).toBeVisible();
+    await expect(app.getByText('User Entity:')).toBeVisible();
+
+    // The teams of the identity are links to the catalog.
+    await app.getByRole('link', { name: 'Team Backend' }).click();
+    await expect(entityTitle(app)).toHaveText('Team Backend');
+    await expect(app.getByText('The team for services and data.')).toBeVisible();
+  });
+
+  test('the theme of the settings is the theme of the blog too', async ({ page }) => {
+    const app = await open(page);
+    await expect(page.locator('html')).not.toHaveClass(darkBlog);
+    await expect(stored(page, 'theme')).toHaveText('nothing');
+
+    await app.getByTitle('Select Dark').click();
+    await expect(page.locator('body')).toHaveAttribute('data-theme-mode', 'dark');
+    await expect(page.locator('html')).toHaveClass(darkBlog);
+    await expect(stored(page, 'theme')).toHaveText('dark');
+    await expect(page.getByRole('button', { name: 'Switch to light theme' })).toBeVisible();
+
+    // The toggle of the blog changes the portal, as before.
+    await page.getByRole('button', { name: 'Switch to light theme' }).click();
+    await expect(page.locator('html')).not.toHaveClass(darkBlog);
+    await expect(page.locator('body')).toHaveAttribute('data-theme-mode', 'light');
+    await expect(stored(page, 'theme')).toHaveText('light');
+
+    // Without a choice the system decides. The browser of the tests has a light one.
+    await app.getByTitle('Select Dark').click();
+    await expect(page.locator('html')).toHaveClass(darkBlog);
+    await app.getByTitle('Select Auto Theme').click();
+    await expect(page.locator('html')).not.toHaveClass(darkBlog);
+    await expect(stored(page, 'theme')).toHaveText('nothing');
+  });
+
+  test('a second language changes the texts that have a translation', async ({ page }) => {
+    const app = await open(page);
+
+    await app.getByRole('button', { name: 'English' }).click();
+    await expect(page.getByRole('option')).toHaveText(['English', 'Deutsch']);
+    await page.getByRole('option', { name: 'Deutsch' }).click();
+
+    await expect(app.getByText('Darstellung')).toBeVisible();
+    await expect(app.getByText('Backstage-Identität')).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Dunkel' })).toBeVisible();
+    await expect(stored(page, 'language')).toHaveText('de');
+    // The navigation and the tabs have no translation in this portal.
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Releases', 'Settings']);
+    await expect(app.getByRole('tab', { name: 'General' })).toBeVisible();
+  });
+
+  test('another browser has none of the settings', async ({ page }) => {
+    const app = await open(page);
+    await app.getByTitle('Select Dark').click();
+    await app.getByRole('button', { name: 'English' }).click();
+    await page.getByRole('option', { name: 'Deutsch' }).click();
+    await expect(app.getByText('Darstellung')).toBeVisible();
+    await expect(page.locator('html')).toHaveClass(darkBlog);
+
+    await page.getByRole('button', { name: 'Open the portal in another browser' }).click();
+
+    await expect(app.getByText('Appearance')).toBeVisible();
+    await expect(page.locator('html')).not.toHaveClass(darkBlog);
+    await expect(page.locator('body')).toHaveAttribute('data-theme-mode', 'light');
+    await expect(stored(page, 'theme')).toHaveText('nothing');
+    // The portal starts with its first language, and stores it.
+    await expect(stored(page, 'language')).toHaveText('en');
+    // The person is the same: the sign-in is not a setting of the browser.
+    await expect(app.getByText('grace@example.com')).toBeVisible();
+  });
+
+  test('an account at a provider is connected and disconnected', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('tab', { name: 'Authentication Providers' }).click();
+
+    await expect(app.getByText('Available Providers')).toBeVisible();
+    await expect(
+      app.getByText('Provides authentication towards GitHub APIs and identities'),
+    ).toBeVisible();
+    await expect(app.getByText('grace-h')).toHaveCount(0);
+
+    await app.getByRole('button', { name: 'Sign in' }).click();
+    await expect(app.getByText('grace-h', { exact: true })).toBeVisible();
+    await expect(app.getByText('grace-h@users.noreply.github.example')).toBeVisible();
+
+    await app.getByRole('button', { name: 'Sign out' }).click();
+    await expect(app.getByText('grace-h', { exact: true })).toHaveCount(0);
+    await expect(app.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    // The person is still signed in to the portal.
+    await app.getByRole('tab', { name: 'General' }).click();
+    await expect(app.getByText('grace@example.com')).toBeVisible();
+  });
+
+  test('the feature flags of the plugins are on the third tab', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('tab', { name: 'Feature Flags' }).click();
+
+    await expect(app.getByText('release-details', { exact: true })).toBeVisible();
+    await expect(app.getByText('release-calendar', { exact: true })).toBeVisible();
+  });
+
+  test('a sign-out shows the sign-in page, on the same page of the blog', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('button', { name: 'more' }).click();
+    await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+
+    await expect(app.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+    await expect(app.getByText('grace@example.com')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/blog\/user-settings\/$/);
+
+    await app.getByRole('button', { name: 'Sign in as Grace' }).click();
+    await expect(app.getByText('grace@example.com')).toBeVisible();
+  });
+});

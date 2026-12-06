@@ -39,6 +39,7 @@ export const sections: Section[] = [
       'feature-flags',
       'api-docs',
       'kubernetes',
+      'user-settings',
     ],
   },
   {

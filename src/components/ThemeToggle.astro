@@ -44,6 +44,7 @@
   const root = document.documentElement;
   const button = document.getElementById('theme-toggle')!;
   const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const systemTheme = () => (systemDark.matches ? 'dark' : 'light');
 
   function apply(dark: boolean) {
     root.classList.toggle('dark', dark);
@@ -61,6 +62,12 @@
     } catch {
       // The storage is not available, the choice only lasts for this page.
     }
+  });
+
+  // Another tab of the blog, or the settings page of an embedded Backstage app, changed the
+  // stored theme. Without a stored theme the system decides again.
+  window.addEventListener('storage', (event) => {
+    if (event.key === THEME_STORAGE_KEY) apply((readStoredTheme() ?? systemTheme()) === 'dark');
   });
 
   // Follow the system preference until the reader made an explicit choice.

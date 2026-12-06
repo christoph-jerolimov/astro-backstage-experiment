@@ -34,7 +34,8 @@ blocks are highlighted with the two Shiki themes from `src/code-themes.ts`.
 
 The embedded Backstage apps use the light or dark theme of Backstage to match. Backstage
 stores its theme under the same `localStorage` key (`theme`) and with the same values as
-the blog, and the theme toggle tells the apps on the page about a change.
+the blog, and the theme toggle tells the apps on the page about a change. The toggle also
+follows a change of this key: from another tab, or from the settings page of an embedded app.
 
 ## Screenshot tests
 
@@ -373,6 +374,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | providers and consumers, read from YAML files                |
 | `kubernetes`                | KubernetesIntroApp                   | The Kubernetes plugin with two mock clusters: pods, logs,    |
 |                             |                                      | a release that crashes and a cluster that does not answer    |
+| `user-settings`             | SettingsIntroApp                     | The settings page for a signed-in user: theme, a second      |
+|                             |                                      | language, a GitHub account, and what the browser stored      |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -440,6 +443,17 @@ The portal of `kubernetes` has the real Kubernetes plugin (`@backstage/plugin-ku
 module replaces its API with `src/backstage/kubernetes-intro/fakeKubernetesApi.ts`, which answers
 with the objects of `clusterData.ts`: deployments, replica sets, pods, services and an
 autoscaler, as the Kubernetes backend sends them. The logs of a pod are text of that file too.
+
+The portal of `user-settings` has the real user settings plugin, with a person who is signed
+in (`settingsSignIn.tsx`), German texts for the plugin (`germanSettings.ts`) and a GitHub auth
+API that connects an account without GitHub (`fakeGithubAuth.ts`). Its sign-out never ends: a
+Backstage app loads its start page after a sign-out, and that would be the start page of the
+blog. The app is started again with its sign-in page.
+
+A theme that is chosen on the settings page of an app is the theme of the blog too.
+`src/backstage/embedded/blogThemeSyncModule.tsx` sends a `storage` event for the key `theme`
+after such a change, and the theme toggle of the blog follows these events. The apps of
+`user-settings` and `feature-flags` have this module.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
