@@ -380,7 +380,12 @@ test.describe('IconBundleBlueprint', () => {
 
     await navigate(app, 'All icons');
     const icons = app.getByRole('list', { name: 'Icons' }).getByRole('listitem');
-    await expect(app.getByRole('status')).toHaveText(`The app has ${await icons.count()} icons.`);
+    // The list has as many icons as the text above it says. The text is there first: the
+    // list is counted when the page has rendered, and not right after the click.
+    const status = app.getByRole('status');
+    await expect(status).toHaveText(/^The app has [1-9]\d* icons\.$/);
+    const [count] = (await status.innerText()).match(/\d+/) ?? [];
+    await expect(icons).toHaveCount(Number(count));
     for (const key of ['team:design', 'team:platform', 'team:data', 'kind:api', 'kind:component']) {
       await expect(icons.filter({ hasText: new RegExp(`^${key}$`) }).locator('svg')).toHaveCount(1);
     }
