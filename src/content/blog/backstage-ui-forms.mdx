@@ -1,0 +1,96 @@
+---
+title: 'Backstage UI: buttons and form fields'
+description: Live examples of the buttons and form fields of Backstage UI, each with its source. Buttons, toggle buttons, text fields, a search field, selects, checkboxes, radio buttons, a switch, sliders and a date picker.
+pubDate: 2026-12-16T09:30:00Z
+tags: [backstage, ui, developers]
+---
+
+import UiExample from '../../backstage/ui/UiExample.astro';
+
+This is the second post about the components of Backstage UI. The first one has
+[text, layout and cards](../backstage-ui-layout/), and says what a component needs to work.
+This one has everything that a reader presses, types into or chooses from.
+
+All examples are live, and their source is below each of them.
+
+## Button
+
+A `Button` has three variants: `primary` for the main action, `secondary` and `tertiary`
+for the others. `destructive` is for an action that deletes something.
+
+<UiExample name="Button" />
+
+## ButtonIcon and ButtonLink
+
+`ButtonIcon` is a button with only an icon. `ButtonLink` looks like a button and is a
+link, for an action that leads to another page.
+
+<UiExample name="ButtonIcon" />
+
+## ToggleButton
+
+A `ToggleButton` stays pressed. A `ToggleButtonGroup` holds several of them, and decides
+whether one or many can be pressed at the same time.
+
+<UiExample name="ToggleButton" />
+
+## Text fields
+
+`TextField`, `PasswordField`, `NumberField` and `TextAreaField` share their props: a
+`label`, a `secondaryLabel` next to it, and a `description` below. The password field has
+a button that shows the value, and the number field has buttons to count.
+
+<UiExample name="TextField" />
+
+## SearchField
+
+A `SearchField` is a text field for a search, with an icon and a button that clears it.
+
+<UiExample name="SearchField" />
+
+## Select
+
+A `Select` takes its `options` as a list of `id` and `label`. With
+`selectionMode="multiple"` the value is a list, and `searchable` adds a field that filters
+the options.
+
+<UiExample name="Select" />
+
+## Checkbox, Radio and Switch
+
+A `CheckboxGroup` and a `RadioGroup` hold the value for their children, and have a label
+like the other fields. A `Switch` is for a setting that is on or off right away.
+
+<UiExample name="Choices" />
+
+## Slider
+
+A `Slider` is for a number in a range. With a list of two numbers as its value, it has two
+handles.
+
+<UiExample name="Slider" />
+
+## DatePicker
+
+A `DatePicker` has a field with a part for the day, the month and the year, and a calendar.
+The order of the parts follows the language of the browser.
+
+<UiExample name="DatePicker" />
+
+## Things to know
+
+- The components are made with React Aria, and so are the names of their props:
+  `onPress` and not `onClick`, `isDisabled`, `isRequired`, `isSelected`. A press is a
+  click, a tap, or the Enter or Space key.
+- A field has a value in two ways: `value` and `onChange` when your component keeps the
+  value, or `defaultValue` when the field keeps it.
+- A field without a visible label needs an `aria-label`, like the search field and the
+  icon buttons here.
+- `validate` returns the message for a value that is not valid, or nothing. The field
+  shows the message when the reader leaves it, and marks itself as invalid.
+- The value of a date picker is a date of `@internationalized/date`: a day without a time
+  and a time zone. `parseDate('2026-12-24')` makes one.
+- The lists of a select and the calendar of a date picker are rendered at the end of the
+  `body`, above everything else. They have the theme, because an app sets it on the `body`.
+- There is also a `Combobox`, a text field with a list of suggestions, and a
+  `DateRangePicker` for two dates.

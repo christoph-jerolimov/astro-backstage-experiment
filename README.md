@@ -322,9 +322,10 @@ component and the source of the file below it.
 `UiExampleView.tsx` gives the example what an app would give it: the stylesheet of Backstage
 UI, and the attribute `data-theme-mode`, which follows the theme of the blog.
 
-| Post                  | Examples                                            |
-| :-------------------- | :-------------------------------------------------- |
-| `backstage-ui-layout` | Text, Link, Flex, Grid, Box, Card, Avatar, Skeleton |
+| Post                  | Examples                                                                                      |
+| :-------------------- | :-------------------------------------------------------------------------------------------- |
+| `backstage-ui-layout` | Text, Link, Flex, Grid, Box, Card, Avatar, Skeleton                                           |
+| `backstage-ui-forms`  | Button, ButtonIcon, ToggleButton, TextField, SearchField, Select, Choices, Slider, DatePicker |
 
 ## CI and publishing
 

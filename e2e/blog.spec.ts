@@ -13,14 +13,14 @@ test.describe('home page', () => {
     const latest = page.locator('main > ul').getByRole('heading', { level: 2 });
     await expect(latest).toHaveText([
       'Backstage UI: layout, text and cards',
+      'Backstage UI: buttons and form fields',
       'Routes and sub-routes: how pages and sub-pages navigate',
-      'Routes in a tab of the catalog: entity contents and their sub-routes',
     ]);
 
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Translated titles: pages, sub-pages and entity tabs in the language of the reader',
+      'Routes in a tab of the catalog: entity contents and their sub-routes',
     );
 
     // The 13 posts are the newest, in the order of their dates.
