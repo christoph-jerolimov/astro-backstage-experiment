@@ -1,0 +1,14 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-api
+  title: Shop API
+  description: Products, carts and orders.
+  annotations:
+    # The Kubernetes plugin shows all objects of the clusters that have this label.
+    backstage.io/kubernetes-id: shop-api
+spec:
+  type: service
+  lifecycle: production
+  owner: team-backend
+  system: shop

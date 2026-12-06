@@ -1,0 +1,130 @@
+---
+title: 'Kubernetes: the pods of your service, in the portal'
+description: The Kubernetes plugin adds a tab to a service with its pods on every cluster. It shows what runs, what crashes and why, without a command line.
+pubDate: 2026-12-17T03:30:00Z
+tags: [backstage, getting-started, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import KubernetesIntroApp from '../../backstage/kubernetes-intro/KubernetesIntroApp.astro';
+import shopApiYaml from '../../backstage/kubernetes-intro/catalog/shop-api.yaml?raw';
+import deploymentYaml from '../../backstage/kubernetes-intro/catalog/deployment.yaml?raw';
+
+Is the new version of my service live? On which cluster? Why does it not start? The answers
+are in Kubernetes, and the usual way to them is a command line, with access to every
+cluster and the names of the namespaces in your head.
+
+The **Kubernetes plugin** puts the answers on the page of the service. It adds a tab
+**Kubernetes** with the pods of this service on all clusters of the company. It is made
+for the developers of a service, not for the people who run the clusters: it shows one
+service, not a whole cluster.
+
+This portal has a service with pods on two clusters. The clusters are not real, their data
+is made in your browser. The buttons above the portal choose what happens on them:
+
+<AppFrame>
+  <KubernetesIntroApp />
+</AppFrame>
+
+Things to try:
+
+- Click **Production**, and then the row of the deployment **shop-api**. A table shows the
+  three pods with their state, their restarts and how much CPU and memory they use.
+- Click the name of a pod. A panel opens with its containers. **Logs** shows what the
+  container wrote, and the switch **YAML** shows the object as Kubernetes has it.
+- Choose **A release crashes**. A table **Error Reporting** appears above the clusters,
+  and the cluster **Staging** has one pod with errors. Open the pod in the cluster
+  Staging and click **Help**: the portal explains the error and shows the logs of the
+  crash.
+- Choose **A cluster does not answer**. The portal shows a warning, and still shows the
+  cluster that answers.
+- Open the catalog and then the **Shop frontend**. It has no tab Kubernetes.
+
+## How the portal finds the pods
+
+A cluster has thousands of objects. The portal needs to know which of them belong to the
+Shop API. The link has two ends. The entity in the catalog has an annotation:
+
+<Code code={shopApiYaml} lang="yaml" themes={codeThemes} />
+
+And the objects in Kubernetes have a label with the same name and the same value:
+
+<Code code={deploymentYaml} lang="yaml" themes={codeThemes} />
+
+The portal asks every cluster for the objects with this label. The label has to be on
+every object that the tab should show: on the deployment, on the pods that it creates
+(this is the second label in the file), on the service and so on.
+
+A service that already has good labels can keep them. The annotation
+`backstage.io/kubernetes-label-selector` takes a selector of Kubernetes, like
+`app=shop-api,tier=backend`, and no object needs a new label.
+
+An entity without one of the two annotations has no tab. That is why the website of this
+portal has none. See the post about [the Software Catalog](../software-catalog/) for the
+file of an entity.
+
+## What the tab shows
+
+| Level          | What you see                                                        |
+| :------------- | :------------------------------------------------------------------ |
+| The cluster    | The number of pods, and how many of them have errors                |
+| The deployment | Its pods, and the limits of the autoscaler if it has one            |
+| The pod        | The phase, the state of the containers, restarts, CPU and memory    |
+| The container  | The image, the start time, health checks, logs                      |
+| Other objects  | Services, ingresses, config maps, cron jobs and more, if they exist |
+| Every object   | The panel with details, and the YAML as the cluster has it          |
+
+The image of a container answers the first question of this post. On production the pods
+run `shop-api:1.8.0`. In the state **A release crashes**, staging has two pods with 1.8.0
+and one with 1.9.0. Kubernetes started one pod of the new version and keeps the old ones
+until the new one is ready. It never gets ready, so the old version still answers all
+requests.
+
+The tab asks the clusters again every ten seconds. You don't need to reload the page to
+see a pod start.
+
+## When something is wrong
+
+The plugin does not only show the objects, it reads them. It knows the usual ways in which
+a pod fails, and lists them in **Error Reporting** before you open a cluster:
+
+| What Kubernetes says | What it means                                            |
+| :------------------- | :------------------------------------------------------- |
+| `CrashLoopBackOff`   | The container starts and ends, again and again           |
+| `ImagePullBackOff`   | The image does not exist, or the cluster may not read it |
+| `OOMKilled`          | The container wanted more memory than its limit          |
+| A failed readiness   | The container runs, and does not answer its health check |
+| Many restarts        | The container ended and was started again                |
+| Autoscaler at max    | The service has as many pods as the autoscaler allows    |
+
+The button **Help** of an error explains the cause in a sentence and names a next step.
+For a crash, the next step is in the same window: the logs of the container before it
+ended. In this portal, the logs say that a setting is missing. That is a typical reason
+for a release that works on a laptop and crashes on a cluster.
+
+## Things to know
+
+- **The portal reads, it does not change.** You can't change a deployment or scale it
+  here. An administrator can switch on a button that deletes a pod (Kubernetes starts a
+  new one), and a terminal for a container. Both are off by default.
+- **Somebody has to connect the clusters.** The administrators of the portal tell the
+  Kubernetes backend which clusters exist and how to reach them. A cluster that the
+  backend does not know does not exist for the portal.
+- **Whose access is it?** That depends on the setup. Often the backend has one account for
+  a cluster, and everybody sees the same. A company can also use your own login for the
+  cluster. Then you see in the portal what you may see with the command line.
+- **The portal can limit who sees the tab.** With [permissions](../permissions-for-users/), the
+  tab shows a message **Permission required** to the people who may not read clusters.
+- **A cluster with a problem does not hide the others.** Open the warning to see which
+  cluster did not answer, and what the error was.
+- **CPU and memory need a metrics server.** Without one in the cluster, the columns show
+  **unknown**. A pod that just started has no numbers yet.
+- **It is not the monitoring.** The tab shows the state of now. For a graph of the last
+  week or an alert at night, you still need the tools for that.
+
+## The series
+
+This post belongs to the series for people who are new to Backstage. It starts with
+[What is Backstage?](../what-is-backstage/).

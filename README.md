@@ -371,6 +371,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | and a panel with what the browser stored for them            |
 | `api-docs`                  | ApiDocsIntroApp                      | The API docs plugin with an OpenAPI and a gRPC API, their    |
 |                             |                                      | providers and consumers, read from YAML files                |
+| `kubernetes`                | KubernetesIntroApp                   | The Kubernetes plugin with two mock clusters: pods, logs,    |
+|                             |                                      | a release that crashes and a cluster that does not answer    |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -433,6 +435,11 @@ another browser" removes only the flags of this post.
 The portal of `api-docs` has the real API docs plugin (`@backstage/plugin-api-docs`). Its catalog
 is `src/backstage/api-docs-intro/apiCatalog.ts`: three YAML files of the post, and the website,
 the system and the teams of the portal.
+
+The portal of `kubernetes` has the real Kubernetes plugin (`@backstage/plugin-kubernetes`). A
+module replaces its API with `src/backstage/kubernetes-intro/fakeKubernetesApi.ts`, which answers
+with the objects of `clusterData.ts`: deployments, replica sets, pods, services and an
+autoscaler, as the Kubernetes backend sends them. The logs of a pod are text of that file too.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores

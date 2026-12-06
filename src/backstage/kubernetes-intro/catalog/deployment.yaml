@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api
+  namespace: shop
+  labels:
+    app: shop-api
+    # The same value as the annotation of the entity.
+    backstage.io/kubernetes-id: shop-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop-api
+  template:
+    metadata:
+      labels:
+        app: shop-api
+        # The pods need the label too.
+        backstage.io/kubernetes-id: shop-api
+    spec:
+      containers:
+        - name: shop-api
+          image: registry.example.com/shop-api:1.8.0
+          ports:
+            - containerPort: 8080
