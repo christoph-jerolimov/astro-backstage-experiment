@@ -431,10 +431,12 @@ what a team owns needs such a filter.
 These posts are about a task of a plugin developer, not about one blueprint. Their tests are
 in `e2e/guides.spec.ts`.
 
-| Post            | Apps           | What they show                                              |
-| :-------------- | :------------- | :---------------------------------------------------------- |
-| `user-identity` | IdentityDevApp | A plugin that asks the identity API for the user, lists the |
-|                 |                | owned components, and calls its backend with the fetch API  |
+| Post                | Apps           | What they show                                              |
+| :------------------ | :------------- | :---------------------------------------------------------- |
+| `user-identity`     | IdentityDevApp | A plugin that asks the identity API for the user, lists the |
+|                     |                | owned components, and calls its backend with the fetch API  |
+| `changing-a-plugin` | OverridesApp   | A plugin and six ways to change it from outside: config, a  |
+|                     |                | translation, a component, an API and two kinds of overrides |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -442,6 +444,10 @@ with `createFetchApi` of `@backstage/core-app-api` and the two middlewares of th
 one. Its last function is `createFakeBackend` of `fakeBackend.ts` in place of the network: a
 backend with one route that reads the user from the token. The token has the shape of a
 Backstage token, and no signature.
+
+The plugin of `changing-a-plugin` is `src/backstage/overrides/statusPlugin.tsx`. Every way to
+change it is a file of its own there (`withConfig.ts`, `withTranslation.ts`, …), and the post
+shows these files. The app installs the ones whose checkbox is on.
 
 ## CI and publishing
 
