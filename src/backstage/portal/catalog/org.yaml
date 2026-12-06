@@ -1,0 +1,55 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team-web
+  title: Team Web
+  description: The team for everything in the browser.
+spec:
+  type: team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team-backend
+  title: Team Backend
+  description: The team for services and data.
+spec:
+  type: team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: ada
+  title: Ada
+spec:
+  profile:
+    displayName: Ada
+    email: ada@example.com
+  memberOf:
+    - team-web
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: grace
+  title: Grace
+spec:
+  profile:
+    displayName: Grace
+    email: grace@example.com
+  memberOf:
+    - team-backend
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: linus
+  title: Linus
+spec:
+  profile:
+    displayName: Linus
+    email: linus@example.com
+  memberOf:
+    - team-backend

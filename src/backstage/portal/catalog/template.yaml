@@ -1,0 +1,76 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: new-service
+  title: New service
+  description: A service with a repository, a pipeline and an entry in the catalog.
+  tags:
+    - recommended
+spec:
+  type: service
+  owner: team-backend
+  parameters:
+    - title: About the service
+      required:
+        - name
+        - owner
+      properties:
+        name:
+          title: Name
+          type: string
+          description: The name of the repository and of the component.
+          pattern: ^[a-z][a-z0-9-]*$
+        description:
+          title: Description
+          type: string
+        owner:
+          title: Owner
+          type: string
+          enum:
+            - team-web
+            - team-backend
+          default: team-backend
+    - title: How it runs
+      properties:
+        language:
+          title: Language
+          type: string
+          enum:
+            - Go
+            - Java
+            - TypeScript
+          default: Go
+        database:
+          title: With a database
+          type: boolean
+          default: false
+  steps:
+    - id: fetch
+      name: Copy the skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          language: ${{ parameters.language }}
+          database: ${{ parameters.database }}
+    - id: publish
+      name: Create the repository
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=example&repo=${{ parameters.name }}
+        description: ${{ parameters.description }}
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: https://github.com/example/${{ parameters.name }}/blob/main
+        catalogInfoPath: /catalog-info.yaml
+  output:
+    links:
+      - title: Repository
+        url: https://github.com/example/${{ parameters.name }}
+      - title: Open in the catalog
+        url: https://backstage.example.com/catalog/default/component/${{ parameters.name }}

@@ -12,15 +12,15 @@ test.describe('home page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Latest posts' })).toBeVisible();
     const latest = page.locator('main > ul').getByRole('heading', { level: 2 });
     await expect(latest).toHaveText([
+      'What is Backstage?',
       'Backstage UI: layout, text and cards',
       'Backstage UI: buttons and form fields',
-      'Backstage UI: tables, tabs, menus and dialogs',
     ]);
 
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Routes and sub-routes: how pages and sub-pages navigate',
+      'Backstage UI: tables, tabs, menus and dialogs',
     );
 
     // The 13 posts are the newest, in the order of their dates.
@@ -33,8 +33,8 @@ test.describe('home page', () => {
 
   test('opens a post from the large ones and from the list', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: /^December 16, 2026\s*Backstage UI: buttons/ }).click();
-    await expect(page).toHaveURL(/\/blog\/backstage-ui-forms\/$/);
+    await page.getByRole('link', { name: /^December 17, 2026\s*What is Backstage/ }).click();
+    await expect(page).toHaveURL(/\/blog\/what-is-backstage\/$/);
 
     await page.goto('/');
     await page.getByRole('link', { name: /^The app visualizer/ }).click();
@@ -60,7 +60,7 @@ test.describe('blog page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     const titles = page.getByRole('heading', { level: 2 });
     await expect(titles).toHaveCount(allPosts.length);
-    await expect(titles.first()).toHaveText('Backstage UI: layout, text and cards');
+    await expect(titles.first()).toHaveText('What is Backstage?');
     await expect(titles.last()).toHaveText('Hello, world!');
 
     const dates = await page
@@ -190,7 +190,7 @@ test.describe('post', () => {
 
     await expect(around(page).getByRole('link', { name: /Next/ })).toHaveAttribute(
       'href',
-      /\/blog\/extension-blueprints\/$/,
+      /\/blog\/what-is-backstage\/$/,
     );
 
     // The last post has no post after it.

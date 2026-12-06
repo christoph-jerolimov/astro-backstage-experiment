@@ -1,4 +1,5 @@
 import { InMemoryCatalogClient } from '@backstage/catalog-client/testUtils';
+import type { Entity } from '@backstage/catalog-model';
 import {
   ApiBlueprint,
   coreApis,
@@ -19,7 +20,12 @@ import type { TemplateEntity } from './templateEntity';
  * finds its templates in the catalog, they are entities. It asks the scaffolder backend for
  * the form of a template and to run it. Two modules replace the two APIs.
  */
-export function inMemoryScaffolder(templates: TemplateEntity[]): FrontendFeature[] {
+export function inMemoryScaffolder(
+  templates: TemplateEntity[],
+  // The other entities of the catalog. A template that is among them is not added again.
+  catalog: Entity[] = entities,
+): FrontendFeature[] {
+  const all = [...catalog.filter((entity) => entity.kind !== 'Template'), ...templates];
   return [
     catalogPlugin,
     createFrontendModule({
@@ -30,7 +36,7 @@ export function inMemoryScaffolder(templates: TemplateEntity[]): FrontendFeature
             defineParams({
               api: catalogApiRef,
               deps: {},
-              factory: () => new InMemoryCatalogClient({ entities: [...entities, ...templates] }),
+              factory: () => new InMemoryCatalogClient({ entities: all }),
             }),
         }),
       ],
