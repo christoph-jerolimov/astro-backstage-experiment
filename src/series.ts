@@ -128,7 +128,7 @@ export const sections: Section[] = [
   },
   {
     title: 'Backstage UI',
-    posts: ['backstage-ui-layout'],
+    posts: ['backstage-ui-layout', 'backstage-ui-forms'],
   },
 ];
 
