@@ -144,7 +144,7 @@ export const sections: Section[] = [
   },
   {
     title: 'Guides for plugin developers',
-    posts: ['user-identity'],
+    posts: ['user-identity', 'changing-a-plugin'],
   },
   {
     title: 'Backstage UI',

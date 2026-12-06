@@ -110,3 +110,134 @@ test.describe('user identity', () => {
     await expect(card(app)).toContainText('Another team owns this.');
   });
 });
+
+test.describe('changing a plugin', () => {
+  const title = 'App with a changed plugin';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/changing-a-plugin/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(navigation(app)).toBeVisible();
+    return app;
+  }
+
+  const navigation = (app: Locator) => app.getByRole('navigation', { name: 'App navigation' });
+  const way = (page: Page, name: string) =>
+    page.getByRole('checkbox', { name: new RegExp(`^${name}:`) });
+  const services = (app: Locator) =>
+    app.getByRole('list', { name: 'Services' }).getByRole('listitem');
+  const headline = (app: Locator) => app.getByRole('heading', { level: 2 });
+  const notice = (app: Locator) => app.getByText('Maintenance on Saturday from 8 to 10.');
+
+  /** The plugin as its authors made it. Every test changes one of these. */
+  async function expectOriginal(
+    app: Locator,
+    changed: 'title' | 'headline' | 'services' | 'notice' | 'none',
+  ) {
+    if (changed !== 'title') {
+      await expect(navigation(app).getByRole('link')).toHaveText(['Status']);
+    }
+    if (changed !== 'headline') {
+      await expect(headline(app)).toHaveText('Status of the services');
+    }
+    if (changed !== 'services') {
+      await expect(services(app)).toHaveText(['apiup', 'websiteslow', 'workerdown']);
+      await expect(app.getByRole('status')).toHaveText('Services with problems: 2');
+    }
+    if (changed !== 'notice') {
+      await expect(notice(app)).toHaveCount(0);
+    }
+  }
+
+  test('the plugin is as its authors made it without a change', async ({ page }) => {
+    const app = await open(page);
+
+    await expectOriginal(app, 'none');
+    await expect(page.getByLabel('app-config.yaml')).toHaveCount(0);
+  });
+
+  test('the config sets the title and the path of the page', async ({ page }) => {
+    const app = await open(page);
+    await way(page, 'Config').check();
+
+    await expect(navigation(app).getByRole('link')).toHaveText(['Health']);
+    await expect(navigation(app).getByRole('link')).toHaveAttribute('href', '/health');
+    await expect(page.getByLabel('app-config.yaml')).toContainText('title: Health');
+    await expectOriginal(app, 'title');
+  });
+
+  test('a translation replaces one text', async ({ page }) => {
+    const app = await open(page);
+    await way(page, 'Translation').check();
+
+    await expect(headline(app)).toHaveText('How the shop is doing');
+    // The other text of the plugin stays.
+    await expectOriginal(app, 'headline');
+  });
+
+  test('a swappable component shows the states in another way', async ({ page }) => {
+    const app = await open(page);
+    await way(page, 'Component').check();
+
+    await expect(services(app)).toHaveText(['apiworks', 'websiteis slow', 'workeris broken']);
+    await expect(navigation(app).getByRole('link')).toHaveText(['Status']);
+    await expect(headline(app)).toHaveText('Status of the services');
+  });
+
+  test('another API gives the page other services', async ({ page }) => {
+    const app = await open(page);
+    await way(page, 'API').check();
+
+    await expect(services(app)).toHaveText([
+      'shop-apiup',
+      'shop-frontendup',
+      'invoice-workerslow',
+      'orders-dbup',
+    ]);
+    await expect(app.getByRole('status')).toHaveText('Services with problems: 1');
+    await expectOriginal(app, 'services');
+  });
+
+  test('an override of the page adds a notice and keeps the page', async ({ page }) => {
+    const app = await open(page);
+    await way(page, 'Extension').check();
+
+    await expect(notice(app)).toBeVisible();
+    await expect(navigation(app).getByRole('link')).toHaveAttribute('href', '/status');
+    await expectOriginal(app, 'notice');
+  });
+
+  test('an override of the plugin changes its title', async ({ page }) => {
+    const app = await open(page);
+    await way(page, 'Plugin').check();
+
+    await expect(navigation(app).getByRole('link')).toHaveText(['Shop health']);
+    await expectOriginal(app, 'title');
+  });
+
+  test('all ways work together, and the config has the last word', async ({ page }) => {
+    const app = await open(page);
+    for (const name of ['Plugin', 'Extension', 'API', 'Component', 'Translation']) {
+      await way(page, name).check();
+    }
+    await expect(navigation(app).getByRole('link')).toHaveText(['Shop health']);
+
+    await way(page, 'Config').check();
+    // The title of the config wins over the title of the plugin override.
+    await expect(navigation(app).getByRole('link')).toHaveText(['Health']);
+    await expect(notice(app)).toBeVisible();
+    await expect(headline(app)).toHaveText('How the shop is doing');
+    await expect(services(app)).toHaveText([
+      'shop-apiworks',
+      'shop-frontendworks',
+      'invoice-workeris slow',
+      'orders-dbworks',
+    ]);
+
+    // Without a way, the plugin is the original again.
+    for (const name of ['Plugin', 'Extension', 'API', 'Component', 'Translation', 'Config']) {
+      await way(page, name).uncheck();
+    }
+    await expectOriginal(app, 'none');
+  });
+});
