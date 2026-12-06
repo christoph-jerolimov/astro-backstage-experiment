@@ -345,20 +345,22 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 - `portalFeatures.ts` has the plugins of the portal, the modules that replace their APIs,
   and the entries for `app.extensions`.
 
-| Post                        | Apps                                 | What they show                                              |
-| :-------------------------- | :----------------------------------- | :---------------------------------------------------------- |
-| `what-is-backstage`         | PortalApp                            | A portal with a home page, a catalog, templates and search  |
-| `how-backstage-works`       | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend   |
-| `software-catalog`          | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and  |
-|                             |                                      | an editor for a `catalog-info.yaml` that the catalog reads  |
-| `backstage-search`          | SearchIntroApp                       | A search over entities, documentation and an FAQ, with the  |
-|                             |                                      | collators and the documents of the index above the app      |
-| `home-page`                 | HomeIntroApp, HomeLayoutsApp         | A home page with widgets, visits and an edit mode, with the |
-|                             |                                      | storage of the user below it, and three default layouts     |
-| `software-templates`        | TemplatesIntroApp, TemplateFormApp   | A template that makes a repository and a component, and an  |
-|                             |                                      | editor for the parameters of a template with a live form    |
-| `notifications-and-signals` | NotificationsIntroApp, SignalsApp    | The notifications page with backend plugins that send to    |
-|                             |                                      | users, owners and everyone, and a plugin that hears signals |
+| Post                        | Apps                                 | What they show                                               |
+| :-------------------------- | :----------------------------------- | :----------------------------------------------------------- |
+| `what-is-backstage`         | PortalApp                            | A portal with a home page, a catalog, templates and search   |
+| `how-backstage-works`       | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend    |
+| `software-catalog`          | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and   |
+|                             |                                      | an editor for a `catalog-info.yaml` that the catalog reads   |
+| `backstage-search`          | SearchIntroApp                       | A search over entities, documentation and an FAQ, with the   |
+|                             |                                      | collators and the documents of the index above the app       |
+| `home-page`                 | HomeIntroApp, HomeLayoutsApp         | A home page with widgets, visits and an edit mode, with the  |
+|                             |                                      | storage of the user below it, and three default layouts      |
+| `software-templates`        | TemplatesIntroApp, TemplateFormApp   | A template that makes a repository and a component, and an   |
+|                             |                                      | editor for the parameters of a template with a live form     |
+| `notifications-and-signals` | NotificationsIntroApp, SignalsApp    | The notifications page with backend plugins that send to     |
+|                             |                                      | users, owners and everyone, and a plugin that hears signals  |
+| `techdocs`                  | TechDocsIntroApp, TechDocsEditorApp  | The reader of TechDocs with documentation that is built from |
+|                             |                                      | Markdown files, and an editor for these files with a build   |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -386,6 +388,13 @@ it finds the users of a recipient in the catalog of the app, as the real backend
 the notifications of the guest, and is the notifications API of the app. `BrowserSignals.ts`
 is the signal API: a channel is a list of listeners in the page. The first two notifications
 get their dates when the page loads, so their age in the list is always the same.
+
+The documentation of `techdocs` is built in the browser. The post shows the files of a
+repository (`src/backstage/techdocs-intro/shop-api`), and `buildDocs.ts` does in small what
+MkDocs does with them: it reads the name and the navigation from `mkdocs.yml`, renders every
+Markdown file with micromark, links the pages, and cuts them into sections for the search.
+`techDocsWith` in `src/backstage/techdocs/inMemoryTechDocs.ts` gives such pages to the
+TechDocs plugin in place of a backend.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores

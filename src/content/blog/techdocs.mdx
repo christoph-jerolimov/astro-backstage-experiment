@@ -1,0 +1,180 @@
+---
+title: 'TechDocs: documentation next to the code'
+description: TechDocs builds documentation from Markdown files in the repository of a service, and shows it in the portal, on the page of the service.
+pubDate: 2026-12-17T06:30:00Z
+tags: [backstage, getting-started, techdocs, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TechDocsEditorApp from '../../backstage/techdocs-intro/TechDocsEditorApp.astro';
+import TechDocsIntroApp from '../../backstage/techdocs-intro/TechDocsIntroApp.astro';
+import indexFile from '../../backstage/techdocs-intro/shop-api/docs/index.md?raw';
+import mkdocsFile from '../../backstage/techdocs-intro/shop-api/mkdocs.yml?raw';
+
+Documentation in a wiki has two problems. Nobody finds the page of a service, and the page
+that somebody finds is two years old. The reason for both is the distance: the text is far
+away from the code that it describes.
+
+**TechDocs** is the part of Backstage for documentation. Its idea is called docs like
+code: the text is Markdown, in the repository of the service, and changes in the same pull
+request as the code. The portal builds pages from it, and shows them where people look for
+the service: in [the catalog](../software-catalog/).
+
+<AppFrame>
+  <TechDocsIntroApp />
+</AppFrame>
+
+- The app starts in the **reader**, with the documentation of the Shop API. The line below
+  the title says which entity it belongs to, and who owns it.
+- The navigation on the left has three pages. The links in the text lead to pages too, and
+  to a heading of a page.
+- **Search docs** searches in this documentation. Try `rollback`.
+- **Docs** in the navigation of the app lists the documentation of all entities.
+- Go to the **Catalog**, open the **Shop API**, and select the tab **TechDocs**. The same
+  pages are on the page of the component.
+- The **Shop frontend** has the tab too. It says that this component has no documentation.
+
+## Three files in the repository
+
+The repository of the Shop API has the code, and these files:
+
+```
+shop-api/
+├── catalog-info.yaml
+├── mkdocs.yml
+└── docs/
+    ├── index.md
+    ├── deploy.md
+    └── runbook.md
+```
+
+The file for the catalog has one more annotation. It says that this entity has
+documentation, and where: `dir:.` is the directory of the file itself.
+
+```yaml
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-api
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+```
+
+`mkdocs.yml` has the name of the documentation and its navigation:
+
+<Code code={mkdocsFile} lang="yaml" themes={codeThemes} />
+
+And the directory `docs` has the pages. This is `index.md`, the first page:
+
+<Code code={indexFile} lang="md" themes={codeThemes} />
+
+The name of the second file is no accident. TechDocs does not render Markdown itself: it
+runs [MkDocs](https://www.mkdocs.org), a tool that many projects use for their
+documentation. The plugin `techdocs-core` in the file brings the theme and the Markdown
+extensions that TechDocs expects.
+
+## Change the files
+
+Here, the files are yours. The button does what a build does, and the reader shows the
+result:
+
+<AppFrame>
+  <TechDocsEditorApp />
+</AppFrame>
+
+- Change the text of `docs/index.md` and build. Markdown has headings, lists, links, code
+  and tables.
+- In `mkdocs.yml`, change a title of the navigation, or the `site_name`.
+- Remove the line of the runbook from the navigation. The build warns: the page is still
+  built, and the navigation has no link to it.
+- Delete all text of `docs/deploy.md`. This deletes the file, and the navigation points to
+  nothing.
+- Write `site_name: [` into `mkdocs.yml`. The build fails, and the reader keeps the pages
+  of the build before.
+
+## From Markdown to the reader
+
+A build has three steps:
+
+| Step         | What happens                                                   |
+| :----------- | :------------------------------------------------------------- |
+| **Prepare**  | Get the files of the repository that the annotation points to  |
+| **Generate** | Run MkDocs. It writes HTML files, and an index for the search  |
+| **Publish**  | Put the files where the TechDocs backend reads them: a storage |
+
+The reader of the app asks the backend for a page, gets the HTML of MkDocs, cleans it, and
+puts it into the page of the portal.
+
+Who runs the three steps is a setting. There are two ways:
+
+- **The backend builds.** When somebody opens a documentation for the first time, or after
+  a change, the backend runs the steps and the reader waits. This is the default, and good
+  for a first try. Nothing else is needed.
+- **The pipeline builds.** The CI of every repository runs the steps after a merge, with
+  the command line tool of TechDocs, and puts the result into a bucket. The backend only
+  reads. This is what the documentation of Backstage recommends for production.
+
+```yaml
+techdocs:
+  builder: 'external' # the pipeline builds. 'local': the backend builds
+  publisher:
+    type: 'awsS3'
+    awsS3:
+      bucketName: 'example-techdocs'
+```
+
+```sh
+npx @techdocs/cli generate --no-docker
+npx @techdocs/cli publish --publisher-type awsS3 --storage-name example-techdocs \
+  --entity default/component/shop-api
+```
+
+## The backend
+
+```ts
+backend.add(import('@backstage/plugin-techdocs-backend'));
+// The pages of all documentation for the index of the search.
+backend.add(import('@backstage/plugin-search-backend-module-techdocs'));
+```
+
+## Things to know
+
+- `npx @techdocs/cli serve` shows the documentation of a repository on your own machine,
+  as it will look in the portal. No portal is needed for it.
+- MkDocs is written in Python. A backend that builds needs it: installed next to the
+  backend, or in a container that the backend starts for every build.
+- The reader removes scripts and other things that are not text from the pages. An
+  `iframe` only stays when the config of the app allows its host.
+- A documentation does not need a service. An entity of the kind `Component` with the type
+  `documentation` is a common home for a handbook.
+- The annotation can point to another place: `url:` with the address of a repository, for
+  documentation that is not next to the `catalog-info.yaml`.
+- [The search](../backstage-search/) of the portal finds the pages too, one result for a
+  section of a page.
+- **Addons** add functions to the reader, like a button that opens an issue for a marked
+  text. The post about the [AddonBlueprint](../addon-blueprint/) has two.
+- For people who configure an app, there are posts about
+  [the reader page](../techdocs-reader-page/) and about
+  [the message for an entity without documentation](../techdocs-empty-state/).
+
+## What is real in this post
+
+The apps have the TechDocs plugin, the catalog plugin and the search plugin. The reader,
+its header, its search field, the list of the documentation and the tab of the entity are
+theirs. There is no backend:
+
+- The pages are built in the browser, from the Markdown files that this post shows. MkDocs
+  does not run: a small Markdown library renders the text, and a function writes the HTML
+  that MkDocs puts around it.
+- So the extensions of `techdocs-core` are missing, like the boxes for notes and warnings,
+  and the highlighting of code.
+- The stylesheet is a short one for the width of a post, not the theme of MkDocs.
+- The search asks an index in the browser, with one document for a section, as the index
+  of MkDocs has them.
+
+## The series
+
+This post belongs to the series for people who are new to Backstage. It starts with
+[What is Backstage?](../what-is-backstage/).

@@ -897,3 +897,162 @@ test.describe('notifications and signals', () => {
     await expect(app.getByText('No build yet.')).toBeVisible();
   });
 });
+
+test.describe('TechDocs', () => {
+  const post = 'techdocs';
+  const open = async (page: Page, title = 'Docs app') => {
+    const app = await openApp(page, post, title);
+    await expect(heading(app)).toHaveText('Shop API');
+    return app;
+  };
+
+  /** The first heading of the page of the documentation that the reader shows. */
+  const heading = (app: Locator) => app.locator('article h1');
+  /** The navigation of the documentation, from its `mkdocs.yml`. */
+  const pages = (app: Locator) => app.locator('.md-nav__link');
+
+  test('the reader shows the pages that are built from the Markdown files', async ({ page }) => {
+    const app = await open(page);
+
+    // The titles of the navigation in `mkdocs.yml`, not the headings of the files.
+    await expect(pages(app)).toHaveText(['Home', 'Deployments', 'Runbook']);
+    await expect(app.locator('article h2')).toHaveText(['Getting started', 'Where to go next']);
+    await expect(app.locator('article code').first()).toHaveText('make dev');
+    // The reader says which entity the documentation belongs to.
+    await expect(app.getByRole('link', { name: 'Team Backend' })).toBeVisible();
+  });
+
+  test('links to Markdown files lead to pages, and to their headings', async ({ page }) => {
+    const app = await open(page);
+
+    await app.locator('article').getByRole('link', { name: 'Deployments' }).click();
+    await expect(heading(app)).toHaveText('Deployments');
+    await expect(app.locator('article pre')).toContainText('git tag v1.42.0');
+    await expect(app.locator('article th')).toHaveText(['Environment', 'Starts with', 'Takes']);
+
+    // `runbook.md#the-api-answers-with-500` in the file.
+    const link = app.locator('article').getByRole('link', { name: 'runbook' });
+    await expect(link).toHaveAttribute(
+      'href',
+      /\/docs\/default\/component\/shop-api\/runbook\/#the-api-answers-with-500$/,
+    );
+    await link.click();
+    await expect(heading(app)).toHaveText('Runbook');
+    await expect(app.locator('#the-api-answers-with-500')).toBeVisible();
+  });
+
+  test('the search of the reader finds a section of the documentation', async ({ page }) => {
+    const app = await open(page);
+
+    await app.getByPlaceholder('Search docs').fill('rollback');
+    const result = page.getByRole('option', { name: /^Rollbacks/ });
+    await expect(result).toContainText('Deploy the previous tag again.');
+    await result.click();
+    await expect(heading(app)).toHaveText('Deployments');
+  });
+
+  test('the documentation is in the list, and on the page of its entity', async ({ page }) => {
+    const app = await open(page);
+
+    await navigate(app, 'Docs');
+    await expect(app.getByRole('heading', { name: 'All (1)' })).toBeVisible();
+    await app.getByRole('link', { name: 'Shop API' }).first().click();
+    await expect(heading(app)).toHaveText('Shop API');
+
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Shop API' }).first().click();
+    await expect(entityTitle(app)).toHaveText('Shop API');
+    await app.getByRole('link', { name: 'TechDocs', exact: true }).click();
+    await expect(heading(app)).toHaveText('Shop API');
+    await expect(pages(app)).toHaveText(['Home', 'Deployments', 'Runbook']);
+
+    // A component without the annotation has the tab, and a message in it.
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Shop frontend' }).first().click();
+    await app.getByRole('link', { name: 'TechDocs', exact: true }).click();
+    await expect(app.getByText('Missing Annotation')).toBeVisible();
+    await expect(app.getByText('backstage.io/techdocs-ref').first()).toBeVisible();
+  });
+
+  test.describe('the files to change', () => {
+    const build = (page: Page) => page.getByRole('button', { name: 'Build the documentation' });
+    const built = (page: Page) => page.locator('#docs-build');
+    const warnings = (page: Page) =>
+      page.getByRole('list', { name: 'Warnings of the build' }).getByRole('listitem');
+
+    /** Opens a file of the repository in the editor, and replaces its text. */
+    async function write(page: Page, file: string, text: string) {
+      await page.getByRole('tab', { name: file }).click();
+      await page.getByRole('textbox', { name: `The text of ${file}` }).fill(text);
+    }
+
+    test('a build shows the changed files in the reader', async ({ page }) => {
+      const app = await open(page, 'Docs editor app');
+      await expect(built(page)).toHaveText('Build 1 has 3 pages: index.md, deploy.md, runbook.md.');
+
+      await write(page, 'docs/index.md', '# Hello docs\n\nSee [the runbook](runbook.md).\n');
+      await write(
+        page,
+        'mkdocs.yml',
+        'site_name: Shop handbook\nnav:\n  - Start: index.md\n  - Help: runbook.md\n  - Ship: deploy.md\n',
+      );
+      // Nothing changes before the build.
+      await expect(heading(app)).toHaveText('Shop API');
+      await build(page).click();
+
+      await expect(built(page)).toHaveText('Build 2 has 3 pages: index.md, runbook.md, deploy.md.');
+      await expect(heading(app)).toHaveText('Hello docs');
+      await expect(pages(app)).toHaveText(['Start', 'Help', 'Ship']);
+      // The name of the documentation is the title of the reader.
+      await expect(app.getByText('Shop handbook')).toBeVisible();
+      await expect(warnings(page)).toHaveCount(0);
+
+      await app.locator('article').getByRole('link', { name: 'the runbook' }).click();
+      await expect(heading(app)).toHaveText('Runbook');
+    });
+
+    test('the build warns about a navigation that does not fit to the files', async ({ page }) => {
+      const app = await open(page, 'Docs editor app');
+
+      await write(
+        page,
+        'mkdocs.yml',
+        'site_name: Shop API\nnav:\n  - Home: index.md\n  - Deployments: deploy.md\n',
+      );
+      // A file without text is deleted.
+      await write(page, 'docs/deploy.md', '');
+      await build(page).click();
+
+      await expect(built(page)).toHaveText('Build 2 has 2 pages: index.md, runbook.md.');
+      await expect(warnings(page)).toHaveText([
+        'The navigation has deploy.md, and the directory docs has no such file.',
+        'runbook.md is not in the navigation. Its page is built, and the navigation has no link to it.',
+      ]);
+      await expect(pages(app)).toHaveText(['Home']);
+
+      // The page without a link is there: the text of the first page links to it.
+      await app.locator('article').getByRole('link', { name: 'Runbook' }).click();
+      await expect(heading(app)).toHaveText('Runbook');
+    });
+
+    test('a build that fails keeps the pages of the build before', async ({ page }) => {
+      const app = await open(page, 'Docs editor app');
+
+      await write(page, 'docs/index.md', '# Never built\n');
+      await write(page, 'mkdocs.yml', 'site_name: [');
+      await build(page).click();
+
+      await expect(page.getByRole('alert').filter({ hasText: 'The build failed' })).toHaveText(
+        /^The build failed, the reader shows the build before it\. mkdocs\.yml is not YAML: /,
+      );
+      await expect(built(page)).toHaveText(/^Build 1 has 3 pages/);
+      await expect(heading(app)).toHaveText('Shop API');
+
+      await write(page, 'mkdocs.yml', 'nav: []');
+      await build(page).click();
+      await expect(page.getByRole('alert').filter({ hasText: 'The build failed' })).toHaveText(
+        /mkdocs\.yml needs a `site_name`\.$/,
+      );
+    });
+  });
+});
