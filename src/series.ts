@@ -141,6 +141,10 @@ export const sections: Section[] = [
     posts: ['routes-and-sub-routes', 'entity-content-routes', 'translated-titles'],
   },
   {
+    title: 'Guides for plugin developers',
+    posts: ['user-identity'],
+  },
+  {
     title: 'Backstage UI',
     posts: ['backstage-ui-layout', 'backstage-ui-forms', 'backstage-ui-data'],
   },
