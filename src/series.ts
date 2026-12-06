@@ -31,6 +31,7 @@ export const sections: Section[] = [
       'backstage-search',
       'home-page',
       'software-templates',
+      'notifications-and-signals',
     ],
   },
   {

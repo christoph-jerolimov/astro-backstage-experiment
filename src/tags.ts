@@ -15,6 +15,8 @@ export const tags = {
   'app-visualizer': 'The app visualizer plugin, which shows the extensions of a running app.',
   catalog: 'The catalog plugin: its list, the pages of entities, their cards and tabs.',
   home: 'The home plugin: the home page and its widgets.',
+  notifications:
+    'The notifications plugin and the signals plugin: messages for users, pushed to the app.',
   permission: 'The permission plugin: what a viewer may see and do.',
   scaffolder: 'The scaffolder plugin: templates, their forms and tasks.',
   search: 'The search plugin: filters, result types and results.',

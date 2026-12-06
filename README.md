@@ -344,18 +344,20 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 - `portalFeatures.ts` has the plugins of the portal, the modules that replace their APIs,
   and the entries for `app.extensions`.
 
-| Post                  | Apps                                 | What they show                                              |
-| :-------------------- | :----------------------------------- | :---------------------------------------------------------- |
-| `what-is-backstage`   | PortalApp                            | A portal with a home page, a catalog, templates and search  |
-| `how-backstage-works` | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend   |
-| `software-catalog`    | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and  |
-|                       |                                      | an editor for a `catalog-info.yaml` that the catalog reads  |
-| `backstage-search`    | SearchIntroApp                       | A search over entities, documentation and an FAQ, with the  |
-|                       |                                      | collators and the documents of the index above the app      |
-| `home-page`           | HomeIntroApp, HomeLayoutsApp         | A home page with widgets, visits and an edit mode, with the |
-|                       |                                      | storage of the user below it, and three default layouts     |
-| `software-templates`  | TemplatesIntroApp, TemplateFormApp   | A template that makes a repository and a component, and an  |
-|                       |                                      | editor for the parameters of a template with a live form    |
+| Post                        | Apps                                 | What they show                                              |
+| :-------------------------- | :----------------------------------- | :---------------------------------------------------------- |
+| `what-is-backstage`         | PortalApp                            | A portal with a home page, a catalog, templates and search  |
+| `how-backstage-works`       | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend   |
+| `software-catalog`          | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and  |
+|                             |                                      | an editor for a `catalog-info.yaml` that the catalog reads  |
+| `backstage-search`          | SearchIntroApp                       | A search over entities, documentation and an FAQ, with the  |
+|                             |                                      | collators and the documents of the index above the app      |
+| `home-page`                 | HomeIntroApp, HomeLayoutsApp         | A home page with widgets, visits and an edit mode, with the |
+|                             |                                      | storage of the user below it, and three default layouts     |
+| `software-templates`        | TemplatesIntroApp, TemplateFormApp   | A template that makes a repository and a component, and an  |
+|                             |                                      | editor for the parameters of a template with a live form    |
+| `notifications-and-signals` | NotificationsIntroApp, SignalsApp    | The notifications page with backend plugins that send to    |
+|                             |                                      | users, owners and everyone, and a plugin that hears signals |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -376,6 +378,13 @@ names and inputs of real ones: `fetch:template` fills in the files of a skeleton
 `catalog-info.yaml` of that repository into the catalog of the app
 (`src/backstage/catalog/MutableCatalog.ts`). Steps with an action that the API does not have
 still only log their input, as in the other posts.
+
+The apps of `notifications-and-signals` have no WebSocket and no database.
+`src/backstage/notifications-intro/NotificationsBackend.ts` plays the notifications backend:
+it finds the users of a recipient in the catalog of the app, as the real backend does, keeps
+the notifications of the guest, and is the notifications API of the app. `BrowserSignals.ts`
+is the signal API: a channel is a list of listeners in the page. The first two notifications
+get their dates when the page loads, so their age in the list is always the same.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
