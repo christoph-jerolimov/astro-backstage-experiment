@@ -1,0 +1,2 @@
+GITHUB_TOKEN=ghp_an-example-token
+POSTGRES_HOST=db.internal

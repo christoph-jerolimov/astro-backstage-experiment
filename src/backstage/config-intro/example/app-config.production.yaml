@@ -1,0 +1,12 @@
+app:
+  title: Portal of Example Corp
+  baseUrl: https://portal.example.com
+
+backend:
+  baseUrl: https://portal.example.com
+  database:
+    client: pg
+    connection:
+      host: ${POSTGRES_HOST}
+      user: backstage
+      password: ${POSTGRES_PASSWORD}

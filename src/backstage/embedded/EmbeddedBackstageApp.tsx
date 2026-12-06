@@ -1,7 +1,7 @@
 import { ConfigReader } from '@backstage/config';
 import { createApp } from '@backstage/frontend-defaults';
 import type { FrontendFeature } from '@backstage/frontend-plugin-api';
-import type { JsonValue } from '@backstage/types';
+import type { JsonObject, JsonValue } from '@backstage/types';
 import { useEffect, useState, type JSX } from 'react';
 import { SWRConfig } from 'swr';
 import { EMBEDDED_APP_ATTRIBUTE, installBackstageUiStyles } from './backstageUiStyles';
@@ -24,6 +24,16 @@ export interface EmbeddedBackstageAppProps {
   routeBindings?: { [externalRoute: string]: string | false };
   /** The path of the page that the app shows first, `/` by default. */
   initialPath?: string;
+  /**
+   * More keys for the top of the config, like `organization`. The keys `app`, `backend` and
+   * `embedded` are the ones of this component. Keep the object stable between renders.
+   */
+  config?: JsonObject;
+  /**
+   * The name of the app in the page, for tests and styles. It is the title by default. An
+   * app whose title changes gives a name that stays.
+   */
+  name?: string;
 }
 
 const noExtensions: JsonValue[] = [];
@@ -43,6 +53,8 @@ export default function EmbeddedBackstageApp({
   extensions = noExtensions,
   routeBindings,
   initialPath,
+  config,
+  name,
 }: EmbeddedBackstageAppProps) {
   const [root, setRoot] = useState<JSX.Element>();
 
@@ -54,6 +66,7 @@ export default function EmbeddedBackstageApp({
         // There is no app-config.yaml and no backend, the app gets its config from here.
         configLoader: async () => ({
           config: new ConfigReader({
+            ...config,
             app: {
               title,
               baseUrl: window.location.origin,
@@ -76,11 +89,11 @@ export default function EmbeddedBackstageApp({
         {app.createRoot()}
       </SWRConfig>,
     );
-  }, [title, features, extensions, routeBindings, initialPath]);
+  }, [title, features, extensions, routeBindings, initialPath, config]);
 
   // `isolation` keeps the z-indexes that are used in the app from leaking into the page.
   return (
-    <div {...{ [EMBEDDED_APP_ATTRIBUTE]: title }} style={{ isolation: 'isolate' }}>
+    <div {...{ [EMBEDDED_APP_ATTRIBUTE]: name ?? title }} style={{ isolation: 'isolate' }}>
       {root}
     </div>
   );

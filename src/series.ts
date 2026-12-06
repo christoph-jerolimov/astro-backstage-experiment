@@ -35,6 +35,7 @@ export const sections: Section[] = [
       'techdocs',
       'sign-in-and-identity',
       'permissions-for-users',
+      'app-config',
     ],
   },
   {
