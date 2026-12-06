@@ -731,3 +731,169 @@ test.describe('software templates', () => {
     });
   });
 });
+
+test.describe('notifications and signals', () => {
+  const post = 'notifications-and-signals';
+  const open = (page: Page) => openApp(page, post, 'Notifications app');
+
+  /** The heading of the list, with the number of notifications in it. */
+  const unread = (app: Locator, count: number) =>
+    app.getByRole('heading', { name: `Unread notifications (${count})` });
+  const row = (app: Locator, title: string) => app.getByRole('row').filter({ hasText: title });
+  const send = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+  const sent = (page: Page) => page.locator('#notification-sent');
+
+  /** Chooses a view of the list: unread, read, saved or all notifications. */
+  async function view(page: Page, app: Locator, from: string, to: string) {
+    await app.getByRole('button', { name: from }).click();
+    await page.getByRole('option', { name: to, exact: true }).click();
+  }
+
+  test('the page lists the notifications of the user', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(unread(app, 2)).toBeVisible();
+    // The newest one is on top. The origin is the backend plugin that sent it.
+    await expect(row(app, 'Shop API has new documentation')).toContainText(
+      'plugin:techdocs•docs•2 hours ago',
+    );
+    await expect(row(app, 'Welcome to the portal')).toContainText(
+      'plugin:portal•portal•3 days ago',
+    );
+    await expect(sent(page)).toHaveText(/^Nothing sent yet\./);
+  });
+
+  test('a notification for the user arrives with a signal', async ({ page }) => {
+    const app = await open(page);
+    await expect(unread(app, 2)).toBeVisible();
+
+    await send(page, 'To you').click();
+    await expect(sent(page)).toHaveText(
+      'The catalog has 1 user for it: you. The backend stored it. ' +
+        'A signal told the app, and an open page shows it within two seconds.',
+    );
+    // Nobody reloads the page: the signal makes it load its list again.
+    await expect(unread(app, 3)).toBeVisible();
+    await expect(row(app, 'Invoice worker has a new owner')).toContainText('plugin:catalog');
+
+    // The title is the link of the notification, to a page of the app.
+    await app.getByRole('link', { name: 'Invoice worker has a new owner' }).click();
+    await expect(entityTitle(app)).toHaveText('Invoice worker');
+  });
+
+  test('the catalog finds the users of a component, and a scope replaces', async ({ page }) => {
+    const app = await open(page);
+    await expect(unread(app, 2)).toBeVisible();
+
+    await send(page, 'To the owners of Shop API').click();
+    await expect(sent(page)).toHaveText(
+      /^The catalog has 3 users for it: grace, linus, you\. The backend stored it\./,
+    );
+    await expect(unread(app, 3)).toBeVisible();
+
+    // The panel shows the call of the backend plugin.
+    await page.getByText('The call of plugin:pipelines').click();
+    await expect(page.locator('details pre')).toContainText("scope: 'pipeline:shop-api'");
+
+    // The same scope again: the notification is replaced, the list does not grow.
+    await send(page, 'To the owners of Shop API').click();
+    await expect(sent(page)).toHaveText(/It has the scope of an earlier notification/);
+    await send(page, 'To everyone').click();
+    await expect(unread(app, 4)).toBeVisible();
+    await expect(row(app, 'The pipeline of Shop API failed')).toHaveCount(1);
+  });
+
+  test('a notification for another team does not arrive', async ({ page }) => {
+    const app = await open(page);
+    await expect(unread(app, 2)).toBeVisible();
+
+    await send(page, 'To Team Web').click();
+    await expect(sent(page)).toHaveText(
+      'The catalog has 1 user for it: ada. ' +
+        'You are not one of them, so your page has nothing new.',
+    );
+
+    // A broadcast has no recipients, and everyone gets it.
+    await send(page, 'To everyone').click();
+    await expect(sent(page)).toHaveText(/^A broadcast has no list of users, it is for everyone\./);
+    await expect(unread(app, 3)).toBeVisible();
+    await expect(row(app, 'Design review on Thursday')).toHaveCount(0);
+  });
+
+  test('a notification can be marked as read, and saved', async ({ page }) => {
+    const app = await open(page);
+    await expect(unread(app, 2)).toBeVisible();
+
+    await row(app, 'Shop API has new documentation')
+      .getByRole('button', { name: 'Mark selected as read' })
+      .click();
+    await expect(unread(app, 1)).toBeVisible();
+    await row(app, 'Welcome to the portal')
+      .getByRole('button', { name: 'Save selected for later' })
+      .click();
+
+    await view(page, app, 'Unread notifications', 'Read notifications');
+    await expect(app.getByRole('heading', { name: 'Read notifications (1)' })).toBeVisible();
+    await expect(row(app, 'Shop API has new documentation')).toBeVisible();
+
+    await view(page, app, 'Read notifications', 'Saved');
+    await expect(app.getByRole('heading', { name: 'Saved notifications (1)' })).toBeVisible();
+    await expect(row(app, 'Welcome to the portal')).toBeVisible();
+  });
+
+  test('without the signals plugin, the page shows a notification when it opens', async ({
+    page,
+  }) => {
+    let app = await open(page);
+    await expect(unread(app, 2)).toBeVisible();
+
+    await page.getByRole('checkbox', { name: 'The app has the signals plugin' }).uncheck();
+    // The app starts again, with one plugin less.
+    app = page.locator('[data-backstage-app="Notifications app"]');
+    await expect(unread(app, 2)).toBeVisible();
+
+    await send(page, 'To you').click();
+    await expect(sent(page)).toHaveText(/No signal: the page shows it when you open it again\.$/);
+    await expect(unread(app, 2)).toBeVisible();
+
+    await navigate(app, 'Catalog');
+    await navigate(app, 'Notifications');
+    await expect(unread(app, 3)).toBeVisible();
+  });
+
+  test('the page of an own plugin follows the signals of its backend', async ({ page }) => {
+    const app = await openApp(page, post, 'Signals app');
+    const builds = app.getByRole('list', { name: 'Builds' }).getByRole('listitem');
+    const published = page.locator('#signal-published');
+    await expect(app.getByText('No build yet.')).toBeVisible();
+    await expect(published).toHaveText('Nothing published yet.');
+
+    await page.getByRole('button', { name: 'Build shop-api' }).click();
+    await expect(builds).toHaveText(['shop-api: build 1 is running']);
+    await expect(builds).toHaveText(['shop-api: build 1 passed']);
+    await expect(published).toHaveText(
+      'Published on the channel builds: {"component":"shop-api","build":1,"status":"passed"}. ' +
+        'The page of the plugin listens on the channel.',
+    );
+
+    // The newest build is on top, and a component has one line.
+    await page.getByRole('button', { name: 'Build invoice-worker' }).click();
+    await expect(builds).toHaveText(['invoice-worker: build 1 failed', 'shop-api: build 1 passed']);
+    await page.getByRole('button', { name: 'Build shop-api' }).click();
+    await expect(builds).toHaveText(['shop-api: build 2 passed', 'invoice-worker: build 1 failed']);
+  });
+
+  test('a signal that nobody hears is gone', async ({ page }) => {
+    const app = await openApp(page, post, 'Signals app');
+    await expect(app.getByText('No build yet.')).toBeVisible();
+
+    await navigate(app, 'Catalog');
+    await page.getByRole('button', { name: 'Build shop-api' }).click();
+    await expect(page.locator('#signal-published')).toHaveText(
+      /"status":"passed"}\. No page listens on the channel\. Nobody will ever see this signal\.$/,
+    );
+
+    await navigate(app, 'Builds');
+    await expect(app.getByText('No build yet.')).toBeVisible();
+  });
+});

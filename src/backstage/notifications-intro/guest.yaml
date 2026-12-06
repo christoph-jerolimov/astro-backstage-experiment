@@ -1,0 +1,12 @@
+# The reader of the post is the guest of the app. In the catalog of this post, the guest is
+# a member of a team.
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: guest
+  title: Guest
+spec:
+  profile:
+    displayName: Guest
+  memberOf:
+    - team-backend

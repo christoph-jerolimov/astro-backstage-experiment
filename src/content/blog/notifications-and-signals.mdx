@@ -1,0 +1,202 @@
+---
+title: 'Notifications and signals: the portal tells you what happened'
+description: Backend plugins of Backstage send notifications to users, teams or everyone. Signals push them to the open pages of an app, without a reload.
+pubDate: 2026-12-17T07:00:00Z
+tags: [backstage, getting-started, notifications, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import NotificationsIntroApp from '../../backstage/notifications-intro/NotificationsIntroApp.astro';
+import SignalsApp from '../../backstage/notifications-intro/SignalsApp.astro';
+import buildsPlugin from '../../backstage/notifications-intro/buildsPlugin.tsx?raw';
+
+The pages of a portal answer questions: who owns this service, where are its docs. Some
+things should not wait for a question. A pipeline failed, a template is done, a component
+has a new owner: the people who care about it should hear of it.
+
+A **notification** is such a message. A backend plugin sends it, the portal keeps it, and
+every user has a page with their own. In this post, the buttons above the app play the
+backend plugins:
+
+<AppFrame>
+  <NotificationsIntroApp />
+</AppFrame>
+
+- **To you** sends a notification to one user. The page shows it without a reload.
+- **To the owners of Shop API** names a component, not a person. The catalog knows the
+  team that owns it, and the members of the team. You are one of them.
+- Send it a second time. There is still one notification about the pipeline: the new one
+  took the place of the old one.
+- **To Team Web** is for a team that you are not in. Nothing arrives.
+- **To everyone** is a broadcast. It has another icon in the list.
+- In the list, the circle with the check mark marks a notification as read, and the
+  bookmark saves it for later. **View** switches between unread, read and saved ones.
+- The title of a notification with a link leads to a page of the app.
+- Turn off **The app has the signals plugin** and send again. The page does not change.
+  Go to the **Catalog** and back: there it is.
+
+## Who gets a notification
+
+A backend plugin does not need a list of users. It names entities of
+[the catalog](../software-catalog/), and the notifications backend finds the users:
+
+| The recipient is      | Who gets it                                   |
+| :-------------------- | :-------------------------------------------- |
+| A user                | That user                                     |
+| A group               | The members of the group, and of its groups   |
+| Something with owners | The owner, by the rules above                 |
+| A broadcast           | Everyone, also users that the catalog has not |
+
+This is the call for the pipeline of the Shop API, as a backend plugin writes it:
+
+```ts
+await notifications.send({
+  recipients: { type: 'entity', entityRef: 'component:default/shop-api' },
+  payload: {
+    title: 'The pipeline of Shop API failed',
+    description: 'The tests of the main branch are red.',
+    link: '/catalog/default/component/shop-api',
+    severity: 'high',
+    topic: 'pipelines',
+    scope: 'pipeline:shop-api',
+  },
+});
+```
+
+The panel above the app shows the call of every button, below its message.
+
+## What a notification says
+
+| Field         | What it is for                                                                            |
+| :------------ | :---------------------------------------------------------------------------------------- |
+| `title`       | The one line that every notification has                                                  |
+| `description` | More text, below the title                                                                |
+| `link`        | Where the title leads: a path of the app, or an address                                   |
+| `severity`    | `critical`, `high`, `normal` or `low`. The icon in the list shows it                      |
+| `topic`       | A word to filter by, like `pipelines`                                                     |
+| `scope`       | What it is about. A new one with the same scope replaces the old one, and is unread again |
+
+The portal adds the **origin** itself: the plugin that sent the notification. A plugin
+cannot send in the name of another one.
+
+## Signals
+
+The notifications are in the database of the backend. An open page would not know that a
+new one is there. This is the work of the second plugin of this post: **signals** are small
+messages from the backend to the open pages of the app, over a WebSocket. Nobody asks for
+them, they arrive.
+
+The notifications backend publishes a signal for every new notification, on the channel
+`notifications`. The page listens on this channel and loads its list again. That is all a
+signal does here: it says that something changed, and the page gets the data from the
+backend as before.
+
+Signals are not only for notifications. Every plugin can have a channel. This app has a
+small plugin of its own, with a page that listens on the channel `builds`:
+
+<AppFrame>
+  <SignalsApp />
+</AppFrame>
+
+- **Build shop-api** starts a build. The backend publishes two signals: one at the start,
+  one when the build is done. The page follows.
+- The build of `invoice-worker` fails.
+- Go to the **Catalog**, start a build, and come back to **Builds** when it is done. The
+  page knows nothing about it: nobody listened when the signals came.
+
+This is the whole plugin:
+
+<Code code={buildsPlugin} lang="tsx" themes={codeThemes} />
+
+The backend of such a plugin publishes with the signals service. A signal goes to users or
+to everyone, it does not know groups:
+
+```ts
+await signals.publish({
+  recipients: { type: 'broadcast' },
+  channel: 'builds',
+  message: { component: 'shop-api', build: 12, status: 'passed' },
+});
+```
+
+## A notification or a signal
+
+|                           | Notification                    | Signal                         |
+| :------------------------ | :------------------------------ | :----------------------------- |
+| Is for                    | People                          | Pages of the app               |
+| Is stored                 | Yes, until it is too old        | No                             |
+| Arrives when you are away | Yes, on the next visit          | No                             |
+| Recipients                | Entities of the catalog, or all | Users, or all                  |
+| Has                       | A title, a link, a severity     | Any data that the plugin wants |
+
+## The backend
+
+Both are backend plugins, and both have a plugin for the app:
+
+```ts
+backend.add(import('@backstage/plugin-notifications-backend'));
+backend.add(import('@backstage/plugin-signals-backend'));
+```
+
+A backend plugin that sends notifications asks for the service, from
+`@backstage/plugin-notifications-node`. The service for signals, `signalsServiceRef`, is in
+`@backstage/plugin-signals-node`:
+
+```ts
+import { coreServices, createBackendPlugin } from '@backstage/backend-plugin-api';
+import { notificationService } from '@backstage/plugin-notifications-node';
+
+export default createBackendPlugin({
+  pluginId: 'pipelines',
+  register(env) {
+    env.registerInit({
+      deps: { notifications: notificationService, logger: coreServices.logger },
+      async init({ notifications }) {
+        // When a pipeline fails: notifications.send({ ... })
+      },
+    });
+  },
+});
+```
+
+## Things to know
+
+- Some plugins of Backstage send notifications already. The scaffolder has the action
+  `notification:send` for the steps of a
+  [template](../software-templates/), in a module of its own.
+- A system outside of the portal can send too: the notifications backend has a REST API
+  for it, and wants a token for services.
+- A notification can leave the portal. **Processors** are modules of the notifications
+  backend that get every notification: there is one that sends e-mails, and one for Slack.
+- Without the signals plugins, notifications still work. The page shows new ones when it
+  is opened, as in the first app with the checkbox off.
+- A user can turn notifications off, by origin and by topic. The notifications plugin has
+  a card with these settings for the page of the user settings.
+- Old notifications go away. How long the backend keeps them is the setting
+  `notifications.retention` of its config.
+- The item for the navigation is not installed by the plugin yet. It shows the number of
+  unread notifications, and can show a new one as a message on the screen. The app of this
+  post has a plain link.
+- The plugin also has a card for [the home page](../home-page/) with the unread
+  notifications.
+
+## What is real in this post
+
+The first app has the notifications plugin, the signals plugin and the catalog plugin, and
+the page with its list and filters is theirs. There is no backend:
+
+- A class in the browser plays the notifications backend. It finds the users of an entity
+  in the catalog of the app, stores what is for you, and answers the requests of the page.
+  What is for other users is not stored at all.
+- The signals do not travel over a WebSocket. The class calls the listeners of a channel
+  directly.
+- The two notifications at the start are made when the page loads, with a date of two
+  hours and of three days before.
+- The builds of the second app are two timers.
+
+## The series
+
+This is the last post of the series for people who are new to Backstage. It started with
+[What is Backstage?](../what-is-backstage/).
