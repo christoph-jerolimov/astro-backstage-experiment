@@ -27,6 +27,18 @@ describe('renderTemplate', () => {
     expect(renderTemplate('${{ parameters.name.length }}', context)).toBe('');
   });
 
+  it('writes a value as JSON with the filter dump', () => {
+    const values = { values: { text: 'Exports: "orders"', on: true } };
+    expect(renderTemplate('description: ${{ values.text | dump }}', values)).toBe(
+      'description: "Exports: \\"orders\\""',
+    );
+    expect(renderTemplate('${{ values.on|dump }}', values)).toBe('true');
+    expect(renderTemplate('${{ values.missing | dump }}', values)).toBe('""');
+    expect(() => renderTemplate('${{ values.text | upper }}', values)).toThrow(
+      'There is no filter upper',
+    );
+  });
+
   it('renders the strings in objects and lists, and leaves other values alone', () => {
     expect(
       renderTemplate(

@@ -1,0 +1,89 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: new-service
+  title: New service
+  description: A service with a repository and an entry in the catalog.
+  tags:
+    - recommended
+spec:
+  type: service
+  owner: team-backend
+
+  # The form. Every entry is a page of it.
+  parameters:
+    - title: About the service
+      required:
+        - name
+        - description
+        - owner
+      properties:
+        name:
+          title: Name
+          type: string
+          description: The name of the repository and of the component.
+          pattern: ^[a-z][a-z0-9-]*$
+        description:
+          title: Description
+          type: string
+        owner:
+          title: Owner
+          type: string
+          enum:
+            - team-web
+            - team-backend
+          default: team-backend
+    - title: How it runs
+      properties:
+        language:
+          title: Language
+          type: string
+          enum:
+            - go
+            - java
+            - typescript
+          default: go
+        database:
+          title: With a database
+          type: boolean
+          default: false
+
+  # What happens after the form. Every step runs one action.
+  steps:
+    - id: fetch
+      name: Copy the skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          owner: ${{ parameters.owner }}
+          language: ${{ parameters.language }}
+    - id: database
+      name: Ask for a database
+      if: ${{ parameters.database }}
+      action: debug:log
+      input:
+        message: The team of the databases gets a ticket for ${{ parameters.name }}.
+    - id: publish
+      name: Create the repository
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=example&repo=${{ parameters.name }}
+        description: ${{ parameters.description }}
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+  # What the page shows at the end.
+  output:
+    links:
+      - title: Open in the catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}
+      - title: Repository
+        url: ${{ steps.publish.output.remoteUrl }}

@@ -562,3 +562,172 @@ test.describe('the home page', () => {
     });
   });
 });
+
+test.describe('software templates', () => {
+  const open = (page: Page) => openApp(page, 'software-templates', 'Templates app');
+
+  /** The lines of the log of a task. */
+  const log = (app: Locator) => app.getByText(/^\d{4}-\d{2}-\d{2}T\S+ /);
+
+  /** Fills in the form of the template of the post, and creates the service. */
+  async function create(app: Locator, name: string, options: { database?: boolean } = {}) {
+    await app.getByRole('button', { name: 'Choose' }).click();
+    await app.getByLabel('Name').fill(name);
+    await app.getByLabel('Description').fill('Exports: orders, as files');
+    await app.getByRole('button', { name: 'Next' }).click();
+    if (options.database) {
+      await app.getByText('With a database').click();
+    }
+    await app.getByRole('button', { name: 'Review' }).click();
+    await app.getByRole('button', { name: 'Create' }).click();
+    await expect(app.getByRole('button', { name: 'Start Over' })).toBeVisible();
+  }
+
+  test('the template makes a repository with the values of the form', async ({ page }) => {
+    const app = await open(page);
+    const count = page.locator('#repositories');
+    await expect(count).toHaveText('Repositories that the template has made: 0');
+
+    await create(app, 'orders-export');
+
+    await expect(log(app).filter({ hasText: 'info:' })).toHaveText([
+      /Wrote 2 files from \.\/skeleton$/,
+      /Created the repository example\/orders-export with 2 files$/,
+      /Registered component:default\/orders-export from catalog-info\.yaml of example\/orders-export$/,
+    ]);
+    // The step with a condition did not run.
+    await expect(log(app).filter({ hasText: 'Skipping step Ask for a database' })).toHaveCount(1);
+
+    await expect(count).toHaveText('Repositories that the template has made: 1');
+    const repository = page.getByRole('list', { name: /^Repositories/ }).getByRole('listitem');
+    await expect(repository).toContainText('example/orders-export');
+    await repository.getByText('catalog-info.yaml').click();
+    await expect(repository.locator('pre').first()).toContainText('name: orders-export');
+    // The filter `dump` put the description in quotes, it has a colon.
+    await expect(repository.locator('pre').first()).toContainText(
+      'description: "Exports: orders, as files"',
+    );
+  });
+
+  test('the new component is in the catalog of the app', async ({ page }) => {
+    const app = await open(page);
+    await create(app, 'orders-export');
+
+    await app.getByRole('link', { name: 'Open in the catalog' }).click();
+    await expect(entityTitle(app)).toHaveText('orders-export');
+    await expect(app.getByText('Exports: orders, as files')).toBeVisible();
+
+    // The owner of the form is a relation of the component, to an entity of the catalog.
+    await expect(app.getByRole('link', { name: 'Team Backend' }).first()).toBeVisible();
+
+    // The list of the catalog has the three components of the shop, and the new one.
+    await navigate(app, 'Catalog');
+    await expect(app.getByRole('heading', { name: 'All Components (4)' }).first()).toBeVisible();
+    await expect(app.getByRole('link', { name: 'orders-export' })).toBeVisible();
+  });
+
+  test('a step with a condition runs when the condition is true', async ({ page }) => {
+    const app = await open(page);
+    await create(app, 'orders-export', { database: true });
+
+    await expect(
+      log(app).filter({ hasText: 'The team of the databases gets a ticket for orders-export.' }),
+    ).toHaveCount(1);
+  });
+
+  test('a task fails at the step that can not do its work', async ({ page }) => {
+    const app = await open(page);
+    await create(app, 'orders-export');
+    await navigate(app, 'Create');
+    await create(app, 'orders-export');
+
+    await expect(
+      log(app).filter({ hasText: 'error: The repository example/orders-export already exists' }),
+    ).toHaveCount(1);
+    await expect(log(app).filter({ hasText: 'Register in the catalog' })).toHaveCount(0);
+    await expect(app.getByRole('link', { name: 'Open in the catalog' })).toHaveCount(0);
+    await expect(page.locator('#repositories')).toHaveText(
+      'Repositories that the template has made: 1',
+    );
+  });
+
+  test.describe('the editor for parameters', () => {
+    async function openEditor(page: Page) {
+      const app = await openApp(page, 'software-templates', 'Template form app');
+      return {
+        app,
+        examples: page.getByRole('group', { name: 'Example forms' }),
+        text: page.getByLabel('The parameters of the template'),
+        show: page.getByRole('button', { name: 'Show the form' }),
+      };
+    }
+
+    test('starts with a form for the first example', async ({ page }) => {
+      const { app, text } = await openEditor(page);
+
+      await expect(text).toHaveValue(/^- title: Texts and numbers/);
+      await expect(app.getByLabel('Name')).toBeVisible();
+      await expect(app.getByLabel('Replicas')).toHaveValue('2');
+      await expect(page.getByRole('status').filter({ hasText: 'The form has' })).toHaveText(
+        'The form has 1 page, and a page to review the values.',
+      );
+    });
+
+    test('the template gets the values of the form', async ({ page }) => {
+      const { app, examples } = await openEditor(page);
+      await examples.getByRole('button', { name: 'Choices' }).click();
+      await app.getByText('staging').click();
+      await app.getByRole('button', { name: 'Review' }).click();
+      await app.getByRole('button', { name: 'Create' }).click();
+
+      await expect(log(app).filter({ hasText: 'info:' })).toHaveText(
+        /info: \{"language":"go","public":false,"environments":\["staging"\]\}$/,
+      );
+    });
+
+    test('the schema checks the values', async ({ page }) => {
+      const { app, examples } = await openEditor(page);
+      await examples.getByRole('button', { name: 'Rules' }).click();
+      await app.getByLabel('Name').fill('A');
+      await app.getByRole('button', { name: 'Review' }).click();
+
+      await expect(app.getByText("'Name' must NOT have fewer than 3 characters")).toBeVisible();
+      await expect(app.getByRole('button', { name: 'Create' })).toHaveCount(0);
+
+      await app.getByLabel('Name').fill('orders');
+      await app.getByRole('button', { name: 'Review' }).click();
+      await expect(app.getByRole('button', { name: 'Create' })).toBeVisible();
+    });
+
+    test('a field can depend on another field', async ({ page }) => {
+      const { app, examples } = await openEditor(page);
+      await examples.getByRole('button', { name: 'Two pages' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'The form has' })).toContainText(
+        '2 pages',
+      );
+      await app.getByLabel('Name').fill('orders');
+      await app.getByRole('button', { name: 'Next' }).click();
+
+      await expect(app.getByText('Engine')).toHaveCount(0);
+      await app.getByText('With a database').click();
+      await expect(app.getByText('Engine')).toBeVisible();
+    });
+
+    test('text that is not a list of pages gets a message, and the form stays', async ({
+      page,
+    }) => {
+      const { app, text, show } = await openEditor(page);
+      await text.fill('- title: [');
+      await show.click();
+      await expect(page.getByRole('alert').filter({ hasText: 'parameters' })).toContainText(
+        'These are not the parameters of a template.',
+      );
+      await expect(app.getByLabel('Name')).toBeVisible();
+
+      await text.fill('- title: One field\n  properties:\n    city:\n      type: string\n');
+      await show.click();
+      await expect(app.getByLabel('city')).toBeVisible();
+      await expect(app.getByLabel('Name')).toHaveCount(0);
+    });
+  });
+});

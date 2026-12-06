@@ -354,6 +354,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                       |                                      | collators and the documents of the index above the app      |
 | `home-page`           | HomeIntroApp, HomeLayoutsApp         | A home page with widgets, visits and an edit mode, with the |
 |                       |                                      | storage of the user below it, and three default layouts     |
+| `software-templates`  | TemplatesIntroApp, TemplateFormApp   | A template that makes a repository and a component, and an  |
+|                       |                                      | editor for the parameters of a template with a live form    |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -366,6 +368,14 @@ in place of the `localStorage` of the browser, so every app starts with the layo
 config. They also have a layout module (`home-intro/wideGridLayoutModule.tsx`) that renders
 the grid of the home plugin with twelve columns at the width of a post: the default grid has
 six columns there, and puts all widgets below each other.
+
+The template of `software-templates` does its work in the browser. `InMemoryScaffolderApi`
+takes actions that run there, and `src/backstage/templates-intro/world.ts` has four with the
+names and inputs of real ones: `fetch:template` fills in the files of a skeleton,
+`publish:github` adds a repository to a list below the app, and `catalog:register` reads the
+`catalog-info.yaml` of that repository into the catalog of the app
+(`src/backstage/catalog/MutableCatalog.ts`). Steps with an action that the API does not have
+still only log their input, as in the other posts.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores

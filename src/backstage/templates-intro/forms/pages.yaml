@@ -1,0 +1,29 @@
+- title: The service
+  required:
+    - name
+  properties:
+    name:
+      title: Name
+      type: string
+- title: The database
+  properties:
+    database:
+      title: With a database
+      type: boolean
+      default: false
+  dependencies:
+    database:
+      oneOf:
+        - properties:
+            database:
+              const: false
+        - properties:
+            database:
+              const: true
+            engine:
+              title: Engine
+              type: string
+              enum:
+                - postgres
+                - mysql
+              default: postgres

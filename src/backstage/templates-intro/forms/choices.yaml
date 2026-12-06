@@ -1,0 +1,29 @@
+- title: Choices
+  properties:
+    language:
+      title: Language
+      type: string
+      enum:
+        - go
+        - java
+        - typescript
+      enumNames:
+        - Go
+        - Java
+        - TypeScript
+      default: go
+    public:
+      title: Open to the internet
+      type: boolean
+      default: false
+    environments:
+      title: Environments
+      type: array
+      uniqueItems: true
+      items:
+        type: string
+        enum:
+          - test
+          - staging
+          - production
+      ui:widget: checkboxes
