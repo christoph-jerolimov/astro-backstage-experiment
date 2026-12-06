@@ -1056,3 +1056,128 @@ test.describe('TechDocs', () => {
     });
   });
 });
+
+test.describe('sign-in and identity', () => {
+  const title = 'Sign-in app with a catalog';
+
+  /** The app has no navigation before somebody signs in. */
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/sign-in-and-identity/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(app.getByRole('heading', { name: 'Sign in with Example ID' })).toBeVisible();
+    return app;
+  }
+
+  const account = (app: Locator, name: string) =>
+    app
+      .getByRole('group', { name: 'Accounts' })
+      .getByRole('button', { name: new RegExp(`^${name},`) });
+  const resolver = (page: Page, name: string) =>
+    page
+      .getByRole('group', { name: 'Sign-in resolvers of the auth backend' })
+      .getByRole('button', { name, exact: true });
+  const session = (page: Page) => page.locator('#session');
+  const owned = (app: Locator, count: number) =>
+    app.getByRole('heading', { name: `Owned Components (${count})` }).first();
+
+  test('the app has only a sign-in page before a sign-in', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(nav(app)).toHaveCount(0);
+    await expect(app.getByRole('group', { name: 'Accounts' }).getByRole('button')).toHaveText([
+      'Ada, ada@example.com',
+      'Grace, grace@example.com',
+      'Linus, linus@contractor.example',
+      'A stranger, grace@elsewhere.example',
+    ]);
+    await expect(session(page)).toContainText('Nobody is signed in.');
+    await expect(page.getByText('- resolver: emailMatchingUserEntityProfileEmail')).toBeVisible();
+  });
+
+  test('a user of the catalog signs in, and owns what the team owns', async ({ page }) => {
+    const app = await open(page);
+
+    await account(app, 'Grace').click();
+    await expect(owned(app, 2)).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop API' })).toBeVisible();
+    await expect(session(page).locator('dd')).toHaveText([
+      'Grace, grace@example.com',
+      'user:default/grace',
+      'user:default/grace, group:default/team-backend',
+      'emailMatchingUserEntityProfileEmail',
+    ]);
+
+    // A sign-out leads back to the sign-in page. Another user owns other things.
+    await session(page).getByRole('button', { name: 'Sign out' }).click();
+    await expect(session(page)).toContainText('Nobody is signed in.');
+    await account(app, 'Ada').click();
+    await expect(owned(app, 1)).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toBeVisible();
+    await expect(session(page).locator('dd').nth(2)).toHaveText(
+      'user:default/ada, group:default/team-web',
+    );
+  });
+
+  test('a sign-in fails when the resolver finds no user', async ({ page }) => {
+    const app = await open(page);
+
+    await account(app, 'Linus').click();
+    await expect(app.getByRole('alert')).toHaveText(
+      'Login failed; caused by Error: Failed to sign-in, unable to resolve user identity. ' +
+        'Please verify that your catalog contains the expected User entities that would match ' +
+        'your configured sign-in resolver.',
+    );
+    await expect(session(page)).toContainText('Nobody is signed in.');
+
+    // By the name, the catalog has him.
+    await resolver(page, 'By name').click();
+    await account(app, 'Linus').click();
+    await expect(owned(app, 2)).toBeVisible();
+    await expect(session(page).locator('dd').nth(1)).toHaveText('user:default/linus');
+    await expect(session(page).locator('dd').nth(3)).toHaveText(
+      'emailLocalPartMatchingUserEntityName',
+    );
+  });
+
+  test('the resolver by name takes any domain, unless the config has a list', async ({ page }) => {
+    const app = await open(page);
+
+    await resolver(page, 'By name').click();
+    await account(app, 'A stranger').click();
+    // The stranger is Grace now.
+    await expect(owned(app, 2)).toBeVisible();
+    await expect(session(page).locator('dd')).toHaveText([
+      'A stranger, grace@elsewhere.example',
+      'user:default/grace',
+      'user:default/grace, group:default/team-backend',
+      'emailLocalPartMatchingUserEntityName',
+    ]);
+
+    await resolver(page, 'By name, two domains').click();
+    await expect(page.getByText('allowedDomains:')).toBeVisible();
+    await account(app, 'A stranger').click();
+    await expect(app.getByRole('alert')).toHaveText(
+      'Login failed; caused by Error: Sign-in user email is not from an allowed domain',
+    );
+    // The contractor has one of the two domains.
+    await account(app, 'Linus').click();
+    await expect(owned(app, 2)).toBeVisible();
+  });
+
+  test('a person without a user in the catalog can get in, and owns nothing', async ({ page }) => {
+    const app = await open(page);
+
+    await resolver(page, 'Everyone').click();
+    await expect(page.getByText('dangerouslyAllowSignInWithoutUserInCatalog: true')).toBeVisible();
+    await account(app, 'A stranger').click();
+
+    // Nothing is owned, the catalog shows all components.
+    await expect(app.getByRole('heading', { name: 'All Components (3)' }).first()).toBeVisible();
+    await expect(session(page).locator('dd')).toHaveText([
+      'A stranger, grace@elsewhere.example',
+      'user:default/grace@elsewhere.example, and the catalog has no such user',
+      'user:default/grace@elsewhere.example',
+      'emailMatchingUserEntityProfileEmail',
+    ]);
+  });
+});

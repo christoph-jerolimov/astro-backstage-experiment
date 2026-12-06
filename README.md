@@ -361,6 +361,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | users, owners and everyone, and a plugin that hears signals  |
 | `techdocs`                  | TechDocsIntroApp, TechDocsEditorApp  | The reader of TechDocs with documentation that is built from |
 |                             |                                      | Markdown files, and an editor for these files with a build   |
+| `sign-in-and-identity`      | IdentityIntroApp                     | A sign-in page with accounts of a provider, four configs of  |
+|                             |                                      | sign-in resolvers, and the identity of the session below     |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -395,6 +397,11 @@ MkDocs does with them: it reads the name and the navigation from `mkdocs.yml`, r
 Markdown file with micromark, links the pages, and cuts them into sections for the search.
 `techDocsWith` in `src/backstage/techdocs/inMemoryTechDocs.ts` gives such pages to the
 TechDocs plugin in place of a backend.
+
+The sign-in of `sign-in-and-identity` has no auth backend. `src/backstage/identity/signIn.ts`
+does its part: it has the two common sign-in resolvers of Backstage with their logic and
+their messages, and finds the user of an account in the catalog of the app. The sign-in page
+(`exampleIdSignInModule.tsx`) lists the accounts of a provider that does not exist.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
