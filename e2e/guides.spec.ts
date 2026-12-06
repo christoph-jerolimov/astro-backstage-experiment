@@ -420,3 +420,89 @@ test.describe('testing a plugin', () => {
     await expect(check(page)).toHaveText('Waiting. The text is not in the app.');
   });
 });
+
+test.describe('migrating a plugin', () => {
+  const title = 'App with a plugin in migration';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/migrating-a-plugin/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(navigation(app)).toBeVisible();
+    return app;
+  }
+
+  /** A step starts the app again, with the plugin as it is at that step. */
+  async function step(page: Page, name: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'The step of the migration' })
+      .getByRole('button', { name })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(navigation(app)).toBeVisible();
+    return app;
+  }
+
+  const navigation = (app: Locator) => app.getByRole('navigation', { name: 'App navigation' });
+  const shifts = (app: Locator) => app.getByRole('list', { name: 'Shifts' }).getByRole('listitem');
+  const extensions = (page: Page) =>
+    page.getByRole('list', { name: 'Extensions of the plugin' }).getByRole('listitem');
+  const oldHeader = (app: Locator) => app.getByText('Who to call when a service is down');
+
+  const bothShifts = [
+    'Team Web: Ada Lovelace until Friday',
+    'Team Backend: Grace Hopper until Monday',
+  ];
+  const finalIds = ['api:on-call', 'entity-card:on-call', 'page:on-call'];
+
+  test('the converted plugin has its old header, long IDs and no navigation item', async ({
+    page,
+  }) => {
+    const app = await open(page);
+
+    await expect(shifts(app)).toHaveText(bothShifts);
+    await expect(oldHeader(app)).toBeVisible();
+    await expect(navigation(app).getByRole('link')).toHaveText(['Catalog']);
+    await expect(extensions(page)).toHaveText([
+      'api:on-call/plugin.on-call.service',
+      'entity-card:on-call/on-call',
+      'page:on-call/on-call',
+    ]);
+  });
+
+  test('with blueprints the plugin has the header of the app and short IDs', async ({ page }) => {
+    await open(page);
+    const app = await step(page, '2. Blueprints');
+
+    await expect(shifts(app)).toHaveText(bothShifts);
+    await expect(oldHeader(app)).toHaveCount(0);
+    await expect(navigation(app).getByRole('link')).toHaveText(['Catalog', 'On call']);
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('On call');
+    await expect(extensions(page)).toHaveText(finalIds);
+  });
+
+  test('the migrated plugin has the same extensions as the one with blueprints', async ({
+    page,
+  }) => {
+    await open(page);
+    const app = await step(page, '3. Migrated');
+
+    await expect(shifts(app)).toHaveText(bothShifts);
+    await expect(navigation(app).getByRole('link')).toHaveText(['Catalog', 'On call']);
+    await expect(extensions(page)).toHaveText(finalIds);
+  });
+
+  for (const name of ['1. Converted', '2. Blueprints', '3. Migrated']) {
+    test(`the card works at the step "${name}", and links to the page`, async ({ page }) => {
+      await open(page);
+      await step(page, name);
+      await page.getByRole('radio', { name: 'Start on a component, with the card' }).check();
+      const app = page.locator(`[data-backstage-app="${title}"]`);
+
+      await expect(app.getByRole('heading', { name: 'Shop API' })).toBeVisible();
+      await expect(app.getByText('Grace Hopper is on call until Monday.')).toBeVisible();
+
+      await app.getByRole('link', { name: 'All shifts' }).click();
+      await expect(shifts(app)).toHaveText(bothShifts);
+    });
+  }
+});
