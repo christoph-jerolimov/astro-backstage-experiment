@@ -2,58 +2,30 @@
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import { withBase } from '../paths';
-import { groupPosts, sectionId } from '../series';
 
-// The newest section first, the posts of a section in the order to read them.
-const groups = groupPosts(await getCollection('blog')).reverse();
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime(),
+);
 ---
 
-<Layout title="Astro Backstage Blog">
-  <h1 class="mb-4 text-4xl font-bold">Blog</h1>
-  <p class="mb-6 text-slate-700 dark:text-slate-300">
-    Most posts are a part of a series about the new frontend system of Backstage. Start with{' '}
-    <a
-      href={withBase('/blog/extension-blueprints/')}
-      class="font-medium text-indigo-600 underline dark:text-indigo-400"
-    >
-      the overview of the series
-    </a>
-    .
-  </p>
-  <nav aria-label="Sections" class="mb-12">
-    <ul class="flex flex-wrap gap-2 text-sm">
-      {groups.map(({ section, posts }) => (
-        <li>
-          <a
-            href={`#${sectionId(section)}`}
-            class="block rounded-full bg-slate-100 px-3 py-1 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+<Layout title="Astro Backstage Blog" current="blog">
+  <h1 class="mb-8 text-4xl font-bold">Blog</h1>
+  <ul class="space-y-8">
+    {posts.map((post) => (
+      <li>
+        <a href={withBase(`/blog/${post.id}/`)} class="group block">
+          <h2 class="text-2xl font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+            {post.data.title}
+          </h2>
+          <time
+            datetime={post.data.pubDate.toISOString()}
+            class="text-sm text-slate-500 dark:text-slate-400"
           >
-            {section.title} <span class="text-slate-500 dark:text-slate-400">{posts.length}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  </nav>
-  {groups.map(({ section, posts }) => (
-    <section aria-labelledby={sectionId(section)} class="mb-12">
-      <h2
-        id={sectionId(section)}
-        class="mb-5 scroll-mt-4 border-b border-slate-200 pb-2 text-2xl font-bold dark:border-slate-800"
-      >
-        {section.title}
-      </h2>
-      <ul class="space-y-5">
-        {posts.map((post) => (
-          <li>
-            <a href={withBase(`/blog/${post.id}/`)} class="group block">
-              <h3 class="text-lg font-semibold group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
-                {post.data.title}
-              </h3>
-              <p class="mt-1 text-slate-700 dark:text-slate-300">{post.data.description}</p>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  ))}
+            {post.data.pubDate.toLocaleDateString('en-US', { dateStyle: 'long' })}
+          </time>
+          <p class="mt-1 text-slate-700 dark:text-slate-300">{post.data.description}</p>
+        </a>
+      </li>
+    ))}
+  </ul>
 </Layout>

@@ -30,7 +30,7 @@ const { Content } = await render(post);
   <article class="prose prose-slate dark:prose-invert max-w-none">
     <h1>{post.data.title}</h1>
     <p class="text-sm text-slate-500 dark:text-slate-400">
-      <a href={withBase(`/#${sectionId(section)}`)} class="font-normal text-inherit">
+      <a href={withBase(`/tutorials/#${sectionId(section)}`)} class="font-normal text-inherit">
         {section.title}
       </a>
       {' · '}
