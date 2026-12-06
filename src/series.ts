@@ -23,6 +23,10 @@ export const sections: Section[] = [
     ],
   },
   {
+    title: 'Getting started with Backstage',
+    posts: ['what-is-backstage'],
+  },
+  {
     title: 'Start of the series',
     posts: ['extension-blueprints'],
   },

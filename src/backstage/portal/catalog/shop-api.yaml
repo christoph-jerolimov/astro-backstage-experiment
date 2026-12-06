@@ -1,0 +1,44 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-api
+  title: Shop API
+  description: Products, carts and orders.
+  tags:
+    - java
+  annotations:
+    github.com/project-slug: example/shop-api
+spec:
+  type: service
+  lifecycle: production
+  owner: team-backend
+  system: shop
+  providesApis:
+    - orders-api
+  dependsOn:
+    - resource:orders-db
+    - component:invoice-worker
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: orders-api
+  title: Orders API
+  description: Create an order and read its state.
+spec:
+  type: openapi
+  lifecycle: production
+  owner: team-backend
+  system: shop
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: Orders API
+      version: 1.0.0
+    paths:
+      /orders:
+        post:
+          summary: Create an order
+      /orders/{id}:
+        get:
+          summary: Read an order

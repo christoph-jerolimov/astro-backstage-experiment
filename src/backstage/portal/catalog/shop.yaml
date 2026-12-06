@@ -1,0 +1,19 @@
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: shop
+  title: Shop
+  description: Everything that the online shop needs to run.
+spec:
+  owner: team-backend
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: orders-db
+  title: Orders database
+  description: The PostgreSQL database with all orders.
+spec:
+  type: database
+  owner: team-backend
+  system: shop

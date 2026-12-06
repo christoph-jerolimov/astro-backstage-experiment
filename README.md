@@ -106,6 +106,8 @@ The tags and their descriptions are in `src/tags.ts`. A post about Backstage has
   Backstage UI have `ui`.
 - `users` is for posts that only need the config of an app. `developers` is for posts with
   code for a plugin or a module.
+- The posts of the series for beginners also have `getting-started`. The ones about
+  Backstage as a whole have no plugin.
 - The posts about the blog itself have the tag `astro`.
 
 Every post shows its tags below its title. A tag links to a page with all posts that have
@@ -327,6 +329,22 @@ UI, and the attribute `data-theme-mode`, which follows the theme of the blog.
 | `backstage-ui-layout` | Text, Link, Flex, Grid, Box, Card, Avatar, Skeleton                                           |
 | `backstage-ui-forms`  | Button, ButtonIcon, ToggleButton, TextField, SearchField, Select, Choices, Slider, DatePicker |
 | `backstage-ui-data`   | Table, Tabs, TagGroup, List, Accordion, Alert, Dialog, Menu, Tooltip                          |
+
+## Posts for getting started with Backstage
+
+The series for people who are new to Backstage shows a small developer portal, with the real
+plugins of Backstage and without a backend. Its parts are in `src/backstage/portal`:
+
+- `catalog/*.yaml` are the files of the catalog, as teams have them in their repositories.
+  The posts show the files, and the apps read their entities from the same files.
+- `parseCatalog.ts` reads the entities of a file, `addRelations.ts` adds the relations that
+  the catalog backend makes out of fields like `owner` and `dependsOn`.
+- `portalFeatures.ts` has the plugins of the portal, the modules that replace their APIs,
+  and the entries for `app.extensions`.
+
+| Post                | App       | What it shows                                              |
+| :------------------ | :-------- | :--------------------------------------------------------- |
+| `what-is-backstage` | PortalApp | A portal with a home page, a catalog, templates and search |
 
 ## CI and publishing
 

@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: invoice-worker
+  title: Invoice worker
+  description: Writes an invoice for every order.
+  tags:
+    - go
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-backend
+  system: shop
+  dependsOn:
+    - resource:orders-db

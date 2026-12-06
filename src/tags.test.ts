@@ -22,6 +22,17 @@ describe('checkTags', () => {
     );
   });
 
+  it('accepts a post for beginners about Backstage as a whole, without a plugin', () => {
+    expect(checkTags(['backstage', 'getting-started', 'users'])).toBeUndefined();
+    expect(checkTags(['backstage', 'getting-started', 'catalog', 'users'])).toBeUndefined();
+    expect(checkTags(['backstage', 'getting-started', 'catalog', 'search', 'users'])).toMatch(
+      /needs one of these tags: frontend-system/,
+    );
+    expect(checkTags(['backstage', 'getting-started'])).toMatch(
+      /needs one of these tags: users, developers/,
+    );
+  });
+
   it('wants one audience for a post about Backstage', () => {
     expect(checkTags(['backstage', 'catalog'])).toMatch(
       /needs one of these tags: users, developers/,

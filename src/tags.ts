@@ -5,6 +5,8 @@
 export const tags = {
   backstage: 'Posts about Backstage and its new frontend system.',
   astro: 'Posts about this blog and how it is made with Astro.',
+  'getting-started':
+    'For people who are new to Backstage: what it is, how it works and what its main plugins do.',
 
   // The plugin that a post is mostly about.
   'frontend-system':
@@ -30,7 +32,7 @@ export type Tag = keyof typeof tags;
 export const tagNames = Object.keys(tags) as [Tag, ...Tag[]];
 
 const audiences: Tag[] = ['users', 'developers'];
-const topics: Tag[] = ['backstage', 'astro'];
+const topics: Tag[] = ['backstage', 'astro', 'getting-started'];
 const plugins = tagNames.filter((tag) => !audiences.includes(tag) && !topics.includes(tag));
 
 /**
@@ -45,7 +47,9 @@ export function checkTags(postTags: readonly Tag[]): string | undefined {
     return `Tags must be unique and in this order: ${sorted.join(', ')}`;
   }
   if (postTags.includes('backstage')) {
-    if (postTags.filter((tag) => plugins.includes(tag)).length !== 1) {
+    // The first posts for beginners are about Backstage as a whole, and about no plugin.
+    const count = postTags.filter((tag) => plugins.includes(tag)).length;
+    if (count > 1 || (count === 0 && !postTags.includes('getting-started'))) {
       return `A post about Backstage needs one of these tags: ${plugins.join(', ')}`;
     }
     if (postTags.filter((tag) => audiences.includes(tag)).length !== 1) {

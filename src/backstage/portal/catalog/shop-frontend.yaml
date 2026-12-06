@@ -1,0 +1,20 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-frontend
+  title: Shop frontend
+  description: The website of the shop.
+  tags:
+    - react
+    - typescript
+  links:
+    - url: https://example.com/shop
+      title: Shop
+      icon: web
+spec:
+  type: website
+  lifecycle: production
+  owner: team-web
+  system: shop
+  consumesApis:
+    - orders-api
