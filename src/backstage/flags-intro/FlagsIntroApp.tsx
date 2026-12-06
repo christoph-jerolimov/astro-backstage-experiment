@@ -2,6 +2,7 @@ import type { JsonValue } from '@backstage/types';
 import userSettingsPlugin from '@backstage/plugin-user-settings/alpha';
 import { useEffect, useState } from 'react';
 import { BrowserCatalogClient } from '../catalog/BrowserCatalogClient';
+import { blogThemeSyncModule } from '../embedded/blogThemeSyncModule';
 import EmbeddedBackstageApp from '../embedded/EmbeddedBackstageApp';
 import { portalEntities } from '../portal/portalCatalog';
 import { catalogWith } from '../scaffolder/inMemoryScaffolder';
@@ -14,6 +15,8 @@ const features = [
   ...catalogWith(new BrowserCatalogClient({ entities })),
   releasesPlugin,
   userSettingsPlugin,
+  // The settings have a choice for the theme. The blog follows it.
+  blogThemeSyncModule,
 ];
 
 /** In an `app-config.yaml` this is the list under `app.extensions`. */
