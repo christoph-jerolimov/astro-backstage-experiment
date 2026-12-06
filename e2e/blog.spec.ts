@@ -12,15 +12,15 @@ test.describe('home page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Latest posts' })).toBeVisible();
     const latest = page.locator('main > ul').getByRole('heading', { level: 2 });
     await expect(latest).toHaveText([
+      'Backstage UI: layout, text and cards',
       'Routes and sub-routes: how pages and sub-pages navigate',
       'Routes in a tab of the catalog: entity contents and their sub-routes',
-      'Translated titles: pages, sub-pages and entity tabs in the language of the reader',
     ]);
 
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Routes between plugins: external routes and their bindings',
+      'Translated titles: pages, sub-pages and entity tabs in the language of the reader',
     );
 
     // The 13 posts are the newest, in the order of their dates.
@@ -60,9 +60,7 @@ test.describe('blog page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     const titles = page.getByRole('heading', { level: 2 });
     await expect(titles).toHaveCount(allPosts.length);
-    await expect(titles.first()).toHaveText(
-      'Routes and sub-routes: how pages and sub-pages navigate',
-    );
+    await expect(titles.first()).toHaveText('Backstage UI: layout, text and cards');
     await expect(titles.last()).toHaveText('Hello, world!');
 
     const dates = await page

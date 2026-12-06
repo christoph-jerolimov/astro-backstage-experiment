@@ -102,7 +102,8 @@ The tags and their descriptions are in `src/tags.ts`. A post about Backstage has
 
 - The tag of the plugin is the ID of the plugin: `app`, `app-visualizer`, `catalog`, `home`,
   `permission`, `scaffolder`, `search` or `techdocs`. A post about the framework itself,
-  like the one about the `PageBlueprint`, has `frontend-system` in its place.
+  like the one about the `PageBlueprint`, has `frontend-system` in its place. The posts about
+  Backstage UI have `ui`.
 - `users` is for posts that only need the config of an app. `developers` is for posts with
   code for a plugin or a module.
 - The posts about the blog itself have the tag `astro`.
@@ -310,6 +311,20 @@ The posts show the source files of their apps, imported with `?raw`. A change to
 files changes the screenshots of its post.
 
 `e2e/blueprints.spec.ts` tests the apps of these posts.
+
+## Posts about Backstage UI
+
+The posts about Backstage UI show components of `@backstage/ui` without a Backstage app
+around them. An example is one file in `src/backstage/ui/examples` with the component as its
+default export. A post renders it with `<UiExample name="Card" />`, which shows the live
+component and the source of the file below it.
+
+`UiExampleView.tsx` gives the example what an app would give it: the stylesheet of Backstage
+UI, and the attribute `data-theme-mode`, which follows the theme of the blog.
+
+| Post                  | Examples                                            |
+| :-------------------- | :-------------------------------------------------- |
+| `backstage-ui-layout` | Text, Link, Flex, Grid, Box, Card, Avatar, Skeleton |
 
 ## CI and publishing
 

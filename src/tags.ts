@@ -17,6 +17,7 @@ export const tags = {
   scaffolder: 'The scaffolder plugin: templates, their forms and tasks.',
   search: 'The search plugin: filters, result types and results.',
   techdocs: 'The TechDocs plugin: the documentation of entities.',
+  ui: 'Backstage UI, the component library of Backstage. It is a package and not a plugin.',
 
   // Who a post is for.
   users:

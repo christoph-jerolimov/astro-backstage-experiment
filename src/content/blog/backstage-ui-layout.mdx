@@ -1,0 +1,99 @@
+---
+title: 'Backstage UI: layout, text and cards'
+description: Backstage UI is the component library of Backstage. Live examples of its components for text, links, layout, cards, avatars and placeholders, each with its source.
+pubDate: 2026-12-16T10:00:00Z
+tags: [backstage, ui, developers]
+---
+
+import UiExample from '../../backstage/ui/UiExample.astro';
+
+The embedded apps of this blog are full of components from `@backstage/ui`: every `Flex`,
+`Text` and `Button` in the examples of the other posts comes from it. Backstage UI, or BUI,
+is the component library that the new parts of Backstage are built with. Its components are
+made with React Aria and plain CSS, and its docs are at
+[ui.backstage.io](https://ui.backstage.io).
+
+This post is the first of three about the components. The examples are live: they are
+rendered in this page, without a Backstage app around them. Below each one is its
+complete source.
+
+## What a component needs
+
+Two things, and an app has both:
+
+- **The stylesheet.** An app imports `@backstage/ui/css/styles.css` once. It has the
+  design tokens, as CSS variables that start with `--bui-`, and the styles of all
+  components.
+- **A theme.** The attribute `data-theme-mode` with `light` or `dark` selects the values
+  of the tokens. An app sets it on the `body`. The examples follow the theme of this blog:
+  try the button at the top of the page.
+
+## Text
+
+`Text` has the type scale of Backstage: four sizes for titles and four for body text.
+`as` chooses the HTML element, and is independent of the look.
+
+<UiExample name="Text" />
+
+## Link
+
+`Link` takes the same props for its look as `Text`. In an app it navigates without a
+reload for a path of the app, and opens other addresses as usual.
+
+<UiExample name="Link" />
+
+## Flex
+
+`Flex` arranges its children in a row or a column. Most of its props accept one value, or
+an object with a value for each breakpoint.
+
+<UiExample name="Flex" />
+
+## Grid
+
+`Grid.Root` has columns of the same width, and `Grid.Item` is for a child that takes more
+than one column.
+
+<UiExample name="Grid" />
+
+## Box
+
+`Box` is a `div` with props for padding, margin and size. With `bg="neutral"` it becomes a
+surface, and the components in it know which background they are on.
+
+<UiExample name="Box" />
+
+## Card
+
+A `Card` has a header, a body and a footer, all optional. With `onPress` or `href` the
+whole card is one button or one link, and needs a `label` for screen readers.
+
+<UiExample name="Card" />
+
+## Avatar
+
+`Avatar` shows a picture of a person, and the initials of the name while there is none.
+
+<UiExample name="Avatar" />
+
+## Skeleton
+
+`Skeleton` is a placeholder for content that is still loading. Give it the size of the
+content, and the page does not jump when the content arrives.
+
+<UiExample name="Skeleton" />
+
+## Things to know
+
+- Backstage UI has no version 1.0 yet. This blog uses 0.20, and props can change between
+  releases. The changelog of the package lists them.
+- The steps of `gap`, `p` and `m` are multiples of the token `--bui-space`, which is 4
+  pixels by default: `gap="2"` is 8 pixels, `p="4"` is 16.
+- The breakpoints are `xs` (640 pixels), `sm` (768), `md` (1024), `lg` (1280) and `xl`
+  (1536). `initial` is for everything below. They are about the width of the window, not
+  of the element.
+- Use the tokens in your own CSS too, like `var(--bui-radius-3)` in the example of the
+  box. A theme of an app changes the tokens, and your component follows.
+- The neutral backgrounds have four levels. In the light theme, white and a light gray
+  take turns. In the dark theme, every level is lighter than the one before.
+- There is also a `Container`, which centers the content of a page and limits its width.
