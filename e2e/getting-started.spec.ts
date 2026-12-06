@@ -107,3 +107,79 @@ test.describe('what is Backstage', () => {
     await expect(entityTitle(app)).toHaveText('Invoice worker');
   });
 });
+
+test.describe('how Backstage works', () => {
+  const open = (page: Page) => openApp(page, 'how-backstage-works', 'How it works app');
+  const plugin = (page: Page, name: string) => page.getByRole('checkbox', { name });
+  const source = (page: Page) => page.getByLabel('packages/app/src/App.tsx');
+  const requests = (page: Page) => page.getByRole('log', { name: /^Requests to the backend/ });
+
+  test('the app has the pages of the plugins that are turned on', async ({ page }) => {
+    const app = await open(page);
+    await expect(nav(app).getByRole('link')).toHaveText(['Home', 'Catalog', 'Create', 'Search']);
+    await expect(source(page)).toContainText(
+      'features: [homePlugin, catalogPlugin, scaffolderPlugin, searchPlugin],',
+    );
+
+    await plugin(page, 'Search').uncheck();
+    await expect(nav(app).getByRole('link')).toHaveText(['Home', 'Catalog', 'Create']);
+    await expect(source(page)).not.toContainText('searchPlugin');
+
+    // The scaffolder needs the catalog, and goes with it.
+    await plugin(page, 'Catalog').uncheck();
+    await expect(plugin(page, 'Scaffolder')).not.toBeChecked();
+    await expect(nav(app).getByRole('link')).toHaveText(['Home']);
+    await expect(source(page)).toContainText('features: [homePlugin],');
+
+    // An app without plugins starts, and has no page.
+    await plugin(page, 'Home').uncheck();
+    await expect(app.getByText('PAGE NOT FOUND')).toBeVisible();
+    await expect(source(page)).toContainText('features: [],');
+
+    // And the scaffolder brings the catalog. The app starts with the first of its pages.
+    await plugin(page, 'Scaffolder').check();
+    await expect(plugin(page, 'Catalog')).toBeChecked();
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Create']);
+    await expect(nav(app).getByRole('link', { name: 'Catalog' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('the list has the requests that the pages send', async ({ page }) => {
+    const app = await open(page);
+    await expect(page.getByText('Requests to the backend: 0')).toBeVisible();
+    await expect(requests(page)).toContainText('No requests so far.');
+
+    await navigate(app, 'Catalog');
+    await expect(requests(page)).toContainText('/api/catalog/entities/by-query');
+    await expect(requests(page)).toContainText('/api/catalog/entity-facets');
+    await expect(page.getByText('Requests to the backend: 0')).toHaveCount(0);
+
+    await app.getByRole('link', { name: 'Shop API' }).first().click();
+    await expect(entityTitle(app)).toHaveText('Shop API');
+    await expect(requests(page)).toContainText(
+      '/api/catalog/entities/by-name/component/default/shop-api',
+    );
+
+    // The page is done, and sends no more requests: the list stays empty.
+    await page.getByRole('button', { name: 'Clear the list' }).click();
+    await expect(page.getByText('Requests to the backend: 0')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page.getByText('Requests to the backend: 0')).toBeVisible();
+
+    await navigate(app, 'Search');
+    await app.getByRole('textbox', { name: 'Search' }).fill('invoice');
+    await expect(requests(page)).toContainText('GET/api/search/query?term=invoice');
+  });
+
+  test('the picture names the plugins of the app and of the backend', async ({ page }) => {
+    await page.goto('/blog/how-backstage-works/');
+
+    const figure = page.getByRole('figure');
+    await expect(figure.getByRole('list', { name: 'Plugins of the app' })).toContainText('home');
+    await expect(figure.getByRole('list', { name: 'Plugins of the backend' })).toContainText(
+      'auth',
+    );
+  });
+});

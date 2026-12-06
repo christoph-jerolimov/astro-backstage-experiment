@@ -1,0 +1,48 @@
+---
+// The parts of a Backstage portal as a picture, made of boxes with the styles of the blog.
+const frontendPlugins = ['home', 'catalog', 'scaffolder', 'search', '…'];
+const backendPlugins = ['catalog', 'scaffolder', 'search', 'auth', 'proxy', '…'];
+
+const box = 'rounded-lg border border-slate-200 p-4 dark:border-slate-800';
+const chip =
+  'rounded-md bg-indigo-50 px-2 py-1 font-mono text-xs text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200';
+const note = 'text-slate-500 dark:text-slate-400';
+---
+
+<figure class="not-prose my-6 text-sm text-slate-700 dark:text-slate-200">
+  <div class={box}>
+    <p class="font-semibold">The app, in the browser</p>
+    <p class={note}>A React app. Its plugins add pages, tabs and cards.</p>
+    <ul class="mt-3 flex flex-wrap gap-2" aria-label="Plugins of the app">
+      {frontendPlugins.map((plugin) => (
+        <li class={chip}>{plugin}</li>
+      ))}
+    </ul>
+  </div>
+  <p class={`py-2 text-center ${note}`}>
+    ↓ requests to <code>/api/catalog</code>, <code>/api/search</code>, … &nbsp; ↑ answers as JSON
+  </p>
+  <div class={box}>
+    <p class="font-semibold">The backend, on a server</p>
+    <p class={note}>
+      A Node.js service. Its plugins answer requests and do work in the background.
+    </p>
+    <ul class="mt-3 flex flex-wrap gap-2" aria-label="Plugins of the backend">
+      {backendPlugins.map((plugin) => (
+        <li class={chip}>{plugin}</li>
+      ))}
+    </ul>
+  </div>
+  <p class={`py-2 text-center ${note}`}>↓ reads and writes</p>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <div class={box}>
+      <p class="font-semibold">A database</p>
+      <p class={note}>PostgreSQL. Every backend plugin has its own tables.</p>
+    </div>
+    <div class={box}>
+      <p class="font-semibold">Your other tools</p>
+      <p class={note}>GitHub or GitLab, Kubernetes, the CI system, the cloud.</p>
+    </div>
+  </div>
+  <figcaption class={`mt-3 text-center ${note}`}>The parts of a Backstage portal.</figcaption>
+</figure>
