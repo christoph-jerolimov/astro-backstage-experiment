@@ -126,6 +126,10 @@ export const sections: Section[] = [
     title: 'Routes and titles of pages',
     posts: ['routes-and-sub-routes', 'entity-content-routes', 'translated-titles'],
   },
+  {
+    title: 'Backstage UI',
+    posts: ['backstage-ui-layout'],
+  },
 ];
 
 /** The ID of the heading of a section on the tutorials page. */

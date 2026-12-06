@@ -5,17 +5,20 @@ import styles from '@backstage/ui/css/styles.css?inline';
 /** Marks the root element of an embedded Backstage app. */
 export const EMBEDDED_APP_ATTRIBUTE = 'data-backstage-app';
 
+/** Marks the root element of an example with components of Backstage UI, without an app. */
+export const UI_EXAMPLE_ATTRIBUTE = 'data-backstage-ui';
+
 const STYLE_ELEMENT_ID = 'backstage-ui-styles';
 
 /**
  * Backstage UI expects to own the page and styles `html` and `body` (font, text color,
- * background). Point these rules to the root element of the embedded apps instead, so that
- * they don't leak into the page around the apps.
+ * background). Point these rules to the root elements of the embedded apps and of the
+ * examples instead, so that they don't leak into the page around them.
  */
 function scopeDocumentRules(rules: CSSRuleList) {
   for (const rule of Array.from(rules)) {
     if (rule instanceof CSSStyleRule && ['html', 'body'].includes(rule.selectorText)) {
-      rule.selectorText = `[${EMBEDDED_APP_ATTRIBUTE}]`;
+      rule.selectorText = `[${EMBEDDED_APP_ATTRIBUTE}], [${UI_EXAMPLE_ATTRIBUTE}]`;
     }
     if ('cssRules' in rule) {
       scopeDocumentRules(rule.cssRules as CSSRuleList);
