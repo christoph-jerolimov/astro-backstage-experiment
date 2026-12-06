@@ -90,7 +90,7 @@ test.describe('post with two inline backstage apps', () => {
   });
 
   test('going back in the browser leaves the post', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/blog/');
     await page.getByRole('link', { name: /Two Backstage apps/ }).click();
 
     const first = page.locator('[data-backstage-app]').nth(0);

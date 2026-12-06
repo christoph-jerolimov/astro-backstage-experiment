@@ -6,9 +6,13 @@ const posts = readdirSync(new URL('../src/content/blog', import.meta.url))
   .map((file) => file.replace(/\.mdx?$/, ''))
   .sort();
 
-/** The home page, the tutorials page and every post. New posts are picked up automatically. */
+/**
+ * The home page, the list of all posts, the tutorials page and every post. New posts are
+ * picked up automatically.
+ */
 export const pages = [
   { name: 'home', path: '/' },
+  { name: 'blog', path: '/blog/' },
   { name: 'tutorials', path: '/tutorials/' },
   ...posts.map((id) => ({ name: `blog-${id}`, path: `/blog/${id}/` })),
 ];

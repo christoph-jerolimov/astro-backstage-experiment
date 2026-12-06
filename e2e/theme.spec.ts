@@ -53,7 +53,7 @@ test.describe('theme toggle', () => {
 
   test('keeps the chosen theme on other pages and after a reload', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto('/');
+    await page.goto('/blog/');
     await page.getByRole('button', { name: 'Switch to dark theme' }).click();
 
     await page.getByRole('link', { name: /Hello, world!/ }).click();
