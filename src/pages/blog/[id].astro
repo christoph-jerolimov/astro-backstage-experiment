@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
+import TagList from '../../components/TagList.astro';
 import Layout from '../../layouts/Layout.astro';
 import { withBase } from '../../paths';
 import { neighborsOf, sectionId, type Neighbors } from '../../series';
@@ -38,6 +39,9 @@ const { Content } = await render(post);
         {post.data.pubDate.toLocaleDateString('en-US', { dateStyle: 'long' })}
       </time>
     </p>
+    {post.data.tags.length > 0 && (
+      <TagList tags={post.data.tags.map((tag) => ({ tag }))} class="not-prose mb-6 list-none p-0" />
+    )}
     <Content />
   </article>
   <nav

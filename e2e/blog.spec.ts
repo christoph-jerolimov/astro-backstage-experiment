@@ -281,6 +281,73 @@ test.describe('mdx posts with inline tsx demos', () => {
   });
 });
 
+test.describe('tags', () => {
+  const allTags = (page: Page) => page.getByRole('navigation', { name: 'All tags' });
+
+  test('a post shows its tags, and a tag leads to all posts with it', async ({ page }) => {
+    await page.goto('/blog/catalog-page/');
+    const tagsOfPost = page.getByRole('article').getByRole('list', { name: 'Tags' });
+    await expect(tagsOfPost.getByRole('link')).toHaveText(['backstage', 'catalog', 'developers']);
+
+    await tagsOfPost.getByRole('link', { name: 'catalog' }).click();
+    await expect(page).toHaveURL(/\/tags\/catalog\/$/);
+    await expect(page).toHaveTitle('Posts with the tag catalog');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posts with the tag catalog');
+    await expect(page.getByText('The catalog plugin: its list')).toBeVisible();
+
+    // The chip of the tag has the number of the posts on the page.
+    const current = allTags(page).locator('[aria-current="page"]');
+    await expect(current).toHaveText(/^catalog \d+$/);
+    const count = Number((await current.innerText()).split(' ')[1]);
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(count);
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'page:catalog: the list of the catalog, in pages or replaced',
+      }),
+    ).toBeVisible();
+
+    const dates = await page
+      .locator('main time')
+      .evaluateAll((times) => times.map((time) => time.getAttribute('datetime') ?? ''));
+    expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  test('a post that is not about Backstage has other tags', async ({ page }) => {
+    await page.goto('/blog/interactive-counter/');
+    await expect(
+      page.getByRole('article').getByRole('list', { name: 'Tags' }).getByRole('link'),
+    ).toHaveText(['astro', 'developers']);
+  });
+
+  test('the blog page lists all tags with the number of their posts', async ({ page }) => {
+    await page.goto('/blog/');
+
+    const links = allTags(page).getByRole('link');
+    for (const text of await links.allInnerTexts()) {
+      expect(text).toMatch(/^[a-z-]+ \d+$/);
+    }
+    await expect(links.first()).toHaveText(/^backstage \d+$/);
+    await expect(links.last()).toHaveText(/^developers \d+$/);
+    await expect(links.filter({ hasText: 'astro' })).toHaveText('astro 4');
+
+    await links.filter({ hasText: 'users' }).click();
+    await expect(page).toHaveURL(/\/tags\/users\/$/);
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'app.extensions: the config of the extensions, in depth',
+      }),
+    ).toBeVisible();
+
+    // From one tag to another.
+    await allTags(page)
+      .getByRole('link', { name: /^developers/ })
+      .click();
+    await expect(page).toHaveURL(/\/tags\/developers\/$/);
+  });
+});
+
 test.describe('fonts', () => {
   // The stylesheet of Backstage UI styles the whole page, the posts with embedded Backstage
   // apps must look like the other posts.
