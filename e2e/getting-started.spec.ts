@@ -309,3 +309,95 @@ test.describe('the software catalog', () => {
     });
   });
 });
+
+test.describe('the search', () => {
+  async function open(page: Page): Promise<Locator> {
+    const app = await openApp(page, 'backstage-search', 'Search app');
+    await expect(results(app)).toHaveCount(11);
+    return app;
+  }
+
+  const field = (app: Locator) => app.getByRole('textbox', { name: 'Search' });
+  const results = (app: Locator) => app.getByRole('article').getByRole('listitem');
+  const titles = (app: Locator) => results(app).getByRole('link');
+  const collator = (page: Page, name: string) =>
+    page.getByRole('group', { name: 'Collators of the search backend' }).getByLabel(name);
+
+  test('finds entities, pages of the documentation and questions', async ({ page }) => {
+    const app = await open(page);
+
+    await field(app).fill('invoice');
+    await expect(titles(app)).toHaveText(['Invoice worker', 'Who do I ask about invoices?']);
+    // Every plugin shows its results in its own way.
+    await expect(results(app).first()).toContainText('Kind: Component');
+    await expect(results(app).last()).toContainText('Question from the FAQ, result 2');
+
+    // The search reads the text of the documentation.
+    await field(app).fill('token');
+    await expect(titles(app)).toHaveText(['Shop API | shop-api docs']);
+    await titles(app).click();
+    await expect(app.getByText('Every request needs a token.')).toBeVisible();
+  });
+
+  test('a result of the FAQ leads to the page of its plugin', async ({ page }) => {
+    const app = await open(page);
+
+    await field(app).fill('deploy');
+    await expect(titles(app)).toHaveText([
+      'Deployments | shop-api docs',
+      'How do I deploy the shop?',
+    ]);
+    await titles(app).last().click();
+    await expect(nav(app).getByRole('link', { name: 'FAQ' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('filters by the type of the results and by fields of entities', async ({ page }) => {
+    const app = await open(page);
+
+    await app.getByText('Documentation', { exact: true }).click();
+    await expect(titles(app)).toHaveText([
+      'Shop API | shop-api docs',
+      'Deployments | shop-api docs',
+    ]);
+
+    await app.getByText('Software Catalog', { exact: true }).click();
+    await expect(results(app)).toHaveCount(7);
+    await app.getByRole('checkbox', { name: 'experimental' }).check();
+    await expect(titles(app)).toHaveText(['Invoice worker']);
+  });
+
+  test('the index has the documents of the collators that are turned on', async ({ page }) => {
+    const app = await open(page);
+
+    const index = page.locator('details').filter({ hasText: /^The index has/ });
+    await expect(index.locator('summary')).toHaveText('The index has 11 documents');
+    await index.locator('summary').click();
+    await expect(index.locator('tbody tr')).toHaveCount(11);
+    await expect(index.locator('tbody tr').last()).toContainText('faq');
+    await expect(index.locator('tbody tr').last()).toContainText('/faq');
+
+    await collator(page, 'TechDocs').uncheck();
+    await expect(index.locator('summary')).toHaveText('The index has 9 documents');
+    await expect(index.locator('tbody tr')).toHaveCount(9);
+    // The app starts again, and its search has nothing from the documentation.
+    await expect(results(app)).toHaveCount(9);
+    await field(app).fill('token');
+    await expect(results(app)).toHaveCount(0);
+
+    await collator(page, 'Catalog').uncheck();
+    await collator(page, 'FAQ').uncheck();
+    await expect(index.locator('summary')).toHaveText('The index has 0 documents');
+    await expect(results(app)).toHaveCount(0);
+  });
+
+  test('the picture has the three steps of a document', async ({ page }) => {
+    await page.goto('/blog/backstage-search/');
+
+    await expect(
+      page.getByRole('list', { name: 'From a source to a result' }).locator('> li p:first-child'),
+    ).toHaveText(['1. Collators', '2. The index', '3. The search page']);
+  });
+});

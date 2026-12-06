@@ -350,6 +350,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 | `how-backstage-works` | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend  |
 | `software-catalog`    | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and |
 |                       |                                      | an editor for a `catalog-info.yaml` that the catalog reads |
+| `backstage-search`    | SearchIntroApp                       | A search over entities, documentation and an FAQ, with the |
+|                       |                                      | collators and the documents of the index above the app     |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
