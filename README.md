@@ -439,6 +439,8 @@ in `e2e/guides.spec.ts`.
 |                     |                | translation, a component, an API and two kinds of overrides  |
 | `your-first-plugin` | FirstPluginApp | A plugin in three steps: a page, an API that asks a backend, |
 |                     |                | and a card on the pages of components in the catalog         |
+| `testing-a-plugin`  | TestCasesApp   | The cases of the unit test of a card, rendered in an app     |
+|                     |                | with the fake API of each case and a check for its text      |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -455,6 +457,12 @@ The steps of `your-first-plugin` are `step1.tsx` to `step3.tsx` in `src/backstag
 each one a whole plugin with the ID `on-call`. `onCallBackend.ts` plays the backend of the
 plugin: the app gives it to `backendFetchModule`, so the real client of the plugin and the
 real fetch API make the requests.
+
+The tests of `testing-a-plugin` are `src/backstage/testing/*.test.ts(x)`. They test the plugin
+of `your-first-plugin` with `@backstage/frontend-test-utils`, and `npm test` runs them with all
+other unit tests. For them, `vitest.config.ts` lets Vite bundle the packages of Backstage and
+Material UI, and `src/testSetup.ts` removes what a test rendered. `cases.ts` has the cases of
+the test of the card, and the app of the post shows the same cases.
 
 ## CI and publishing
 
