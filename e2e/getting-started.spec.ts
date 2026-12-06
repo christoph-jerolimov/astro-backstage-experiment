@@ -401,3 +401,164 @@ test.describe('the search', () => {
     ).toHaveText(['1. Collators', '2. The index', '3. The search page']);
   });
 });
+
+test.describe('the home page', () => {
+  const open = (page: Page) => openApp(page, 'home-page', 'Home app');
+
+  /** The titles of the widgets on the home page, in the order of the page. */
+  const widgets = (app: Locator) => app.locator('.MuiCardHeader-title');
+
+  /** The panel of the blog below the first app. */
+  function storage(page: Page) {
+    return {
+      count: page.locator('#user-storage'),
+      entries: page.getByRole('list', { name: /^The storage of this user/ }).getByRole('listitem'),
+      empty: page.getByRole('button', { name: 'Empty the storage' }),
+    };
+  }
+
+  test('starts with the layout of the config and an empty storage', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(app.getByPlaceholder('Search in Home app')).toBeVisible();
+    await expect(widgets(app)).toHaveText([
+      'Toolkit',
+      'Your Starred Entities',
+      'Recently Visited',
+      'Most Visited',
+    ]);
+    // Two widgets of the config are next to each other: the grid has twelve columns.
+    const [toolkit, starred] = await Promise.all(
+      ['Toolkit', 'Your Starred Entities'].map((name) =>
+        widgets(app).filter({ hasText: name }).boundingBox(),
+      ),
+    );
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      expect(starred!.y).toBe(toolkit!.y);
+      expect(starred!.x).toBeGreaterThan(toolkit!.x);
+    }
+    await expect(app.getByText('There are no visits to show yet.')).toHaveCount(2);
+    await expect(storage(page).count).toHaveText('The storage of this user: 0 values');
+    await expect(storage(page).empty).toBeDisabled();
+  });
+
+  test('remembers the pages that a user opens', async ({ page }) => {
+    const app = await open(page);
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Shop API' }).first().click();
+    await expect(entityTitle(app)).toHaveText('Shop API');
+    await navigate(app, 'Home');
+
+    // Both widgets have the page of the entity and the catalog, and not the home page.
+    for (const name of ['Shop API', 'catalog']) {
+      await expect(app.getByRole('link', { name, exact: true })).toHaveCount(2);
+    }
+    await expect(app.getByRole('link', { name: 'home', exact: true })).toHaveCount(0);
+    await expect(app.getByText('1 time')).toHaveCount(2);
+    await expect(storage(page).entries).toHaveText([/^The visited pages/]);
+
+    // A visit leads back to its page.
+    await app.getByRole('link', { name: 'Shop API', exact: true }).first().click();
+    await expect(entityTitle(app)).toHaveText('Shop API');
+  });
+
+  test('lists the entities that a user starred in the catalog', async ({ page }) => {
+    const app = await open(page);
+    await navigate(app, 'Catalog');
+    await app.getByRole('link', { name: 'Invoice worker' }).first().click();
+    await expect(entityTitle(app)).toHaveText('Invoice worker');
+    await app.getByRole('button', { name: 'Add to favorites' }).click();
+    await navigate(app, 'Home');
+
+    await expect(app.getByText('Click the star beside an entity name')).toHaveCount(0);
+    await expect(storage(page).entries.filter({ hasText: 'The starred entities' })).toHaveCount(1);
+    await app.getByText('Invoice worker', { exact: true }).first().click();
+    await expect(entityTitle(app)).toHaveText('Invoice worker');
+  });
+
+  test('the search field leads to the search page', async ({ page }) => {
+    const app = await open(page);
+    await app.getByPlaceholder('Search in Home app').fill('invoice');
+    await app.getByPlaceholder('Search in Home app').press('Enter');
+
+    await expect(nav(app).getByRole('link', { name: 'Search' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(app.getByRole('article').getByRole('listitem')).toHaveCount(1);
+  });
+
+  test('a user changes the page, and the storage keeps the layout', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('button', { name: 'Edit' }).click();
+    await app.getByRole('button', { name: 'Clear all' }).click();
+    await expect(widgets(app)).toHaveCount(0);
+
+    // The dialog lists all widgets that the plugins of the app have.
+    await app.getByRole('button', { name: 'Add widget' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button')).toHaveText([
+      /^Toolkit/,
+      /^Your Starred Entities/,
+      /^Most Visited/,
+      /^Recently Visited/,
+      /^Search/,
+    ]);
+    await dialog.getByRole('button', { name: /^Toolkit/ }).click();
+    await app.getByRole('button', { name: 'Save' }).click();
+    await expect(widgets(app)).toHaveText(['Toolkit']);
+
+    const { entries, empty } = storage(page);
+    await expect(entries).toHaveText([/^The layout of the home page/]);
+    await entries.getByText('The layout of the home page').click();
+    await expect(entries.locator('pre')).toContainText('"id": "HomePageToolkit__');
+
+    // The layout is still there after a visit of another page.
+    await navigate(app, 'Catalog');
+    await navigate(app, 'Home');
+    await expect(widgets(app)).toHaveText(['Toolkit']);
+
+    // Without the stored layout, the page is the one of the config again.
+    await empty.click();
+    await expect(widgets(app)).toHaveCount(4);
+    await expect(storage(page).count).toHaveText('The storage of this user: 0 values');
+  });
+
+  test.describe('with other default layouts', () => {
+    async function openLayouts(page: Page) {
+      const app = await openApp(page, 'home-page', 'Home layouts app');
+      const choices = page.getByRole('group', { name: 'Default layouts of the home page' });
+      const config = page.getByLabel('app-config.yaml');
+      return { app, choices, config };
+    }
+
+    test('the first config has two widgets', async ({ page }) => {
+      const { app, config } = await openLayouts(page);
+
+      await expect(config).toContainText('- component: HomePageToolkit');
+      await expect(app.getByPlaceholder('Search in Home layouts app')).toBeVisible();
+      await expect(widgets(app)).toHaveText(['Toolkit']);
+    });
+
+    test('a widget of the config can be fixed', async ({ page }) => {
+      const { app, choices, config } = await openLayouts(page);
+      await choices.getByRole('button', { name: 'A search that stays' }).click();
+
+      await expect(config).toContainText('deletable: false');
+      await expect(widgets(app)).toHaveText(['Your Starred Entities', 'Recently Visited']);
+      // In the edit mode, two of the three widgets have a button to delete them.
+      await app.getByRole('button', { name: 'Edit' }).click();
+      await expect(app.getByRole('button', { name: 'Save' })).toBeVisible();
+      await expect(app.getByRole('button', { name: 'Delete widget' })).toHaveCount(2);
+    });
+
+    test('without a default the page is empty', async ({ page }) => {
+      const { app, choices, config } = await openLayouts(page);
+      await choices.getByRole('button', { name: 'No default' }).click();
+
+      await expect(config).toHaveCount(0);
+      await expect(app.getByText('No widgets added.')).toBeVisible();
+      await expect(app.getByRole('button', { name: 'Add widget' })).toBeVisible();
+    });
+  });
+});

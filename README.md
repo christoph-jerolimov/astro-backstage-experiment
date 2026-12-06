@@ -344,20 +344,28 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 - `portalFeatures.ts` has the plugins of the portal, the modules that replace their APIs,
   and the entries for `app.extensions`.
 
-| Post                  | Apps                                 | What they show                                             |
-| :-------------------- | :----------------------------------- | :--------------------------------------------------------- |
-| `what-is-backstage`   | PortalApp                            | A portal with a home page, a catalog, templates and search |
-| `how-backstage-works` | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend  |
-| `software-catalog`    | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and |
-|                       |                                      | an editor for a `catalog-info.yaml` that the catalog reads |
-| `backstage-search`    | SearchIntroApp                       | A search over entities, documentation and an FAQ, with the |
-|                       |                                      | collators and the documents of the index above the app     |
+| Post                  | Apps                                 | What they show                                              |
+| :-------------------- | :----------------------------------- | :---------------------------------------------------------- |
+| `what-is-backstage`   | PortalApp                            | A portal with a home page, a catalog, templates and search  |
+| `how-backstage-works` | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend   |
+| `software-catalog`    | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and  |
+|                       |                                      | an editor for a `catalog-info.yaml` that the catalog reads  |
+| `backstage-search`    | SearchIntroApp                       | A search over entities, documentation and an FAQ, with the  |
+|                       |                                      | collators and the documents of the index above the app      |
+| `home-page`           | HomeIntroApp, HomeLayoutsApp         | A home page with widgets, visits and an edit mode, with the |
+|                       |                                      | storage of the user below it, and three default layouts     |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
 has the request that the real client sends for the same call. The list below the app waits
 until the requests have stopped for a moment: pages of the catalog call their client while
 React renders them, and an update at that time would start the page again.
+
+The apps of `home-page` have a storage in memory (`src/backstage/embedded/MemoryStorage.ts`)
+in place of the `localStorage` of the browser, so every app starts with the layout of its
+config. They also have a layout module (`home-intro/wideGridLayoutModule.tsx`) that renders
+the grid of the home plugin with twelve columns at the width of a post: the default grid has
+six columns there, and puts all widgets below each other.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
