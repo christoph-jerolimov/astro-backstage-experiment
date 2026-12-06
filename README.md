@@ -342,9 +342,16 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 - `portalFeatures.ts` has the plugins of the portal, the modules that replace their APIs,
   and the entries for `app.extensions`.
 
-| Post                | App       | What it shows                                              |
-| :------------------ | :-------- | :--------------------------------------------------------- |
-| `what-is-backstage` | PortalApp | A portal with a home page, a catalog, templates and search |
+| Post                  | App           | What it shows                                              |
+| :-------------------- | :------------ | :--------------------------------------------------------- |
+| `what-is-backstage`   | PortalApp     | A portal with a home page, a catalog, templates and search |
+| `how-backstage-works` | HowItWorksApp | Plugins to turn on and off, and the requests to a backend  |
+
+The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
+(`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
+has the request that the real client sends for the same call. The list below the app waits
+until the requests have stopped for a moment: pages of the catalog call their client while
+React renders them, and an update at that time would start the page again.
 
 ## CI and publishing
 
