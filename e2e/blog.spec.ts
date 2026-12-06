@@ -14,13 +14,13 @@ test.describe('home page', () => {
     await expect(latest).toHaveText([
       'Backstage UI: layout, text and cards',
       'Backstage UI: buttons and form fields',
-      'Routes and sub-routes: how pages and sub-pages navigate',
+      'Backstage UI: tables, tabs, menus and dialogs',
     ]);
 
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Routes in a tab of the catalog: entity contents and their sub-routes',
+      'Routes and sub-routes: how pages and sub-pages navigate',
     );
 
     // The 13 posts are the newest, in the order of their dates.
@@ -33,8 +33,8 @@ test.describe('home page', () => {
 
   test('opens a post from the large ones and from the list', async ({ page }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: /^December 15, 2026\s*Routes and sub-routes/ }).click();
-    await expect(page).toHaveURL(/\/blog\/routes-and-sub-routes\/$/);
+    await page.getByRole('link', { name: /^December 16, 2026\s*Backstage UI: buttons/ }).click();
+    await expect(page).toHaveURL(/\/blog\/backstage-ui-forms\/$/);
 
     await page.goto('/');
     await page.getByRole('link', { name: /^The app visualizer/ }).click();

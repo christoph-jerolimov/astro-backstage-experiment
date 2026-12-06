@@ -226,3 +226,144 @@ test.describe('buttons and form fields', () => {
     await expect(picker.getByRole('status')).toHaveText('The release is on 2026-12-31.');
   });
 });
+
+test.describe('tables, tabs, menus and dialogs', () => {
+  test.beforeEach(async ({ page }) => {
+    await openPost(page, 'backstage-ui-data');
+  });
+
+  test('Table sorts, turns pages, searches and selects', async ({ page }) => {
+    const table = example(page, 'Table');
+    const names = table.getByRole('rowheader');
+    await expect(names).toHaveText(['invoice-worker', 'legacy-cart', 'search-indexer']);
+    await expect(table.getByText('1 - 3 of 5')).toBeVisible();
+
+    await table.getByRole('columnheader', { name: 'Owner' }).click();
+    await expect(names).toHaveText(['shop-api', 'invoice-worker', 'search-indexer']);
+
+    await table.getByRole('button', { name: /next/i }).click();
+    await expect(names).toHaveText(['shop-frontend', 'legacy-cart']);
+    await expect(table.getByText('4 - 5 of 5')).toBeVisible();
+
+    await table.getByRole('searchbox').fill('shop');
+    await expect(names).toHaveText(['shop-api', 'shop-frontend']);
+
+    await table
+      .getByRole('row', { name: /shop-api/ })
+      .getByRole('checkbox')
+      .click({ force: true });
+    await expect(table.getByText('Selected rows: 1')).toBeVisible();
+
+    await table.getByRole('searchbox').fill('nothing');
+    await expect(table.getByText('No component for this search.')).toBeVisible();
+  });
+
+  test('Tabs show the panel of the selected tab', async ({ page }) => {
+    const tabs = example(page, 'Tabs');
+    await expect(tabs.getByRole('tabpanel')).toHaveText('The website of the shop.');
+
+    await tabs.getByRole('tab', { name: 'Docs' }).click();
+    await expect(tabs.getByRole('tabpanel')).toHaveText('How to run the shop on your machine.');
+    await expect(tabs.getByRole('tab', { name: 'Docs' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('TagGroup removes tags', async ({ page }) => {
+    const group = example(page, 'TagGroup');
+    const tags = group.getByRole('grid', { name: 'Tags of the component' }).getByRole('row');
+    await expect(tags).toHaveText(['react', 'typescript', 'java', 'go']);
+
+    await tags.first().getByRole('button', { name: 'Remove' }).click();
+    await expect(tags).toHaveText(['typescript', 'java', 'go']);
+
+    await group.getByRole('button', { name: 'Add all tags again' }).click();
+    await expect(tags).toHaveCount(4);
+    // A tag with an address is a row that navigates, not an `a` element.
+    await expect(group.getByRole('row', { name: 'go, a link' })).toHaveAttribute(
+      'data-href',
+      'https://go.dev',
+    );
+  });
+
+  test('List has a menu in a row', async ({ page }) => {
+    const list = example(page, 'List');
+    await expect(list.getByRole('row')).toHaveCount(3);
+
+    await list.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Copy the address' }).click();
+    await expect(list.getByRole('status')).toHaveText('The last action was: Copy the address.');
+  });
+
+  test('Accordion opens one panel of a group at a time', async ({ page }) => {
+    const accordion = example(page, 'Accordion');
+    await expect(accordion.getByText('shop-api and invoice-worker.')).toBeVisible();
+
+    await accordion.getByRole('button', { name: /Dependents/ }).click();
+    await expect(accordion.getByText('No component depends on the shop.')).toBeVisible();
+    await expect(accordion.getByText('shop-api and invoice-worker.')).toBeHidden();
+  });
+
+  test('Alert has an action', async ({ page }) => {
+    const alert = example(page, 'Alert');
+    await expect(alert.getByText('The catalog did not answer.')).toBeVisible();
+
+    await alert.getByRole('button', { name: 'Try again' }).click();
+    await expect(alert.getByText('Still no answer from the catalog.')).toBeVisible();
+  });
+
+  test('Dialog asks before the component is deleted', async ({ page }) => {
+    const example_ = example(page, 'Dialog');
+    const dialog = page.getByRole('dialog', { name: 'Delete shop-frontend?' });
+
+    await example_.getByRole('button', { name: 'Delete the component' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(example_.getByRole('status')).toHaveText('The component exists.');
+
+    await example_.getByRole('button', { name: 'Delete the component' }).click();
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(example_.getByRole('status')).toHaveText('The component is deleted.');
+    await expect(example_.getByRole('button', { name: 'Delete the component' })).toBeDisabled();
+  });
+
+  test('Menu reports the chosen item', async ({ page }) => {
+    const menu = example(page, 'Menu');
+    await menu.getByRole('button', { name: 'Actions' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Edit', 'Copy the entity ref', 'Delete']);
+
+    await page.getByRole('menuitem', { name: 'Copy the entity ref' }).click();
+    await expect(menu.getByRole('status')).toHaveText('The last action was: copy.');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  });
+
+  test('Tooltip opens for the pointer', async ({ page }) => {
+    const tooltip = example(page, 'Tooltip');
+    // A tooltip opens for a pointer that moves onto the button.
+    await tooltip.getByRole('button', { name: 'Who owns this?' }).hover();
+    await tooltip.getByRole('button', { name: 'Refresh' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText('Load the entity again');
+  });
+
+  test('Popover opens with a press and closes with Escape', async ({ page }) => {
+    const tooltip = example(page, 'Tooltip');
+    await tooltip.getByRole('button', { name: 'Who owns this?' }).click();
+    await expect(page.getByRole('dialog').getByText('Team Web')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('a dialog has the theme of the blog', async ({ page }) => {
+    await page.getByRole('button', { name: 'Switch to dark theme' }).click();
+    await example(page, 'Dialog').getByRole('button', { name: 'Delete the component' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Delete shop-frontend?' });
+    await expect(dialog).toBeVisible();
+    // White text of the dark theme, on a dark background.
+    await expect(dialog.getByText('The component leaves the catalog.')).toHaveCSS(
+      'color',
+      'rgb(255, 255, 255)',
+    );
+  });
+});

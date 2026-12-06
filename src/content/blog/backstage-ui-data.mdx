@@ -1,0 +1,98 @@
+---
+title: 'Backstage UI: tables, tabs, menus and dialogs'
+description: Live examples of the components of Backstage UI that show data and that open on top of the page, each with its source. A table, tabs, tags, a list, accordions, alerts, a dialog, a menu, a tooltip and a popover.
+pubDate: 2026-12-16T09:00:00Z
+tags: [backstage, ui, developers]
+---
+
+import UiExample from '../../backstage/ui/UiExample.astro';
+
+This is the third post about the components of Backstage UI, after
+[text, layout and cards](../backstage-ui-layout/) and
+[buttons and form fields](../backstage-ui-forms/). It has the components that show data,
+and the ones that open on top of the page.
+
+All examples are live, and their source is below each of them.
+
+## Table
+
+A `Table` gets its columns as a config, and everything about its rows from the hook
+`useTable`: the rows of the current page, the sorting, the search and the pagination. In
+the mode `complete` the hook has all rows and does this work itself.
+
+<UiExample name="Table" />
+
+## Tabs
+
+`Tabs` hold a `TabList` and the panels. A `Tab` and a `TabPanel` with the same `id` belong
+together.
+
+<UiExample name="Tabs" />
+
+## TagGroup
+
+A `TagGroup` is a list of tags. A tag can have an icon, and an address that it
+opens with a press. With `onRemove`
+on the group, a reader can remove tags.
+
+<UiExample name="TagGroup" />
+
+## List
+
+A `List` has rows with an icon, a title and a description. A row can have a menu at its
+end.
+
+<UiExample name="List" />
+
+## Accordion
+
+An `Accordion` hides its panel until a reader opens it. An `AccordionGroup` keeps one of
+its accordions open at a time.
+
+<UiExample name="Accordion" />
+
+## Alert
+
+An `Alert` is a message in one of four colors, with a title, an optional description and
+optional actions.
+
+<UiExample name="Alert" />
+
+## Dialog
+
+A `Dialog` opens above the page and keeps the focus until it is closed. The
+`DialogTrigger` connects it to the button that opens it.
+
+<UiExample name="Dialog" />
+
+## Menu
+
+A `MenuTrigger` connects a button and a `Menu`. The menu reports the `id` of the chosen
+item to `onAction`, or an item has an `onAction` of its own.
+
+<UiExample name="Menu" />
+
+## Tooltip and Popover
+
+A `Tooltip` names what a control does, when the pointer or the keyboard focus is on it. A
+`Popover` opens with a press and can have any content.
+
+<UiExample name="Tooltip" />
+
+## Things to know
+
+- `useTable` has two more modes for data from a server: `offset` for an API with pages
+  that are counted, and `cursor` for an API that gives a cursor for the next page. Both
+  call your function with the sorting, the search and the page.
+- The page size of a table must be one of its `pageSizeOptions`. Without the options, the
+  label of the pages counts with the first default option.
+- The rows of a table need an `id`, and one column should have `isRowHeader`. Screen
+  readers announce that cell for the row.
+- Dialogs, menus, tooltips and popovers are rendered at the end of the `body`. They close
+  with the Escape key, and menus and dialogs give the focus back to their button.
+- In an `AccordionGroup`, the group knows which accordion is open: give the accordions an
+  `id` and the group `defaultExpandedKeys`. `allowsMultiple` lets several stay open.
+- Backstage UI also has components for the header of a plugin and of a page. An app
+  renders the header of a plugin for you, as the posts about the
+  [PageBlueprint](../page-blueprint/) and the
+  [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/) show.
