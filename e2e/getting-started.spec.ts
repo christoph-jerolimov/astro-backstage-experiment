@@ -1181,3 +1181,151 @@ test.describe('sign-in and identity', () => {
     ]);
   });
 });
+
+test.describe('permissions for users', () => {
+  const title = 'Portal with permissions';
+
+  /** The app has no navigation before somebody signs in. */
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/permissions-for-users/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(app.getByRole('heading', { name: 'Sign in with Example ID' })).toBeVisible();
+    return app;
+  }
+
+  async function signIn(app: Locator, name: string) {
+    await app
+      .getByRole('group', { name: 'Accounts' })
+      .getByRole('button', { name: new RegExp(`^${name},`) })
+      .click();
+    await expect(nav(app)).toBeVisible();
+  }
+
+  async function policy(page: Page, app: Locator, name: string) {
+    await page
+      .getByRole('group', { name: 'Policy of the permission backend' })
+      .getByRole('button', { name, exact: true })
+      .click();
+    await expect(app.getByRole('heading', { name: 'Sign in with Example ID' })).toBeVisible();
+  }
+
+  const decisions = (page: Page) =>
+    page.getByRole('list', { name: 'Decisions of the policy' }).getByRole('listitem');
+  const components = (app: Locator, count: number) =>
+    app.getByRole('heading', { name: `All Components (${count})` }).first();
+  const unregister = (page: Page) => page.getByRole('menuitem', { name: 'Unregister entity' });
+  const createLinks = (app: Locator) => app.getByRole('link', { name: 'Create', exact: true });
+
+  async function openMenuOf(app: Locator, component: string) {
+    await app.getByRole('link', { name: component }).first().click();
+    await expect(entityTitle(app)).toHaveText(component);
+    await app.getByRole('button', { name: 'More actions' }).click();
+  }
+
+  test('nobody asked the policy before a sign-in', async ({ page }) => {
+    await open(page);
+
+    await expect(page.locator('#decisions').getByRole('status')).toHaveText(
+      'Nobody is signed in, so nobody asked.',
+    );
+  });
+
+  test('with the policy of a new app, a user unregisters the component of another team', async ({
+    page,
+  }) => {
+    const app = await open(page);
+    await signIn(app, 'Ada');
+    await expect(components(app, 3)).toBeVisible();
+    await expect(page.locator('#decisions')).toContainText('For user:default/ada:');
+    await expect(decisions(page)).toHaveText([
+      'catalog.entity.create: allowed',
+      'catalog.entity.read: allowed',
+    ]);
+
+    await openMenuOf(app, 'Shop API');
+    await expect(unregister(page)).toBeEnabled();
+    await unregister(page).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete Entity' }).click();
+
+    await expect(components(app, 2)).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop API' })).toHaveCount(0);
+    await expect(decisions(page)).toContainText([
+      'catalog.entity.delete for component:default/shop-api: allowed',
+    ]);
+
+    // The entity is back for the next session.
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signIn(app, 'Ada');
+    await expect(components(app, 3)).toBeVisible();
+  });
+
+  test('only the owners of an entity unregister it', async ({ page }) => {
+    const app = await open(page);
+    await policy(page, app, 'Owners change');
+    await signIn(app, 'Ada');
+
+    await openMenuOf(app, 'Shop API');
+    await expect(unregister(page)).toBeDisabled();
+    await expect(decisions(page)).toContainText([
+      'catalog.entity.delete for component:default/shop-api: denied',
+    ]);
+    await page.keyboard.press('Escape');
+
+    await navigate(app, 'Catalog');
+    await openMenuOf(app, 'Shop frontend');
+    await expect(unregister(page)).toBeEnabled();
+    await expect(decisions(page)).toContainText([
+      'catalog.entity.delete for component:default/shop-frontend: allowed',
+    ]);
+  });
+
+  test('a user sees only the components of the own team', async ({ page }) => {
+    const app = await open(page);
+    await policy(page, app, 'Owners see');
+    await signIn(app, 'Ada');
+
+    await expect(components(app, 1)).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toBeVisible();
+    await expect(decisions(page)).toContainText([
+      'catalog.entity.read: allowed with a condition, when the kind is one of Group, User, ' +
+        'System, Template or the owner is one of user:default/ada, group:default/team-web',
+    ]);
+
+    // Systems are for everybody. This one points to entities that Ada may not read.
+    await app.getByRole('link', { name: 'Shop', exact: true }).first().click();
+    await expect(entityTitle(app)).toHaveText('Shop');
+    await expect(app.getByText('Entities not found are: component:default/shop-api')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signIn(app, 'Grace');
+    await expect(components(app, 2)).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toHaveCount(0);
+  });
+
+  test('only one team creates', async ({ page }) => {
+    const app = await open(page);
+    await policy(page, app, 'One team creates');
+    await signIn(app, 'Ada');
+
+    await expect(components(app, 3)).toBeVisible();
+    // Without the permission, the catalog has no button that leads to the templates. The
+    // one link that is left is the one of the navigation.
+    await expect(createLinks(app)).toHaveCount(1);
+    await navigate(app, 'Create');
+    await expect(app.getByText('New service')).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Choose' })).toHaveCount(0);
+    await expect(decisions(page)).toHaveText([
+      'catalog.entity.create: denied',
+      'catalog.entity.read: allowed',
+      'scaffolder.task.create: denied',
+    ]);
+
+    await page.getByRole('button', { name: 'Sign out' }).click();
+    await signIn(app, 'Linus');
+    await expect(components(app, 3)).toBeVisible();
+    await expect(createLinks(app)).toHaveCount(2);
+    await navigate(app, 'Create');
+    await expect(app.getByRole('button', { name: 'Choose' })).toBeVisible();
+    await expect(decisions(page)).toContainText(['scaffolder.task.create: allowed']);
+  });
+});
