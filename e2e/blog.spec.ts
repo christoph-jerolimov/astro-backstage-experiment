@@ -14,13 +14,13 @@ test.describe('home page', () => {
     await expect(latest).toHaveText([
       'What is Backstage?',
       'How Backstage works: an app, a backend and plugins',
-      'Backstage UI: layout, text and cards',
+      'The Software Catalog: entities, YAML files and relations',
     ]);
 
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Backstage UI: buttons and form fields',
+      'Backstage UI: layout, text and cards',
     );
 
     // The 13 posts are the newest, in the order of their dates.

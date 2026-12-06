@@ -1,4 +1,3 @@
-import { InMemoryCatalogClient } from '@backstage/catalog-client/testUtils';
 import type { Entity } from '@backstage/catalog-model';
 import {
   ApiBlueprint,
@@ -10,6 +9,7 @@ import catalogPlugin from '@backstage/plugin-catalog/alpha';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { scaffolderApiRef } from '@backstage/plugin-scaffolder-react';
 import scaffolderPlugin from '@backstage/plugin-scaffolder/alpha';
+import { BrowserCatalogClient } from '../catalog/BrowserCatalogClient';
 import { entities } from '../catalog/entities';
 import { InMemoryScaffolderApi } from './InMemoryScaffolderApi';
 import { scrollTargetModule } from './scrollTargetModule';
@@ -36,7 +36,7 @@ export function inMemoryScaffolder(
             defineParams({
               api: catalogApiRef,
               deps: {},
-              factory: () => new InMemoryCatalogClient({ entities: all }),
+              factory: () => new BrowserCatalogClient({ entities: all }),
             }),
         }),
       ],

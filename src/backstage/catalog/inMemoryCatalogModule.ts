@@ -1,6 +1,6 @@
-import { InMemoryCatalogClient } from '@backstage/catalog-client/testUtils';
 import { ApiBlueprint, createFrontendModule } from '@backstage/frontend-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
+import { BrowserCatalogClient } from './BrowserCatalogClient';
 import { entities } from './entities';
 
 /**
@@ -15,7 +15,7 @@ export const inMemoryCatalogModule = createFrontendModule({
         defineParams({
           api: catalogApiRef,
           deps: {},
-          factory: () => new InMemoryCatalogClient({ entities }),
+          factory: () => new BrowserCatalogClient({ entities }),
         }),
     }),
   ],

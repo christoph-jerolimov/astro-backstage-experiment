@@ -1,0 +1,9 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-search
+  title: Shop search
+spec:
+  # A component needs a type, like service or website.
+  lifecycle: experimental
+  owner: team-web

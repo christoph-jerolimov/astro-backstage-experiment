@@ -1,0 +1,22 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team-search
+  title: Team Search
+  description: The team for the search of the shop.
+spec:
+  type: team
+  parent: team-web
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: margaret
+  title: Margaret
+spec:
+  profile:
+    displayName: Margaret
+    email: margaret@example.com
+  memberOf:
+    - team-search

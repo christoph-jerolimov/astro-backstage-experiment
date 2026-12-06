@@ -339,19 +339,28 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
   The posts show the files, and the apps read their entities from the same files.
 - `parseCatalog.ts` reads the entities of a file, `addRelations.ts` adds the relations that
   the catalog backend makes out of fields like `owner` and `dependsOn`.
+- `validateEntity.ts` checks an entity with the validators of Backstage, the ones that the
+  catalog backend uses. A unit test checks all files of the catalog with it.
 - `portalFeatures.ts` has the plugins of the portal, the modules that replace their APIs,
   and the entries for `app.extensions`.
 
-| Post                  | App           | What it shows                                              |
-| :-------------------- | :------------ | :--------------------------------------------------------- |
-| `what-is-backstage`   | PortalApp     | A portal with a home page, a catalog, templates and search |
-| `how-backstage-works` | HowItWorksApp | Plugins to turn on and off, and the requests to a backend  |
+| Post                  | Apps                                 | What they show                                             |
+| :-------------------- | :----------------------------------- | :--------------------------------------------------------- |
+| `what-is-backstage`   | PortalApp                            | A portal with a home page, a catalog, templates and search |
+| `how-backstage-works` | HowItWorksApp                        | Plugins to turn on and off, and the requests to a backend  |
+| `software-catalog`    | SoftwareCatalogApp, CatalogEditorApp | The catalog with the org and the catalog graph plugin, and |
+|                       |                                      | an editor for a `catalog-info.yaml` that the catalog reads |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
 has the request that the real client sends for the same call. The list below the app waits
 until the requests have stopped for a moment: pages of the catalog call their client while
 React renders them, and an update at that time would start the page again.
+
+The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
+`InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
+the keys of a filter that follow a key with a list of values. The card of the org plugin with
+what a team owns needs such a filter.
 
 ## CI and publishing
 

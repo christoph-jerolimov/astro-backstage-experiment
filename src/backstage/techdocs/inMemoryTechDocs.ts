@@ -1,4 +1,3 @@
-import { InMemoryCatalogClient } from '@backstage/catalog-client/testUtils';
 import { stringifyEntityRef, type CompoundEntityRef, type Entity } from '@backstage/catalog-model';
 import {
   ApiBlueprint,
@@ -16,6 +15,7 @@ import {
   type TechDocsStorageApi,
 } from '@backstage/plugin-techdocs-react';
 import techdocsPlugin from '@backstage/plugin-techdocs/alpha';
+import { BrowserCatalogClient } from '../catalog/BrowserCatalogClient';
 import { entities as catalogEntities } from '../catalog/entities';
 import { inMemorySearchModule } from '../search/inMemorySearchModule';
 import { pages } from './docs';
@@ -111,7 +111,7 @@ export const inMemoryTechDocs: FrontendFeature[] = [
           defineParams({
             api: catalogApiRef,
             deps: {},
-            factory: () => new InMemoryCatalogClient({ entities }),
+            factory: () => new BrowserCatalogClient({ entities }),
           }),
       }),
     ],

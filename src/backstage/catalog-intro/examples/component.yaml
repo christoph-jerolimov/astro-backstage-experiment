@@ -1,0 +1,15 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-search
+  title: Shop search
+  description: Finds products by their name.
+  tags:
+    - typescript
+spec:
+  type: service
+  lifecycle: experimental
+  owner: team-web
+  system: shop
+  dependsOn:
+    - component:shop-api
