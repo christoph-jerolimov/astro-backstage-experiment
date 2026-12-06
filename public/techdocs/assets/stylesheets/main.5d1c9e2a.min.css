@@ -58,6 +58,16 @@
   margin-top: 0;
 }
 
+/*
+ * Code has the font of the code of the blog. The reader would take the monospace font of
+ * the machine, and that is another one on every machine.
+ */
+.md-typeset code,
+.md-typeset pre {
+  font-family: 'JetBrains Mono Variable', monospace !important;
+  font-variant-ligatures: none;
+}
+
 /* A block of code, and a table: the theme of MkDocs has rules for them in its stylesheet. */
 .md-typeset pre {
   padding: 0.6rem 0.8rem;
