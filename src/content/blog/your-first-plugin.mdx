@@ -1,0 +1,264 @@
+---
+title: 'Your first plugin, from an empty folder to a card in the catalog'
+description: One plugin in three steps. A page, an API that asks a backend, and a card on the pages of the catalog. Then the files of a real package, and how an app installs it.
+pubDate: 2026-12-16T19:00:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import FirstPluginApp from '../../backstage/first-plugin/FirstPluginApp.astro';
+import step1Source from '../../backstage/first-plugin/step1.tsx?raw';
+import apiSource from '../../backstage/first-plugin/api.ts?raw';
+import step2Source from '../../backstage/first-plugin/step2.tsx?raw';
+import step3Source from '../../backstage/first-plugin/step3.tsx?raw';
+
+Most posts of this blog are about one extension. This guide is about a whole plugin, in the
+order in which you write one. The plugin shows who is on call for a team. It gets a page,
+then an API that asks a backend, then a card on the pages of the catalog.
+
+The app has the plugin as it is after each step:
+
+<AppFrame>
+  <FirstPluginApp />
+</AppFrame>
+
+- **1. A page** has two shifts, and no request arrives at the backend.
+- **2. An API** shows the same page, but the panel below the app lists a request. The names
+  of the teams are links to the catalog now.
+- Turn on **The backend of the plugin is down**. The page shows the message of the error.
+- **3. A card** opens a component of the catalog. The card "On call" is of the plugin, and
+  its link opens the page of the plugin.
+
+## Create the package
+
+In the repository of a Backstage app, the CLI creates the package:
+
+```sh
+yarn new
+```
+
+Choose `frontend-plugin` and give the ID `on-call`. The CLI writes the folder
+`plugins/on-call`, and adds the new package to the dependencies of `packages/app`:
+
+```text
+plugins/on-call/
+├── package.json
+├── README.md
+├── dev/
+│   └── index.tsx          An app with only this plugin, for "yarn start"
+└── src/
+    ├── index.ts           What the package exports
+    ├── plugin.tsx         The plugin and its extensions
+    ├── plugin.test.ts
+    ├── routes.ts          The route refs
+    └── components/        A page with a list of todos, as an example
+```
+
+Two entries of the `package.json` say what the package is:
+
+```json
+{
+  "name": "@internal/backstage-plugin-on-call",
+  "backstage": {
+    "role": "frontend-plugin",
+    "pluginId": "on-call"
+  }
+}
+```
+
+The template `legacy-frontend-plugin` in the same list is for apps on the old frontend
+system. The steps below replace the example of the template with our own code. To keep the
+post short, each step is one file here. The section [The files of a real
+plugin](#the-files-of-a-real-plugin) puts the parts where the template has them.
+
+## Step 1: a page
+
+<Code code={step1Source} lang="tsx" themes={codeThemes} />
+
+That is a whole plugin.
+
+- **`pluginId`** is the name of the plugin for the app. It is a part of the ID of every
+  extension, and the page is `page:on-call`. A backend plugin for the same feature gets the
+  same ID.
+- **`title` and `icon`** are for the plugin. The header of its pages shows them, and so
+  does the item in the navigation. Nobody wrote a navigation item: the app makes one for
+  every page.
+- **The route ref** is a name for the route of the page. The page says that the route has
+  the path `/on-call`. A link asks the route ref for the path, and does not have the path in
+  its code.
+- **The `loader`** is async, so the code of the page can be in a file of its own that the
+  browser loads when a user opens the page.
+
+More about pages is in the post about the [PageBlueprint](../page-blueprint/).
+
+## Step 2: an API
+
+A constant is not where the shifts are. They are in a backend, and the page should not
+know how to talk to it. A plugin puts that in a utility API. It has three parts: an
+interface, a ref, and an implementation.
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+The plugin adds the API with an extension, and the page asks for it with `useApi`:
+
+<Code code={step2Source} lang="tsx" themes={codeThemes} />
+
+- **The page knows the ref and the interface.** It does not know the class. A test, or an
+  app with another on-call system, gives another implementation for the same ref.
+- **`deps`** are the APIs that the factory needs. The client asks for the fetch API of the
+  app, and does not call `fetch` of the browser.
+- **`plugin://on-call/shifts`** is a request to the backend plugin with the ID `on-call`.
+  The fetch API makes a URL of it and adds the token of the user. The guide about [the user
+  identity](../user-identity/) shows what happens there.
+- **The error has a place.** A backend can be down. The page shows the message, and the
+  rest of the app works.
+- **`EntityRefLink`** makes a link to the page of an entity from its ref. The plugin does
+  not import the catalog plugin for this, only the library `@backstage/plugin-catalog-react`.
+
+The blog has no backend. The fetch API of this app calls a function in the browser, and
+the panel below the app lists what the function got. More about utility APIs is in the post
+about the [ApiBlueprint](../api-blueprint/).
+
+## Step 3: a card on the pages of the catalog
+
+A user who looks at a broken service wants to know who to call, on the page of that
+service. The plugin adds a card to the pages of the catalog.
+
+<Code code={step3Source} lang="tsx" themes={codeThemes} />
+
+- **The card is an extension of this plugin.** The blueprint is of the catalog, and it
+  knows where cards attach. The catalog plugin shows the card and does not know the on-call
+  plugin.
+- **`useEntity`** gives the entity of the page. Its relation `ownedBy` has the team, and
+  the shifts have the same refs.
+- **`filter`** says which entities get the card. A group or an API has no card.
+- **`useRouteRef`** gives a function that returns the path of the page. When an app moves
+  the page to another path, the link follows.
+- **The API is used a second time.** The page and the card share the hook, the client and
+  the backend.
+
+More about cards is in the post about the [EntityCardBlueprint](../entity-card-blueprint/),
+and more about links between plugins in [routes and sub routes](../routes-and-sub-routes/)
+and [route bindings](../route-bindings/).
+
+## The files of a real plugin
+
+In the package from `yarn new`, the parts of step 3 are in these files:
+
+| File                            | What is in it                                    |
+| :------------------------------ | :----------------------------------------------- |
+| `src/routes.ts`                 | `rootRouteRef`                                   |
+| `src/api.ts`                    | `Shift`, `OnCallApi`, `onCallApiRef`, the client |
+| `src/components/ShiftsPage.tsx` | The page and the hook `useShifts`                |
+| `src/components/OnCallCard.tsx` | The card                                         |
+| `src/plugin.tsx`                | The three extensions and `createFrontendPlugin`  |
+| `src/index.ts`                  | The default export, and what other packages need |
+
+Three lines are different from the files of this post. The loaders import their component,
+so that it is not in the first bundle of the app:
+
+```tsx
+loader: () => import('./components/ShiftsPage').then((m) => <m.ShiftsPage />),
+```
+
+The plugin tells the app where its `package.json` is. The app reads the name, the version
+and the owner of the plugin from there:
+
+```tsx
+export const onCallPlugin = createFrontendPlugin({
+  pluginId: 'on-call',
+  info: { packageJson: () => import('../package.json') },
+  // ...
+});
+```
+
+And the plugin is the default export of the package:
+
+```ts
+export { onCallPlugin as default } from './plugin';
+export { onCallApiRef, type OnCallApi, type Shift } from './api';
+```
+
+The API ref and its types are exported too. An app needs them to give
+[another implementation](../changing-a-plugin/).
+
+## Run it alone
+
+`dev/index.tsx` is an app with nothing but the plugin:
+
+```tsx
+import { createDevApp } from '@backstage/frontend-dev-utils';
+
+import plugin from '../src';
+
+createDevApp({ features: [plugin] });
+```
+
+`yarn start` in the folder of the plugin starts it. It is faster than the whole app, and
+good for the work on a page. The card of step 3 needs the catalog, and with it the whole
+app.
+
+## Install it in an app
+
+An app finds plugins in two ways.
+
+With `app.packages` in the `app-config.yaml`, the app looks at its own dependencies and
+installs every package that is a frontend plugin. The default export is what it takes.
+Since `yarn new` added the dependency, there is nothing to do:
+
+```yaml
+app:
+  packages: all
+```
+
+Without it, or for more control, the app lists the plugin in its code:
+
+```tsx
+import { createApp } from '@backstage/frontend-defaults';
+import onCallPlugin from '@internal/backstage-plugin-on-call';
+
+const app = createApp({
+  features: [onCallPlugin],
+});
+```
+
+The apps of this blog do the second.
+
+## What the app can do with it
+
+The plugin has three extensions, and every one has an ID: `page:on-call`, `api:on-call`
+and `entity-card:on-call`. Nothing more is needed for an app to change the plugin. This
+config moves the page and turns the card off:
+
+```yaml
+app:
+  extensions:
+    - page:on-call:
+        config:
+          path: /shifts
+    - entity-card:on-call: false
+```
+
+The guide about [the ways to change a plugin](../changing-a-plugin/) has the other five.
+
+## Things to know
+
+- **Choose the plugin ID with care.** It is in the IDs of the extensions, in the address
+  `plugin://on-call`, in the config of apps and in the name of the package. Lower case
+  letters and dashes are the convention.
+- **Do not import another plugin.** A plugin that needs something of the catalog takes it
+  from `@backstage/plugin-catalog-react`. For a link to a page of another plugin there are
+  external route refs, see [route bindings](../route-bindings/).
+- **One file for the plugin.** `plugin.tsx` should be small and without imports of
+  components at its top. The app reads it at the start, and loads the rest later.
+- **The template has tests.** It installs `@backstage/frontend-test-utils`, and its example
+  renders a page with `renderInTestApp`.
+- **The backend is a package of its own.** `yarn new` has the template `backend-plugin` for
+  it. Give it the same ID.
+
+This post is part of the guides for plugin developers. The single blueprints start with
+[the extension blueprints of the new frontend system](../extension-blueprints/), and
+[how Backstage works](../how-backstage-works/) explains apps, plugins and extensions for
+readers who are new to all of it.

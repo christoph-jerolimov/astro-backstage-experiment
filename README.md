@@ -431,12 +431,14 @@ what a team owns needs such a filter.
 These posts are about a task of a plugin developer, not about one blueprint. Their tests are
 in `e2e/guides.spec.ts`.
 
-| Post                | Apps           | What they show                                              |
-| :------------------ | :------------- | :---------------------------------------------------------- |
-| `user-identity`     | IdentityDevApp | A plugin that asks the identity API for the user, lists the |
-|                     |                | owned components, and calls its backend with the fetch API  |
-| `changing-a-plugin` | OverridesApp   | A plugin and six ways to change it from outside: config, a  |
-|                     |                | translation, a component, an API and two kinds of overrides |
+| Post                | Apps           | What they show                                               |
+| :------------------ | :------------- | :----------------------------------------------------------- |
+| `user-identity`     | IdentityDevApp | A plugin that asks the identity API for the user, lists the  |
+|                     |                | owned components, and calls its backend with the fetch API   |
+| `changing-a-plugin` | OverridesApp   | A plugin and six ways to change it from outside: config, a   |
+|                     |                | translation, a component, an API and two kinds of overrides  |
+| `your-first-plugin` | FirstPluginApp | A plugin in three steps: a page, an API that asks a backend, |
+|                     |                | and a card on the pages of components in the catalog         |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -448,6 +450,11 @@ Backstage token, and no signature.
 The plugin of `changing-a-plugin` is `src/backstage/overrides/statusPlugin.tsx`. Every way to
 change it is a file of its own there (`withConfig.ts`, `withTranslation.ts`, …), and the post
 shows these files. The app installs the ones whose checkbox is on.
+
+The steps of `your-first-plugin` are `step1.tsx` to `step3.tsx` in `src/backstage/first-plugin`,
+each one a whole plugin with the ID `on-call`. `onCallBackend.ts` plays the backend of the
+plugin: the app gives it to `backendFetchModule`, so the real client of the plugin and the
+real fetch API make the requests.
 
 ## CI and publishing
 

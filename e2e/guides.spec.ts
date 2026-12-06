@@ -241,3 +241,129 @@ test.describe('changing a plugin', () => {
     await expectOriginal(app, 'none');
   });
 });
+
+test.describe('your first plugin', () => {
+  const title = 'App with the first plugin';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/your-first-plugin/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(navigation(app)).toBeVisible();
+    return app;
+  }
+
+  /** A step starts the app again, with the plugin as it is after that step. */
+  async function step(page: Page, name: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'The step of the plugin' })
+      .getByRole('button', { name })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(navigation(app)).toBeVisible();
+    return app;
+  }
+
+  const navigation = (app: Locator) => app.getByRole('navigation', { name: 'App navigation' });
+  const shifts = (app: Locator) => app.getByRole('list', { name: 'Shifts' }).getByRole('listitem');
+  const backend = (page: Page) => page.locator('#on-call-backend');
+  const requests = (page: Page) =>
+    page.getByRole('list', { name: 'Requests at the backend' }).getByRole('listitem');
+  const down = (page: Page) =>
+    page.getByRole('checkbox', { name: 'The backend of the plugin is down' });
+  const card = (app: Locator) =>
+    app.locator('article').filter({ has: app.page().getByRole('heading', { name: 'On call' }) });
+
+  const bothShifts = [
+    'Team Web: Ada Lovelace until Friday',
+    'Team Backend: Grace Hopper until Monday',
+  ];
+
+  test('step 1 has a page and an item in the navigation, without a backend', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(navigation(app).getByRole('link')).toHaveText(['Catalog', 'On call']);
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('On call');
+    await expect(shifts(app)).toHaveText(bothShifts);
+    // The teams are text, not links.
+    await expect(shifts(app).getByRole('link')).toHaveCount(0);
+    await expect(backend(page).getByRole('status')).toHaveText('No request arrived.');
+  });
+
+  test('step 2 gets the shifts from the backend, and links to the teams', async ({ page }) => {
+    await open(page);
+    const app = await step(page, '2. An API');
+
+    await expect(shifts(app)).toHaveText(bothShifts);
+    await expect(requests(page).first()).toHaveText('GET /api/on-call/shifts got the status 200');
+
+    await shifts(app).getByRole('link', { name: 'Team Web' }).click();
+    // That is the page of the group in the catalog.
+    await expect(app.getByRole('heading', { name: 'Team Web' })).toBeVisible();
+    await expect(shifts(app)).toHaveCount(0);
+  });
+
+  test('a backend that is down gives a message on the page, and the app works', async ({
+    page,
+  }) => {
+    await open(page);
+    await step(page, '2. An API');
+    await down(page).check();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+
+    await expect(app.getByRole('alert')).toHaveText(
+      'The shifts are not available: The backend answered with the status 503',
+    );
+    await expect(shifts(app)).toHaveCount(0);
+    await expect(requests(page).first()).toHaveText('GET /api/on-call/shifts got the status 503');
+
+    await navigation(app).getByRole('link', { name: 'Catalog' }).click();
+    await expect(app.getByRole('link', { name: 'Shop API' })).toBeVisible();
+
+    // Step 1 does not need the backend.
+    const first = await step(page, '1. A page');
+    await expect(shifts(first)).toHaveText(bothShifts);
+    await expect(backend(page).getByRole('status')).toHaveText('No request arrived.');
+  });
+
+  test('step 3 adds a card to the page of a component', async ({ page }) => {
+    await open(page);
+    const app = await step(page, '3. A card');
+
+    await expect(app.getByRole('heading', { name: 'Shop API' })).toBeVisible();
+    await expect(card(app)).toContainText('Grace Hopper is on call until Monday.');
+    await expect(requests(page).first()).toHaveText('GET /api/on-call/shifts got the status 200');
+
+    // The component of another team has the shift of that team.
+    await navigation(app).getByRole('link', { name: 'Catalog' }).click();
+    await app.getByRole('link', { name: 'Shop frontend' }).click();
+    await expect(card(app)).toContainText('Ada Lovelace is on call until Friday.');
+
+    // The link of the card is the route of the page of the plugin.
+    const link = card(app).getByRole('link', { name: 'All shifts' });
+    await expect(link).toHaveAttribute('href', '/on-call');
+    await link.click();
+    await expect(shifts(app)).toHaveText(bothShifts);
+  });
+
+  test('the card is only on the pages of components', async ({ page }) => {
+    await open(page);
+    const app = await step(page, '3. A card');
+    await expect(card(app)).toBeVisible();
+
+    await card(app).getByRole('link', { name: 'All shifts' }).click();
+    await shifts(app).getByRole('link', { name: 'Team Backend' }).click();
+    await expect(app.getByRole('heading', { name: 'Team Backend' })).toBeVisible();
+    await expect(app.getByText('Overview', { exact: true })).toBeVisible();
+    await expect(card(app)).toHaveCount(0);
+  });
+
+  test('the card says so when the backend is down', async ({ page }) => {
+    await open(page);
+    await step(page, '3. A card');
+    await down(page).check();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+
+    await expect(card(app).getByRole('link', { name: 'All shifts' })).toBeVisible();
+    await expect(card(app)).toContainText('The shifts are not available.');
+  });
+});
