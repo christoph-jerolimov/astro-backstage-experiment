@@ -326,6 +326,7 @@ UI, and the attribute `data-theme-mode`, which follows the theme of the blog.
 | :-------------------- | :-------------------------------------------------------------------------------------------- |
 | `backstage-ui-layout` | Text, Link, Flex, Grid, Box, Card, Avatar, Skeleton                                           |
 | `backstage-ui-forms`  | Button, ButtonIcon, ToggleButton, TextField, SearchField, Select, Choices, Slider, DatePicker |
+| `backstage-ui-data`   | Table, Tabs, TagGroup, List, Accordion, Alert, Dialog, Menu, Tooltip                          |
 
 ## CI and publishing
 
