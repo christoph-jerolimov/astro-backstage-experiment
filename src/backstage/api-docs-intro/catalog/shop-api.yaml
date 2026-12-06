@@ -1,0 +1,17 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: shop-api
+  title: Shop API
+  description: Products, carts and orders.
+spec:
+  type: service
+  lifecycle: production
+  owner: team-backend
+  system: shop
+  # This service implements the Orders API ...
+  providesApis:
+    - orders-api
+  # ... and it calls the Payments API of another team.
+  consumesApis:
+    - payments-api

@@ -1,0 +1,55 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payment-service
+  title: Payment service
+  description: Charges credit cards and bank accounts.
+spec:
+  type: service
+  lifecycle: production
+  owner: team-payments
+  system: shop
+  providesApis:
+    - payments-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: payments-api
+  title: Payments API
+  description: Charge a customer for an order.
+  tags:
+    - grpc
+spec:
+  type: grpc
+  lifecycle: experimental
+  owner: team-payments
+  system: shop
+  definition: |
+    syntax = "proto3";
+
+    package payments.v1;
+
+    service Payments {
+      // Charges the customer of an order.
+      rpc Charge (ChargeRequest) returns (ChargeReply);
+    }
+
+    message ChargeRequest {
+      string order_id = 1;
+      int64 amount_in_cents = 2;
+    }
+
+    message ChargeReply {
+      bool paid = 1;
+    }
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team-payments
+  title: Team Payments
+  description: The team for everything with money.
+spec:
+  type: team
+  children: []

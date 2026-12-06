@@ -1,0 +1,81 @@
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: orders-api
+  title: Orders API
+  description: Create an order and read its state.
+  tags:
+    - rest
+spec:
+  # The type says how the portal shows the definition.
+  type: openapi
+  lifecycle: production
+  owner: team-backend
+  system: shop
+  # The definition is the text of the OpenAPI document.
+  definition: |
+    openapi: 3.0.3
+    info:
+      title: Orders API
+      version: 1.2.0
+      description: Create an order and read its state.
+    servers:
+      - url: https://shop.example.com/api
+    paths:
+      /orders:
+        post:
+          summary: Create an order
+          operationId: createOrder
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/NewOrder'
+          responses:
+            '201':
+              description: The order was created.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/Order'
+      /orders/{id}:
+        get:
+          summary: Read an order
+          operationId: readOrder
+          parameters:
+            - name: id
+              in: path
+              required: true
+              schema:
+                type: string
+          responses:
+            '200':
+              description: The order.
+              content:
+                application/json:
+                  schema:
+                    $ref: '#/components/schemas/Order'
+            '404':
+              description: No order has this ID.
+    components:
+      schemas:
+        NewOrder:
+          type: object
+          required: [product, amount]
+          properties:
+            product:
+              type: string
+              example: coffee-beans
+            amount:
+              type: integer
+              example: 2
+        Order:
+          type: object
+          properties:
+            id:
+              type: string
+              example: o-1042
+            state:
+              type: string
+              enum: [open, paid, shipped]

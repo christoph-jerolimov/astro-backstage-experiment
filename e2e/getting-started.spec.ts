@@ -1621,3 +1621,101 @@ test.describe('feature flags', () => {
     ]);
   });
 });
+
+test.describe('API docs', () => {
+  const title = 'Portal with API docs';
+  const open = (page: Page) => openApp(page, 'api-docs', title);
+
+  /** A button above the portal starts it again at another place. */
+  async function startAt(page: Page, name: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'Where the portal starts' })
+      .getByRole('button', { name })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(nav(app)).toBeVisible();
+    return app;
+  }
+
+  const card = (app: Locator, name: string) =>
+    app.locator('article, .MuiCard-root, [class*="MuiPaper"]').filter({
+      has: app.page().getByRole('heading', { name, exact: true }),
+    });
+
+  test('the page of the plugin lists the APIs of the catalog', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'APIs']);
+    await expect(app.getByText('All APIS (2)')).toBeVisible();
+    const rows = app.getByRole('row');
+    await expect(rows.filter({ hasText: 'Orders API' })).toContainText('openapi');
+    await expect(rows.filter({ hasText: 'Orders API' })).toContainText('Team Backend');
+    await expect(rows.filter({ hasText: 'Payments API' })).toContainText('grpc');
+    await expect(rows.filter({ hasText: 'Payments API' })).toContainText('experimental');
+  });
+
+  test('the list leads to the page of an API', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('link', { name: 'Orders API' }).click();
+
+    await expect(app.getByRole('heading', { name: 'Orders API', level: 2 }).first()).toBeVisible();
+    await expect(app.getByText('POST', { exact: true })).toBeVisible();
+  });
+
+  test('an OpenAPI definition is shown with its paths and schemas', async ({ page }) => {
+    await open(page);
+    const app = await startAt(page, 'A REST API');
+
+    await expect(app.getByText('OAS 3.0')).toBeVisible();
+    await expect(app.getByText('Create an order', { exact: true })).toBeVisible();
+    await expect(app.getByText('Read an order', { exact: true })).toBeVisible();
+    await expect(app.getByText('NewOrder', { exact: true })).toBeVisible();
+
+    // A path opens with its request and its answers.
+    await app
+      .getByRole('button', { name: /post.*\/orders/i })
+      .first()
+      .click();
+    await expect(app.getByText('The order was created.')).toBeVisible();
+  });
+
+  test('the raw tab has the text of the definition', async ({ page }) => {
+    await open(page);
+    const app = await startAt(page, 'A REST API');
+    await app.getByRole('tab', { name: 'Raw' }).click();
+
+    await expect(app.getByText('operationId: createOrder')).toBeVisible();
+  });
+
+  test('a gRPC definition is shown as text', async ({ page }) => {
+    await open(page);
+    const app = await startAt(page, 'A gRPC API');
+
+    await expect(app.getByRole('tab')).toHaveText(['gRPC', 'Raw']);
+    await expect(app.getByText('rpc Charge (ChargeRequest) returns (ChargeReply);')).toBeVisible();
+  });
+
+  test('a service has the APIs that it provides and consumes', async ({ page }) => {
+    await open(page);
+    const app = await startAt(page, 'A service');
+
+    await expect(app.getByText('Provided APIs')).toBeVisible();
+    await expect(app.getByText('Consumed APIs')).toBeVisible();
+    await expect(app.getByRole('row').filter({ hasText: 'Orders API' })).toContainText('OpenAPI');
+    await expect(app.getByRole('row').filter({ hasText: 'Payments API' })).toContainText('gRPC');
+  });
+
+  test('the overview of an API has its providers and consumers', async ({ page }) => {
+    await open(page);
+    const app = await startAt(page, 'A REST API');
+    await app.getByText('Overview', { exact: true }).first().click();
+
+    await expect(app.getByText('Consumers')).toBeVisible();
+    await expect(app.getByText('Providers')).toBeVisible();
+    await expect(app.getByRole('row').filter({ hasText: 'Shop frontend' })).toContainText(
+      'website',
+    );
+    await expect(app.getByRole('row').filter({ hasText: 'Shop API' })).toContainText('service');
+    await expect(card(app, 'About').first()).toContainText('openapi');
+  });
+});
