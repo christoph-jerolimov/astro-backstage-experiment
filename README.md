@@ -92,7 +92,8 @@ to the posts before and after it. The build fails for a post that is in no secti
 ### Tags
 
 A post has its tags in the frontmatter, for example `tags: [backstage, catalog, developers]`.
-The tags and their descriptions are in `src/tags.ts`. A post about Backstage has three:
+The tags and their descriptions are in `src/tags.ts`. Every post says who it is for, with
+`users` or `developers`. A post about Backstage has three tags:
 
 | Tag                      | What it says                             |
 | :----------------------- | :--------------------------------------- |
@@ -108,12 +109,12 @@ The tags and their descriptions are in `src/tags.ts`. A post about Backstage has
   code for a plugin or a module.
 - The posts of the series for beginners also have `getting-started`. The ones about
   Backstage as a whole have no plugin.
-- The posts about the blog itself have the tag `astro`.
+- The posts about the blog itself have the tag `astro`, and an audience too.
 
 Every post shows its tags below its title. A tag links to a page with all posts that have
 it, `/tags/catalog/` for example, and the page `/blog/` lists all tags. The build fails for
-a tag that is not in `src/tags.ts`, and for a post about Backstage without a plugin or an
-audience.
+a tag that is not in `src/tags.ts`, for a post without an audience, and for a post about
+Backstage without a plugin.
 
 ## Inline Backstage apps
 
