@@ -38,8 +38,9 @@ the blog, and the theme toggle tells the apps on the page about a change.
 
 ## Screenshot tests
 
-The end-to-end tests take a full-page screenshot of the home page, of the tutorials page and
-of every post, in both themes, and compare them with the images in `e2e/screenshots`. A layout change makes
+The end-to-end tests take a full-page screenshot of the home page, of the pages `/blog/` and
+`/tutorials/` and of every post, in both themes, and compare them with the images in
+`e2e/screenshots`. A layout change makes
 the tests (and with them the CI workflow) fail. The workflow then uploads a
 `playwright-report` artifact, its HTML report shows the expected and the actual screenshot
 and their difference.
@@ -67,13 +68,14 @@ e2e/                  End-to-end tests (Playwright)
 └── screenshots/      Expected screenshots of all pages
 src/
 ├── backstage/        Backstage apps with their own plugins, see below
-├── components/       React components (TSX), the theme toggle and unit tests
+├── components/       React components (TSX), the post list, the theme toggle and unit tests
 │   └── backstage/    Tiny Backstage app used by the BackstageApp component
 ├── content/blog/     Blog posts as .md and .mdx files
 ├── layouts/          Page layout
-├── pages/            Home page, tutorials page and blog post route
+├── pages/            Home page, list of all posts, tutorials page and blog post route
 ├── styles/           Tailwind CSS entry point, fonts and code block themes
 ├── content.config.ts Schema of the blog post frontmatter
+├── posts.ts          The order of the posts by date, and how many the home page shows
 └── series.ts         The sections of the blog and the order of their posts
 ```
 
@@ -81,9 +83,10 @@ To add a post, create a `.md` or `.mdx` file in `src/content/blog`, and add its 
 section in `src/series.ts`. MDX posts can import the components from `src/components` and
 render them inline, for example `<Counter client:load />`.
 
-The home page lists all posts, with the newest first. The page `/tutorials/` lists them by
-section, in the order of `src/series.ts`. Every post links to its section there, and to the
-posts before and after it. The build fails for a post that is in no section.
+The home page shows the three newest posts as large cards, and the ten before them in a
+list. The page `/blog/` lists all posts, with the newest first. The page `/tutorials/` lists
+them by section, in the order of `src/series.ts`. Every post links to its section there, and
+to the posts before and after it. The build fails for a post that is in no section.
 
 ## Inline Backstage apps
 

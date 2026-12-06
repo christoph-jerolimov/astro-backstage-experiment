@@ -2,13 +2,64 @@ import { expect, test, type Page } from '@playwright/test';
 import { sections } from '../src/series';
 import { backstageAppsLoaded, hydrated } from './helpers';
 
+const allPosts = sections.flatMap((section) => section.posts);
+
 test.describe('home page', () => {
-  test('lists all posts, newest first', async ({ page }) => {
+  test('shows the three latest posts large and ten more in a list', async ({ page }) => {
     await page.goto('/');
 
+    await expect(page).toHaveTitle('Astro Backstage Blog');
+    await expect(page.getByRole('heading', { level: 1, name: 'Latest posts' })).toBeVisible();
+    const latest = page.locator('main > ul').getByRole('heading', { level: 2 });
+    await expect(latest).toHaveText([
+      'Routes between plugins: external routes and their bindings',
+      'Conditional extensions: if, and feature flags',
+      'Permissions: parts of a plugin for some viewers',
+    ]);
+
+    const more = page.getByRole('region', { name: 'More posts' });
+    await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
+    await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
+      'The app visualizer: every extension of a running app',
+    );
+
+    // The 13 posts are the newest, in the order of their dates.
+    const dates = await page
+      .locator('main time')
+      .evaluateAll((times) => times.map((time) => time.getAttribute('datetime') ?? ''));
+    expect(dates).toHaveLength(13);
+    expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  test('opens a post from the large ones and from the list', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: /^December 14, 2026\s*Permissions/ }).click();
+    await expect(page).toHaveURL(/\/blog\/permissions\/$/);
+
+    await page.goto('/');
+    await page.getByRole('link', { name: /^The app visualizer/ }).click();
+    await expect(page).toHaveURL(/\/blog\/app-visualizer\/$/);
+  });
+
+  test('links to all posts and to the posts by topic', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: `All ${allPosts.length} posts` }).click();
+    await expect(page).toHaveURL(/\/blog\/$/);
+
+    await page.goto('/');
+    await page.getByRole('link', { name: 'The posts by topic' }).click();
+    await expect(page).toHaveURL(/\/tutorials\/$/);
+  });
+});
+
+test.describe('blog page', () => {
+  test('lists all posts, newest first', async ({ page }) => {
+    await page.goto('/blog/');
+
+    await expect(page).toHaveTitle('Blog');
     await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
     const titles = page.getByRole('heading', { level: 2 });
-    await expect(titles).toHaveCount(sections.flatMap((section) => section.posts).length);
+    await expect(titles).toHaveCount(allPosts.length);
     await expect(titles.first()).toHaveText(
       'Routes between plugins: external routes and their bindings',
     );
@@ -17,12 +68,12 @@ test.describe('home page', () => {
     const dates = await page
       .locator('main time')
       .evaluateAll((times) => times.map((time) => time.getAttribute('datetime') ?? ''));
-    expect(dates).toHaveLength(await titles.count());
+    expect(dates).toHaveLength(allPosts.length);
     expect(dates).toEqual([...dates].sort().reverse());
   });
 
-  test('navigates to a post and back', async ({ page }) => {
-    await page.goto('/');
+  test('navigates to a post and back to the home page', async ({ page }) => {
+    await page.goto('/blog/');
 
     await page.getByRole('link', { name: /Hello, world!/ }).click();
     await expect(page).toHaveURL(/\/blog\/hello-world\/$/);
@@ -30,7 +81,7 @@ test.describe('home page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Hello, world!' })).toBeVisible();
 
     await page.getByRole('link', { name: 'Astro Backstage Blog' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Latest posts' })).toBeVisible();
   });
 });
 
@@ -92,26 +143,19 @@ test.describe('tutorials page', () => {
 test.describe('header', () => {
   const pages = (page: Page) => page.getByRole('navigation', { name: 'Pages' });
 
-  test('goes from the blog to the tutorials and back', async ({ page }) => {
+  test('goes to the blog and to the tutorials', async ({ page }) => {
     await page.goto('/');
     await expect(pages(page).getByRole('link')).toHaveText(['Blog', 'Tutorials']);
-    await expect(pages(page).getByRole('link', { name: 'Blog' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    // The home page is not one of the two.
+    await expect(pages(page).locator('[aria-current]')).toHaveCount(0);
+
+    await pages(page).getByRole('link', { name: 'Blog' }).click();
+    await expect(page).toHaveURL(/\/blog\/$/);
+    await expect(pages(page).locator('[aria-current="page"]')).toHaveText(['Blog']);
 
     await pages(page).getByRole('link', { name: 'Tutorials' }).click();
     await expect(page).toHaveURL(/\/tutorials\/$/);
-    await expect(pages(page).getByRole('link', { name: 'Tutorials' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await expect(pages(page).getByRole('link', { name: 'Blog' })).not.toHaveAttribute(
-      'aria-current',
-    );
-
-    await pages(page).getByRole('link', { name: 'Blog' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
+    await expect(pages(page).locator('[aria-current="page"]')).toHaveText(['Tutorials']);
   });
 
   test('marks no page on a post', async ({ page }) => {

@@ -1,0 +1,13 @@
+---
+import { getCollection } from 'astro:content';
+import PostList from '../../components/PostList.astro';
+import Layout from '../../layouts/Layout.astro';
+import { newestFirst } from '../../posts';
+
+const posts = newestFirst(await getCollection('blog'));
+---
+
+<Layout title="Blog" description="All posts of the blog, the newest first." current="blog">
+  <h1 class="mb-8 text-4xl font-bold">Blog</h1>
+  <PostList posts={posts} />
+</Layout>
