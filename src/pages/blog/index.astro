@@ -1,13 +1,18 @@
 ---
 import { getCollection } from 'astro:content';
 import PostList from '../../components/PostList.astro';
+import TagList from '../../components/TagList.astro';
 import Layout from '../../layouts/Layout.astro';
 import { newestFirst } from '../../posts';
+import { countTags } from '../../tags';
 
 const posts = newestFirst(await getCollection('blog'));
 ---
 
 <Layout title="Blog" description="All posts of the blog, the newest first." current="blog">
-  <h1 class="mb-8 text-4xl font-bold">Blog</h1>
+  <h1 class="mb-6 text-4xl font-bold">Blog</h1>
+  <nav aria-label="All tags" class="mb-10">
+    <TagList tags={countTags(posts)} />
+  </nav>
   <PostList posts={posts} />
 </Layout>

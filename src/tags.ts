@@ -1,0 +1,62 @@
+/**
+ * The tags of the posts, in the order that lists of tags have. A post about Backstage has
+ * three: `backstage`, the plugin that it is mostly about, and who it is for.
+ */
+export const tags = {
+  backstage: 'Posts about Backstage and its new frontend system.',
+  astro: 'Posts about this blog and how it is made with Astro.',
+
+  // The plugin that a post is mostly about.
+  'frontend-system':
+    'The framework itself: extensions, blueprints and routes that belong to no plugin.',
+  app: 'The app plugin: the extensions that every app has, like the navigation, the themes and the sign-in page.',
+  'app-visualizer': 'The app visualizer plugin, which shows the extensions of a running app.',
+  catalog: 'The catalog plugin: its list, the pages of entities, their cards and tabs.',
+  home: 'The home plugin: the home page and its widgets.',
+  permission: 'The permission plugin: what a viewer may see and do.',
+  scaffolder: 'The scaffolder plugin: templates, their forms and tasks.',
+  search: 'The search plugin: filters, result types and results.',
+  techdocs: 'The TechDocs plugin: the documentation of entities.',
+
+  // Who a post is for.
+  users:
+    'For people who set up and configure an app: these posts need the config of an app, and no code for a plugin.',
+  developers: 'For people who write plugins and modules: these posts have code for extensions.',
+} as const;
+
+export type Tag = keyof typeof tags;
+
+export const tagNames = Object.keys(tags) as [Tag, ...Tag[]];
+
+const audiences: Tag[] = ['users', 'developers'];
+const topics: Tag[] = ['backstage', 'astro'];
+const plugins = tagNames.filter((tag) => !audiences.includes(tag) && !topics.includes(tag));
+
+/**
+ * Checks the tags of one post. Returns what is wrong with them, or nothing.
+ *
+ * A post about Backstage names one plugin and one audience, and tags are in the order of
+ * `tags`, without duplicates.
+ */
+export function checkTags(postTags: readonly Tag[]): string | undefined {
+  const sorted = tagNames.filter((tag) => postTags.includes(tag));
+  if (sorted.length !== postTags.length || sorted.some((tag, index) => tag !== postTags[index])) {
+    return `Tags must be unique and in this order: ${sorted.join(', ')}`;
+  }
+  if (postTags.includes('backstage')) {
+    if (postTags.filter((tag) => plugins.includes(tag)).length !== 1) {
+      return `A post about Backstage needs one of these tags: ${plugins.join(', ')}`;
+    }
+    if (postTags.filter((tag) => audiences.includes(tag)).length !== 1) {
+      return `A post about Backstage needs one of these tags: ${audiences.join(', ')}`;
+    }
+  }
+  return undefined;
+}
+
+/** The tags that posts have, in the order of `tags`, with the number of their posts. */
+export function countTags(posts: { data: { tags: readonly Tag[] } }[]) {
+  return tagNames
+    .map((tag) => ({ tag, count: posts.filter((post) => post.data.tags.includes(tag)).length }))
+    .filter(({ count }) => count > 0);
+}

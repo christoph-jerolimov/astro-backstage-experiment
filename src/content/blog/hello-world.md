@@ -2,6 +2,7 @@
 title: Hello, world!
 description: The first post of this blog, written in plain Markdown.
 pubDate: 2026-12-01
+tags: [astro]
 ---
 
 Welcome to this blog! This post is a plain **Markdown** file located at

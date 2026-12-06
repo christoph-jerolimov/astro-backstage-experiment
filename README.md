@@ -68,15 +68,16 @@ e2e/                  End-to-end tests (Playwright)
 └── screenshots/      Expected screenshots of all pages
 src/
 ├── backstage/        Backstage apps with their own plugins, see below
-├── components/       React components (TSX), the post list, the theme toggle and unit tests
+├── components/       React components (TSX), the lists of posts and tags, the theme toggle
 │   └── backstage/    Tiny Backstage app used by the BackstageApp component
 ├── content/blog/     Blog posts as .md and .mdx files
 ├── layouts/          Page layout
-├── pages/            Home page, list of all posts, tutorials page and blog post route
+├── pages/            Home page, list of all posts, tutorials page, tag and blog post routes
 ├── styles/           Tailwind CSS entry point, fonts and code block themes
 ├── content.config.ts Schema of the blog post frontmatter
 ├── posts.ts          The order of the posts by date, and how many the home page shows
-└── series.ts         The sections of the blog and the order of their posts
+├── series.ts         The sections of the blog and the order of their posts
+└── tags.ts           The tags of the posts, what they mean and the rules for them
 ```
 
 To add a post, create a `.md` or `.mdx` file in `src/content/blog`, and add its ID to a
@@ -87,6 +88,29 @@ The home page shows the three newest posts as large cards, and the ten before th
 list. The page `/blog/` lists all posts, with the newest first. The page `/tutorials/` lists
 them by section, in the order of `src/series.ts`. Every post links to its section there, and
 to the posts before and after it. The build fails for a post that is in no section.
+
+### Tags
+
+A post has its tags in the frontmatter, for example `tags: [backstage, catalog, developers]`.
+The tags and their descriptions are in `src/tags.ts`. A post about Backstage has three:
+
+| Tag                      | What it says                             |
+| :----------------------- | :--------------------------------------- |
+| `backstage`              | The post is about Backstage              |
+| A plugin, like `catalog` | The plugin that the post is mostly about |
+| `users` or `developers`  | Who the post is for                      |
+
+- The tag of the plugin is the ID of the plugin: `app`, `app-visualizer`, `catalog`, `home`,
+  `permission`, `scaffolder`, `search` or `techdocs`. A post about the framework itself,
+  like the one about the `PageBlueprint`, has `frontend-system` in its place.
+- `users` is for posts that only need the config of an app. `developers` is for posts with
+  code for a plugin or a module.
+- The posts about the blog itself have the tag `astro`.
+
+Every post shows its tags below its title. A tag links to a page with all posts that have
+it, `/tags/catalog/` for example, and the page `/blog/` lists all tags. The build fails for
+a tag that is not in `src/tags.ts`, and for a post about Backstage without a plugin or an
+audience.
 
 ## Inline Backstage apps
 

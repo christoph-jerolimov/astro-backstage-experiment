@@ -7,13 +7,16 @@ const posts = readdirSync(new URL('../src/content/blog', import.meta.url))
   .sort();
 
 /**
- * The home page, the list of all posts, the tutorials page and every post. New posts are
- * picked up automatically.
+ * The home page, the list of all posts, the tutorials page, pages of tags and every post.
+ * New posts are picked up automatically.
  */
 export const pages = [
   { name: 'home', path: '/' },
   { name: 'blog', path: '/blog/' },
   { name: 'tutorials', path: '/tutorials/' },
+  // Two of the pages of tags: one of a plugin, and one of an audience.
+  { name: 'tag-catalog', path: '/tags/catalog/' },
+  { name: 'tag-users', path: '/tags/users/' },
   ...posts.map((id) => ({ name: `blog-${id}`, path: `/blog/${id}/` })),
 ];
 

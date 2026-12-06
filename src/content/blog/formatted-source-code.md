@@ -2,6 +2,7 @@
 title: Formatted source code
 description: Code blocks in different languages, highlighted at build time without any client-side JavaScript.
 pubDate: 2026-12-02
+tags: [astro, developers]
 ---
 
 Every fenced code block is highlighted by [Shiki](https://shiki.style) when the page is

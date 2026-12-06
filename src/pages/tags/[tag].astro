@@ -1,0 +1,36 @@
+---
+import { getCollection } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import PostList from '../../components/PostList.astro';
+import TagList from '../../components/TagList.astro';
+import Layout from '../../layouts/Layout.astro';
+import { newestFirst } from '../../posts';
+import { countTags, tags, type Tag } from '../../tags';
+
+// A page for every tag that a post has, see `src/tags.ts`.
+export async function getStaticPaths() {
+  const posts = newestFirst(await getCollection('blog'));
+  const counts = countTags(posts);
+  return counts.map(({ tag }) => ({
+    params: { tag },
+    props: { tag, counts, posts: posts.filter((post) => post.data.tags.includes(tag)) },
+  }));
+}
+
+interface Props {
+  tag: Tag;
+  counts: { tag: Tag; count: number }[];
+  posts: CollectionEntry<'blog'>[];
+}
+
+const { tag, counts, posts } = Astro.props;
+---
+
+<Layout title={`Posts with the tag ${tag}`} description={tags[tag]}>
+  <h1 class="mb-4 text-4xl font-bold">Posts with the tag {tag}</h1>
+  <p class="mb-6 text-slate-700 dark:text-slate-300">{tags[tag]}</p>
+  <nav aria-label="All tags" class="mb-12">
+    <TagList tags={counts} current={tag} />
+  </nav>
+  <PostList posts={posts} />
+</Layout>

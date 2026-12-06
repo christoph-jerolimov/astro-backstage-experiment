@@ -1,0 +1,34 @@
+---
+import { withBase } from '../paths';
+import type { Tag } from '../tags';
+
+interface Props {
+  /** The tags, with the number of their posts if the list shows it. */
+  tags: { tag: Tag; count?: number }[];
+  /** The tag of the current page. */
+  current?: Tag;
+  class?: string;
+}
+
+const { tags, current, class: className } = Astro.props;
+---
+
+<ul aria-label="Tags" class:list={['flex flex-wrap gap-2 text-sm', className]}>
+  {tags.map(({ tag, count }) => (
+    <li>
+      <a
+        href={withBase(`/tags/${tag}/`)}
+        aria-current={tag === current ? 'page' : undefined}
+        class="block rounded-full bg-slate-100 px-3 py-1 font-normal text-slate-700 no-underline hover:bg-slate-200 aria-[current=page]:bg-indigo-600 aria-[current=page]:text-white dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+      >
+        {tag}
+        {count !== undefined && ' '}
+        {count !== undefined && (
+          <span class:list={[tag === current ? '' : 'text-slate-500 dark:text-slate-400']}>
+            {count}
+          </span>
+        )}
+      </a>
+    </li>
+  ))}
+</ul>
