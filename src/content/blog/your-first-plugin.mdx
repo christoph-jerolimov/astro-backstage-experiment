@@ -254,7 +254,8 @@ The guide about [the ways to change a plugin](../changing-a-plugin/) has the oth
 - **One file for the plugin.** `plugin.tsx` should be small and without imports of
   components at its top. The app reads it at the start, and loads the rest later.
 - **The template has tests.** It installs `@backstage/frontend-test-utils`, and its example
-  renders a page with `renderInTestApp`.
+  renders a page with `renderInTestApp`. The next guide,
+  [testing a plugin](../testing-a-plugin/), tests the plugin of this post.
 - **The backend is a package of its own.** `yarn new` has the template `backend-plugin` for
   it. Give it the same ID.
 

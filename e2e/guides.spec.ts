@@ -367,3 +367,56 @@ test.describe('your first plugin', () => {
     await expect(card(app)).toContainText('The shifts are not available.');
   });
 });
+
+test.describe('testing a plugin', () => {
+  const title = 'App for the cases of the test';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/testing-a-plugin/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(app.getByRole('navigation', { name: 'App navigation' })).toBeVisible();
+    return app;
+  }
+
+  const cases = (page: Page) => page.getByRole('group', { name: 'The case of the test' });
+  const check = (page: Page) => page.locator('#test-check');
+  const card = (app: Locator) =>
+    app.locator('article').filter({ has: app.page().getByRole('heading', { name: 'On call' }) });
+
+  // The cases of `src/backstage/testing/cases.ts`, which the unit test of the card runs.
+  const expected = [
+    ['The owner has a shift', 'Grace Hopper is on call until Monday.'],
+    ['Nobody is on call for the owner', 'Nobody is on call for the owner of this component.'],
+    ['The API fails', 'The shifts are not available.'],
+  ];
+
+  test('the app has a button for each case of the unit test', async ({ page }) => {
+    await open(page);
+
+    await expect(cases(page).getByRole('button')).toHaveText(expected.map(([name]) => name));
+    await expect(cases(page).getByRole('button', { pressed: true })).toHaveText(expected[0][0]);
+  });
+
+  for (const [name, text] of expected) {
+    test(`the case "${name}" renders the text that the test expects`, async ({ page }) => {
+      await open(page);
+      await cases(page).getByRole('button', { name }).click();
+      const app = page.locator(`[data-backstage-app="${title}"]`);
+
+      await expect(page.getByText(`The test expects the text "${text}"`)).toBeVisible();
+      await expect(app.getByRole('heading', { name: 'Shop API' })).toBeVisible();
+      await expect(card(app)).toContainText(text);
+      await expect(check(page)).toHaveText('Passed. The text is in the app.');
+    });
+  }
+
+  test('the check waits when the text is not in the app', async ({ page }) => {
+    const app = await open(page);
+    await expect(check(page)).toHaveText('Passed. The text is in the app.');
+
+    // The page of the plugin has no card.
+    await card(app).getByRole('link', { name: 'All shifts' }).click();
+    await expect(app.getByRole('list', { name: 'Shifts' })).toBeVisible();
+    await expect(check(page)).toHaveText('Waiting. The text is not in the app.');
+  });
+});
