@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { backstageAppsLoaded, pages } from './helpers';
 
@@ -6,12 +7,25 @@ import { backstageAppsLoaded, pages } from './helpers';
 // screenshots with `npm run test:e2e:update` and commit them (see README.md). New posts are
 // picked up automatically and fail until their screenshots are committed.
 
+const screenshotStyles = readFileSync('e2e/screenshots.css', 'utf8');
+
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`${colorScheme} theme`, () => {
     test.use({ colorScheme });
 
     for (const { name, path } of pages) {
       test(`${name} matches the screenshot`, async ({ page }) => {
+        // The fonts of the screenshots are there before the apps render. The picture of the
+        // catalog graph plugin measures the names of its entities once, and never again.
+        await page.addInitScript((css) => {
+          const add = () => {
+            const style = document.createElement('style');
+            style.textContent = css;
+            document.head.append(style);
+          };
+          if (document.head) add();
+          else document.addEventListener('DOMContentLoaded', add);
+        }, screenshotStyles);
         await page.goto(path);
         await backstageAppsLoaded(page);
 
