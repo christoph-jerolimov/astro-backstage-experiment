@@ -100,22 +100,11 @@ const cookieFetchApi = ApiBlueprint.make({
     }),
 });
 
-/** The TechDocs plugin with documentation for one entity of the catalog, without a backend. */
-export const inMemoryTechDocs: FrontendFeature[] = [
-  catalogPlugin,
-  createFrontendModule({
-    pluginId: 'catalog',
-    extensions: [
-      ApiBlueprint.make({
-        params: (defineParams) =>
-          defineParams({
-            api: catalogApiRef,
-            deps: {},
-            factory: () => new BrowserCatalogClient({ entities }),
-          }),
-      }),
-    ],
-  }),
+/**
+ * The TechDocs plugin with the documentation of one entity, without a backend. An app adds
+ * its own catalog, with an entity that has the annotation for TechDocs.
+ */
+export const techDocsFeatures: FrontendFeature[] = [
   techdocsPlugin,
   createFrontendModule({
     pluginId: 'techdocs',
@@ -132,10 +121,29 @@ export const inMemoryTechDocs: FrontendFeature[] = [
     ],
   }),
   createFrontendModule({ pluginId: 'app', extensions: [cookieFetchApi] }),
+  keepWindowScrollModule,
+];
+
+/** The TechDocs plugin with documentation for one entity of the catalog, without a backend. */
+export const inMemoryTechDocs: FrontendFeature[] = [
+  catalogPlugin,
+  createFrontendModule({
+    pluginId: 'catalog',
+    extensions: [
+      ApiBlueprint.make({
+        params: (defineParams) =>
+          defineParams({
+            api: catalogApiRef,
+            deps: {},
+            factory: () => new BrowserCatalogClient({ entities }),
+          }),
+      }),
+    ],
+  }),
+  ...techDocsFeatures,
   // The reader has a search field for the documentation that it shows.
   searchPlugin,
   inMemorySearchModule,
-  keepWindowScrollModule,
 ];
 
 /** The paths of pages of the TechDocs plugin, to start an app there. */

@@ -20,7 +20,7 @@ test.describe('home page', () => {
     const more = page.getByRole('region', { name: 'More posts' });
     await expect(more.getByRole('heading', { level: 3 })).toHaveCount(10);
     await expect(more.getByRole('heading', { level: 3 }).first()).toHaveText(
-      'Backstage UI: layout, text and cards',
+      'The search: one index for the whole portal',
     );
 
     // The 13 posts are the newest, in the order of their dates.
@@ -37,8 +37,8 @@ test.describe('home page', () => {
     await expect(page).toHaveURL(/\/blog\/what-is-backstage\/$/);
 
     await page.goto('/');
-    await page.getByRole('link', { name: /^The app visualizer/ }).click();
-    await expect(page).toHaveURL(/\/blog\/app-visualizer\/$/);
+    await page.getByRole('link', { name: /^The search: one index/ }).click();
+    await expect(page).toHaveURL(/\/blog\/backstage-search\/$/);
   });
 
   test('links to all posts and to the posts by topic', async ({ page }) => {
