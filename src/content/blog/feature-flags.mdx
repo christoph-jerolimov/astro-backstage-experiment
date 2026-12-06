@@ -1,0 +1,125 @@
+---
+title: 'Feature flags: try a new feature before everybody gets it'
+description: A feature flag is a switch for something new, and every user has their own. Where the switches are, why a reload is needed, and where the portal remembers your choice.
+pubDate: 2026-12-17T04:30:00Z
+tags: [backstage, getting-started, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import FlagsIntroApp from '../../backstage/flags-intro/FlagsIntroApp.astro';
+import pluginSource from '../../backstage/flags-intro/releasesPlugin.tsx?raw';
+
+A team has a new page for its plugin. It is not ready for the whole company, but some
+people should try it. The team could wait, or keep a second portal for tests. Backstage has
+a simpler answer: the plugin ships the page turned off, with a **feature flag** for it. Who
+wants the page turns the flag on, for themselves.
+
+This portal has a plugin for releases with two flags, and the settings page of Backstage:
+
+<AppFrame>
+  <FlagsIntroApp />
+</AppFrame>
+
+- Open **Settings** and there the tab **Feature Flags**. It lists the two flags of the
+  plugin, with a description.
+- Turn on `release-details` and go back to **Releases**. Each release has more text now.
+- Turn on `release-calendar`. Nothing happens. Press **Reload the portal** below the app:
+  the navigation has the page **Release calendar**.
+- The panel shows what the browser stored. Press **Open the portal in another browser**:
+  both flags are off again.
+
+## What a feature flag is
+
+A feature flag is a name with a switch. A plugin declares the name, and decides what the
+switch does: show a page, add a column, use a new layout. The switch is off at the start.
+
+Every user has their own switches. That is the difference to a setting of the portal: when
+you turn a flag on, your colleague still has the portal as it was.
+
+## Where the switches are
+
+The settings plugin of Backstage has them. It is the item **Settings** in the navigation,
+and the tab **Feature Flags** of that page. Each flag has the name that the plugin gave it,
+and a description if the authors wrote one. A portal with ten or more flags has a filter
+field above the list.
+
+When no plugin of your portal declares a flag, the tab says "No Feature Flags". There is
+nothing to do then.
+
+## Why some flags need a reload
+
+The settings page says "Please refresh the page when toggling feature flags". The reason is
+in the two ways in which a plugin uses a flag:
+
+- **A component asks for the flag when it draws itself.** The details of the releases work
+  this way. The next time the page is shown, it has the new value.
+- **The app builds itself with the flag.** The calendar is a page that the app only creates
+  when the flag is on. The app decides that once, when it starts. A flag of this kind does
+  nothing until the page is loaded again.
+
+You can't see which kind a flag is. So do what the page says: reload after a change.
+
+## Where your choice is stored
+
+In the browser, and only there. The panel below the app shows it: the local storage has an
+entry `featureFlags` with the names of the flags that are on.
+
+That has consequences that are good to know:
+
+- **It is per browser, not per account.** Your laptop and your phone have their own flags.
+  So have two browsers on the same computer.
+- **A private window starts without flags.** And when you clear the data of the site, the
+  flags are gone.
+- **Nobody else sees your flags.** By default the portal does not send them to the backend. An
+  administrator can't look up who has a flag on, and can't turn one on for you.
+- **A new sign-in keeps them.** They do not belong to the user, so another user on the same
+  browser gets the same flags.
+
+## Flag, config or permission?
+
+Three things can make a part of the portal appear or go away. They answer different
+questions.
+
+|                     | Feature flag         | Config                        | Permission                 |
+| :------------------ | :------------------- | :---------------------------- | :------------------------- |
+| Who decides         | Each user            | The people who run the portal | A policy in the backend    |
+| For whom            | One browser          | Everybody                     | A user, by their identity  |
+| Where it is         | The local storage    | The `app-config.yaml`         | The permission backend     |
+| Good for            | Trying something new | What this portal has          | What a user may see and do |
+| Is it a protection? | No                   | No                            | Yes, the backend checks it |
+
+A flag is not a protection. Everybody can turn every flag on. What only some people may
+see needs [a permission](../permissions-for-users/). What everybody should get, or nobody,
+belongs in [the config](../app-config/).
+
+## What the plugin does for it
+
+This is the plugin of the app above. The list `featureFlags` declares the names. The page
+of the releases asks for one flag, and the calendar has the other one as a condition:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+For plugin developers, the post about
+[conditional extensions](../conditional-extensions/) has more about `if`.
+
+## Things to know
+
+- **A flag has no "on for everybody".** When a feature is ready, the authors remove the
+  flag and ship the feature turned on. Until then, a team that wants it for all its members
+  has to tell them where the switch is.
+- **Flags come and go with plugins.** The list shows the flags that the plugins of the
+  portal declare today. A flag that you turned on can leave the list with the next version.
+- **Old names stay in the storage.** They do no harm. A flag that no plugin asks for does
+  nothing.
+- **Tell the authors what you found.** People who turn on a flag are the first users of a
+  feature. That is what the flag is for.
+- **This blog uses the same place.** The flags of this post are in the local storage of
+  this site, next to the flags of other posts.
+
+## The series
+
+This post belongs to the series for people who are new to Backstage. It starts with
+[What is Backstage?](../what-is-backstage/). The settings page has more than flags: the
+theme, the language and the profile of the user.

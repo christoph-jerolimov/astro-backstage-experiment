@@ -1485,3 +1485,139 @@ test.describe('the app-config.yaml', () => {
     await expect(app.getByText('Fixed Portal', { exact: true })).toBeVisible();
   });
 });
+
+test.describe('feature flags', () => {
+  const title = 'Portal with feature flags';
+  const open = (page: Page) => openApp(page, 'feature-flags', title);
+
+  const releases = (app: Locator) =>
+    app.getByRole('list', { name: 'Releases' }).getByRole('listitem');
+  const stored = (page: Page) => page.getByRole('status', { name: 'Stored feature flags' });
+  const flag = (app: Locator, name: string) =>
+    app.getByRole('button', { name: new RegExp(`^${name}`) });
+  const reload = (page: Page) => page.getByRole('button', { name: 'Reload the portal' });
+
+  /** The tab with the flags, in the settings of the user. */
+  async function openFlags(app: Locator) {
+    await nav(app).getByRole('link', { name: 'Settings' }).click();
+    await app.getByRole('tab', { name: 'Feature Flags' }).click();
+    await expect(
+      app.getByText('Please refresh the page when toggling feature flags'),
+    ).toBeVisible();
+  }
+
+  const short = ['Shop 4.2 on Monday', 'Invoices 1.9 on Wednesday', 'Shop 4.3 on Friday'];
+  const detailed = [
+    'Shop 4.2 on Monday, by Ada Lovelace, with 12 changes',
+    'Invoices 1.9 on Wednesday, by Grace Hopper, with 3 changes',
+    'Shop 4.3 on Friday, by Ada Lovelace, with 7 changes',
+  ];
+
+  test('the portal starts without flags', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Releases', 'Settings']);
+    await expect(releases(app)).toHaveText(short);
+    await expect(stored(page)).toHaveText('nothing');
+  });
+
+  test('the settings list the flags of the plugin with their descriptions', async ({ page }) => {
+    const app = await open(page);
+    await openFlags(app);
+
+    await expect(flag(app, 'release-details')).toContainText(
+      'Shows who made a release, and how large it is',
+    );
+    await expect(flag(app, 'release-calendar')).toContainText(
+      'Adds a page with the releases of the week',
+    );
+    await expect(flag(app, 'release-details').getByRole('checkbox')).not.toBeChecked();
+  });
+
+  test('a flag that a component asks for works without a reload', async ({ page }) => {
+    const app = await open(page);
+    await openFlags(app);
+    await flag(app, 'release-details').click();
+
+    await expect(stored(page)).toHaveText('{"release-details":1}');
+    await nav(app).getByRole('link', { name: 'Releases' }).click();
+    await expect(releases(app)).toHaveText(detailed);
+  });
+
+  test('a flag that the app builds itself with needs a reload', async ({ page }) => {
+    const app = await open(page);
+    await openFlags(app);
+    await flag(app, 'release-calendar').click();
+    await expect(stored(page)).toHaveText('{"release-calendar":1}');
+
+    // The flag is on, and the app has no page for it.
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Releases', 'Settings']);
+
+    await reload(page).click();
+    await expect(nav(app).getByRole('link')).toHaveText([
+      'Catalog',
+      'Releases',
+      'Release calendar',
+      'Settings',
+    ]);
+    await nav(app).getByRole('link', { name: 'Release calendar' }).click();
+    await expect(
+      app.getByRole('list', { name: 'Days of the week' }).getByRole('listitem'),
+    ).toHaveText([
+      'Monday: Shop 4.2',
+      'Tuesday: no release',
+      'Wednesday: Invoices 1.9',
+      'Thursday: no release',
+      'Friday: Shop 4.3',
+    ]);
+    // The other flag is still off.
+    await nav(app).getByRole('link', { name: 'Releases' }).click();
+    await expect(releases(app)).toHaveText(short);
+  });
+
+  test('the flags are in the browser: they survive a reload of the post', async ({ page }) => {
+    const app = await open(page);
+    await openFlags(app);
+    await flag(app, 'release-details').click();
+    await flag(app, 'release-calendar').click();
+    await expect(stored(page)).toHaveText('{"release-details":1,"release-calendar":1}');
+
+    await page.reload();
+    await expect(nav(app).getByRole('link', { name: 'Release calendar' })).toBeVisible();
+    await expect(releases(app)).toHaveText(detailed);
+    await openFlags(app);
+    await expect(flag(app, 'release-details').getByRole('checkbox')).toBeChecked();
+    await expect(flag(app, 'release-calendar').getByRole('checkbox')).toBeChecked();
+  });
+
+  test('another browser has no flags, and keeps the flags of other posts', async ({ page }) => {
+    // A flag of another post of this blog, in the same place.
+    await page.addInitScript(() =>
+      window.localStorage.setItem('featureFlags', JSON.stringify({ 'reports-charts': 1 })),
+    );
+    const app = await open(page);
+    await expect(stored(page)).toHaveText('{"reports-charts":1}');
+    await openFlags(app);
+    await flag(app, 'release-details').click();
+    await flag(app, 'release-calendar').click();
+    await reload(page).click();
+    await expect(nav(app).getByRole('link', { name: 'Release calendar' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Open the portal in another browser' }).click();
+    await expect(nav(app).getByRole('link')).toHaveText(['Catalog', 'Releases', 'Settings']);
+    await expect(releases(app)).toHaveText(short);
+    await expect(stored(page)).toHaveText('{"reports-charts":1}');
+  });
+
+  test('the general settings work in the portal', async ({ page }) => {
+    const app = await open(page);
+    await nav(app).getByRole('link', { name: 'Settings' }).click();
+
+    await expect(app.getByText('guest@example.com')).toBeVisible();
+    await expect(app.getByRole('tab')).toHaveText([
+      'General',
+      'Authentication Providers',
+      'Feature Flags',
+    ]);
+  });
+});
