@@ -2151,3 +2151,194 @@ test.describe('teams and people', () => {
     await expect(config(page)).toContainText('initialRelationAggregation: aggregated');
   });
 });
+
+test.describe('registering a service', () => {
+  const title = 'Shop portal';
+  const host = 'https://git.example.com/shop';
+  const paymentsFile = `${host}/payments/blob/main/catalog-info.yaml`;
+
+  /** The portal opens on the page "Register an existing component". */
+  async function open(page: Page): Promise<Locator> {
+    const app = await openApp(page, 'registering-a-service', title);
+    await expect(field(app)).toBeVisible();
+    return app;
+  }
+
+  const field = (app: Locator) => app.locator('input[name="url"]');
+  const panel = (page: Page) => page.locator('#code-host');
+  const locations = (page: Page) =>
+    panel(page).getByRole('list', { name: /Locations that the catalog reads/ });
+
+  /** The panel types one of its four addresses into the field of the page. */
+  async function useAddress(page: Page, index: number) {
+    await panel(page).getByRole('button', { name: 'Use this address' }).nth(index).click();
+  }
+
+  /** The first address is a file that the catalog does not read so far. */
+  async function registerPayments(page: Page, app: Locator) {
+    await useAddress(page, 0);
+    await expect(field(app)).toHaveValue(paymentsFile);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+    await expect(
+      app.getByText('The following entities will be added to the catalog:'),
+    ).toBeVisible();
+    await app.getByRole('button', { name: 'Import' }).click();
+    await expect(
+      app.getByText('The following entities have been added to the catalog:'),
+    ).toBeVisible();
+  }
+
+  test('the catalog reads three files at the start', async ({ page }) => {
+    await open(page);
+
+    await expect(panel(page).getByRole('status')).toHaveText('No pull request so far.');
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+    await expect(locations(page).getByRole('listitem')).toHaveText([
+      `${host}/shop-frontend/blob/main/catalog-info.yaml`,
+      `${host}/shop-api/blob/main/catalog-info.yaml`,
+      `${host}/invoice-worker/blob/main/catalog-info.yaml`,
+    ]);
+  });
+
+  test('a file is registered with all its entities', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 0);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    // The review step lists what the file has. Nothing is saved so far.
+    await expect(
+      app.getByText('The following entities will be added to the catalog:'),
+    ).toBeVisible();
+    await expect(app.getByText('payments-api')).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+
+    await app.getByRole('button', { name: 'Import' }).click();
+    await expect(
+      app.getByText('The following entities have been added to the catalog:'),
+    ).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 4')).toBeVisible();
+    await expect(locations(page).getByRole('listitem').last()).toHaveText(paymentsFile);
+
+    await app.getByRole('button', { name: 'View Component' }).click();
+    await expect(entityTitle(app)).toHaveText('Payments API');
+    await expect(app.getByRole('link', { name: 'Team Backend' }).first()).toBeVisible();
+  });
+
+  test('a file that the catalog already reads is refreshed', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 1);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    await expect(
+      app.getByText('The following locations already exist in the catalog:'),
+    ).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Import' })).toHaveCount(0);
+    await app.getByRole('button', { name: 'Refresh' }).click();
+    await expect(
+      app.getByText('A refresh was triggered for the following locations:'),
+    ).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+  });
+
+  test('a file with a mistake is not registered', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 2);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    await expect(app.getByText("must have required property 'owner'")).toBeVisible();
+    await expect(field(app)).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+  });
+
+  test('a repository without a file gets one with a pull request', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 3);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    // The form writes the file. It needs an owner.
+    await expect(app.locator('input[name="componentName"]')).toHaveValue('recommendations');
+    await app.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Team Web' }).click();
+    await app.getByRole('button', { name: 'Create PR' }).click();
+
+    await expect(app.getByText('The following Pull Request has been opened:')).toBeVisible();
+    const pullRequests = panel(page).getByRole('list', { name: 'Pull requests at the code host' });
+    await expect(pullRequests.getByRole('listitem')).toContainText([
+      '#1 in recommendations: Add catalog-info.yaml config file (open)',
+    ]);
+
+    // The location is registered before the file is there.
+    await app.getByRole('button', { name: 'Import' }).click();
+    await expect(
+      app.getByText('Your entities will be imported as soon as the Pull Request is merged.'),
+    ).toBeVisible();
+    await expect(locations(page).getByRole('listitem')).toHaveCount(4);
+    await expect(locations(page).getByRole('listitem').last()).toHaveText(
+      `${host}/recommendations/blob/main/catalog-info.yaml`,
+    );
+
+    await navigate(app, 'Catalog');
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'recommendations' })).toHaveCount(0);
+
+    await panel(page).getByRole('button', { name: 'Merge pull request #1' }).click();
+    await expect(pullRequests.getByRole('listitem')).toContainText(['(merged)']);
+    await expect(panel(page).getByRole('button', { name: /Merge pull request/ })).toHaveCount(0);
+
+    // The list of the catalog is read when the page opens.
+    await navigate(app, 'Register Existing Component');
+    await navigate(app, 'Catalog');
+    await expect(app.getByRole('link', { name: 'recommendations' })).toBeVisible();
+    await app.getByRole('link', { name: 'recommendations' }).click();
+    await expect(entityTitle(app)).toHaveText('recommendations');
+    await expect(app.getByRole('link', { name: 'Team Web' }).first()).toBeVisible();
+  });
+
+  test('an entity is unregistered with the location of its file', async ({ page }) => {
+    const app = await open(page);
+    await registerPayments(page, app);
+    await app.getByRole('button', { name: 'View Component' }).click();
+    await expect(entityTitle(app)).toHaveText('Payments API');
+
+    await app.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Unregister entity' }).click();
+    const dialog = page.getByRole('dialog', { name: /Are you sure you want to unregister/ });
+    await expect(dialog).toContainText('payments-api');
+    await expect(dialog).toContainText(`url:${paymentsFile}`);
+    await dialog.getByRole('button', { name: 'Unregister Location' }).click();
+
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Payments', exact: true })).toHaveCount(0);
+  });
+
+  test('the panel says where the field for the address is', async ({ page }) => {
+    const app = await open(page);
+
+    await navigate(app, 'Catalog');
+    await useAddress(page, 0);
+    await expect(panel(page).getByRole('alert')).toContainText(
+      'Open "Register Existing Component" first.',
+    );
+
+    await navigate(app, 'Register Existing Component');
+    await useAddress(page, 0);
+    await expect(panel(page).getByRole('alert')).toHaveCount(0);
+    await expect(field(app)).toHaveValue(paymentsFile);
+  });
+
+  test('"Start again" forgets everything', async ({ page }) => {
+    const app = await open(page);
+    await registerPayments(page, app);
+    await expect(panel(page).getByText('Locations that the catalog reads: 4')).toBeVisible();
+
+    await panel(page).getByRole('button', { name: 'Start again' }).click();
+
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+    await expect(field(app)).toHaveValue('');
+  });
+});

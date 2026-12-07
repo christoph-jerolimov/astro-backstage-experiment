@@ -378,6 +378,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | language, a GitHub account, and what the browser stored      |
 | `teams-and-people`          | OrgIntroApp                          | The org plugin for a department with two teams: profiles,    |
 |                             |                                      | members, and ownership with and without the groups below     |
+| `registering-a-service`     | ImportIntroApp                       | The page of the catalog import plugin with a mock code host: |
+|                             |                                      | register a file, refresh, a mistake, and a pull request      |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -463,6 +465,15 @@ software of the shop, and has functions that count members and owned entities di
 the groups below, as the cards of the org plugin do. The browser tests expect the same numbers on
 the cards. The buttons above the portal are configs of the cards `entity-card:org/members-list` and
 `entity-card:org/ownership`.
+
+The app of `registering-a-service` has the page of `@backstage/plugin-catalog-import`, and two
+objects in `src/backstage/import-intro` that stand in for the backends. `codeHost.ts` is a code
+host with repositories, files and pull requests. `importCatalog.ts` is a catalog that registers
+locations: it reads the file of an address from the code host, checks the entities with the
+validators of Backstage, and can read all locations again or unregister one. `fakeImportApi.ts`
+is the API of the import page on top of both. A real one asks the code host and the catalog
+backend. The panel below the portal shows the state of both objects, and the browser tests read
+it.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores

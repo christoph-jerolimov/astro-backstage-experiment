@@ -1,0 +1,149 @@
+---
+title: 'Registering your service: how a catalog-info.yaml gets into the catalog'
+description: The catalog does not find your service on its own. You give it the address of a catalog-info.yaml once, on the page "Register an existing component". A portal with a mock code host shows every case.
+pubDate: 2026-12-17T02:00:00Z
+tags: [backstage, getting-started, catalog, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ImportIntroApp from '../../backstage/import-intro/ImportIntroApp.astro';
+import paymentsYaml from '../../backstage/import-intro/repos/payments.yaml?raw';
+import newsletterYaml from '../../backstage/import-intro/repos/newsletter.yaml?raw';
+
+You wrote a `catalog-info.yaml` for your service and pushed it. The service is still not
+in the catalog. That is normal: the catalog reads only the files that it knows, and nobody
+told it about yours.
+
+Telling it is called **registering**. You give the catalog the address of the file, once.
+From then on the catalog reads the file again and again, and a change of the file is a
+change in the portal a few minutes later.
+
+The page for that is **Register an existing component**. This portal has it, and a code
+host that only exists in your browser. The panel below the portal has four addresses to
+try:
+
+<AppFrame>
+  <ImportIntroApp />
+</AppFrame>
+
+## Register a file
+
+- Press **Use this address** for the first address, the file of the payments service. The
+  address is in the field of the page now. Press **Analyze**.
+- The portal has read the file, and shows what it found: two entities, a component and an
+  API. Nothing is saved so far. Press **Import**.
+- The entities are in the catalog. **View Component** opens the first of them.
+- Look at the panel: the catalog reads four locations now. The new one is the address of
+  the file.
+
+This is the file. One file can describe more than one entity, with a line of three dashes
+between them:
+
+<Code code={paymentsYaml} lang="yaml" themes={codeThemes} />
+
+## What the catalog remembers
+
+The catalog saved the **address**, not the content. The address is called a _location_.
+
+That has three consequences:
+
+- **You register once.** After a change of the file you do nothing. The catalog reads all
+  its locations again every few minutes.
+- **The file is the truth.** Nobody can change an owner in the portal. The edit button of
+  an entity page opens the file at the code host.
+- **A deleted file is not a deleted entity.** The catalog keeps what it read last, and
+  shows an error on the page of the entity. To remove an entity, use **Unregister
+  entity** in the menu of its page. It removes the location, and with it all entities of
+  the file. Try it with the payments service: the panel has three locations again.
+
+## The other three addresses
+
+Press **Register another** on the last step, and try the next address.
+
+**A file that the catalog already reads.** The page says that the location exists, and
+the button is **Refresh**, not Import. It asks the catalog to read the file now. This is
+the button for people who can't wait a few minutes after a change.
+
+**A file with a mistake.** The component of the newsletter has no owner:
+
+<Code code={newsletterYaml} lang="yaml" themes={codeThemes} />
+
+The catalog checks a file before it accepts it. The page shows the message of the check
+below the field, and nothing is registered. The fix is in the file: add an `owner`, push,
+and analyze again.
+
+**A repository without a file.** For the address of a repository, the page looks for a
+`catalog-info.yaml` in it. The repository of the recommendations has none. So the page
+offers to write one for you, and to open a pull request with it:
+
+- Choose an owner in the field **Entity Owner**. The preview of the file changes with
+  your input.
+- Press **Create PR**, and then **Import**. The panel lists the pull request, and the
+  catalog has a fifth location. It has no entities so far: the file is not in the
+  repository.
+- Press **Merge pull request #1** in the panel, and open the catalog. The component
+  `recommendations` is there.
+
+The generated file is a start, not more. It has a name, an owner, the type `other` and the
+lifecycle `unknown`. Edit it in the pull request before you merge it.
+
+## What a good file has
+
+| Field                  | Why                                                                   |
+| :--------------------- | :-------------------------------------------------------------------- |
+| `metadata.name`        | The name in addresses and in links from other files. It never changes |
+| `metadata.title`       | The name that people read                                             |
+| `metadata.description` | One sentence. The search finds it                                     |
+| `spec.owner`           | A team, not a person. Required                                        |
+| `spec.type`            | `service`, `website`, `library`: what your company uses               |
+| `spec.lifecycle`       | `experimental`, `production` or `deprecated`                          |
+| `spec.system`          | The system that the component is a part of                            |
+
+The post about [the Software Catalog](../software-catalog/) has an editor for such files,
+with the checks of the catalog.
+
+## Other ways into the catalog
+
+Registering by hand is one way. A company usually has more:
+
+- **A template.** A service that was created with a
+  [software template](../software-templates/) is registered by the last step of the
+  template. Nobody has to think about it.
+- **Discovery.** The administrators can let the catalog search all repositories of an
+  organization for `catalog-info.yaml` files. Then a pushed file is enough, and this page
+  is not needed.
+- **The config of the portal.** Locations can be listed in the
+  [`app-config.yaml`](../app-config/). That is for files of the whole company, like the
+  teams.
+
+Ask the people who run your portal which of them you have. If a pushed file shows up after
+some minutes without a registration, it is discovery.
+
+## Things to know
+
+- **The address is the one in the browser.** Open the file at the code host, and copy the
+  address of the page. It has the branch in it, usually `main`.
+- **A file on another branch is another location.** Register the file of the main branch.
+- **A name can be taken.** Two files can't describe a component with the same name. The
+  second registration fails with a conflict.
+- **A repository can have more than one file.** A repository with many services has one
+  file for each of them, or one file with all entities.
+- **Who may register is a permission.** A portal can allow it for everybody or for some
+  teams. See [Permissions](../permissions-for-users/).
+- **The pull request needs access.** In a real portal, the page opens the pull request in
+  your name. The code host asks you once to allow that.
+
+## What is real in this post
+
+The app has the real catalog plugin and the real page of the catalog import plugin. The
+code host and the catalog backend are objects in your browser: repositories with files,
+pull requests, and a catalog that registers locations and checks the entities with the
+validators of Backstage. **Use this address** types the address into the field for you, a
+real portal has no such button.
+
+## The series
+
+This post belongs to the series for people who are new to Backstage. It starts with
+[What is Backstage?](../what-is-backstage/).

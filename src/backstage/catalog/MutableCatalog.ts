@@ -39,4 +39,11 @@ export class MutableCatalog {
     ];
     this.#client = new BrowserCatalogClient({ entities: addRelations(this.#sources) });
   }
+
+  /** Removes the entities with these refs, and the relations of the others to them. */
+  remove(entityRefs: string[]) {
+    const refs = new Set(entityRefs);
+    this.#sources = this.#sources.filter((entity) => !refs.has(stringifyEntityRef(entity)));
+    this.#client = new BrowserCatalogClient({ entities: addRelations(this.#sources) });
+  }
 }

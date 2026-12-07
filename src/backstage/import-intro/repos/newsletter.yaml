@@ -1,0 +1,9 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: newsletter
+  title: Newsletter
+  description: Sends the weekly offers.
+spec:
+  type: service
+  lifecycle: experimental
