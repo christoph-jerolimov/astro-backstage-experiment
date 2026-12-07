@@ -1,15 +1,15 @@
 ---
-title: The extension blueprints of the new frontend system
-description: The blueprints of the Backstage frontend framework and of its plugins, what they are for, and a post with a running example for each.
+title: 'Extension blueprints: every blueprint of the new frontend system, with live examples'
+description: An index of the extension blueprints in Backstage's new frontend system, what each one adds to your app, and a post with a live example for every blueprint.
 pubDate: 2026-12-05T20:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
-In the new frontend system of [Backstage](https://backstage.io), an app is a tree of
-extensions. Pages are extensions, and so are utility APIs, themes, translations and the
-sign-in page. Plugins don't write these extensions from scratch. They use **extension
-blueprints**: templates that know the kind of an extension, where it attaches, and what it
-has to provide. All that is left for the plugin are the parameters.
+In [Backstage](https://backstage.io)'s new frontend system, an app is a tree of extensions.
+Pages are extensions, and so are utility APIs, themes, translations and the sign-in page.
+Plugins rarely write these extensions from scratch. They use **extension blueprints**:
+templates that already know an extension's kind, where it attaches and what it outputs. The
+plugin only supplies the parameters:
 
 ```tsx
 const page = PageBlueprint.make({
@@ -21,185 +21,182 @@ const page = PageBlueprint.make({
 });
 ```
 
-This post lists the blueprints of the framework. Each one has a post of its own, with an app
-that runs inside the post and the complete code of that app.
+This post indexes the blueprints. Each one has its own post with a live app embedded in the
+page and that app's complete source.
 
 ## Blueprints for plugins
 
-These blueprints are exported by `@backstage/frontend-plugin-api`. Every plugin can use them.
+`@backstage/frontend-plugin-api` exports these blueprints, and any plugin can use them.
 
-| Blueprint                                                         | What an extension adds to the app                  |
-| :---------------------------------------------------------------- | :------------------------------------------------- |
-| [PageBlueprint](../page-blueprint/)                               | A page with a path, a title and an icon            |
-| [SubPageBlueprint](../sub-page-blueprint/)                        | A tab in the header of a page                      |
-| [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/) | An action in the header of all pages of a plugin   |
-| [PluginWrapperBlueprint](../plugin-wrapper-blueprint/)            | A React provider around all extensions of a plugin |
-| [ApiBlueprint](../api-blueprint/)                                 | A utility API, or another implementation of one    |
-| [AppRootElementBlueprint](../app-root-element-blueprint/)         | An element next to the layout of the app           |
+| Blueprint                                                         | What an extension adds to the app                    |
+| :---------------------------------------------------------------- | :--------------------------------------------------- |
+| [PageBlueprint](../page-blueprint/)                               | A page with a path, a title and an icon              |
+| [SubPageBlueprint](../sub-page-blueprint/)                        | A tab in a page header                               |
+| [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/) | An action in the header of every page of a plugin    |
+| [PluginWrapperBlueprint](../plugin-wrapper-blueprint/)            | A React provider around all of a plugin's extensions |
+| [ApiBlueprint](../api-blueprint/)                                 | A utility API, or a replacement implementation       |
+| [AppRootElementBlueprint](../app-root-element-blueprint/)         | An element rendered next to the app layout           |
 
 ## Blueprints for the app
 
-These blueprints are exported by `@backstage/plugin-app-react`. Their extensions attach to
-extensions of the `app` plugin, the plugin that renders the frame of every app. Except for the
-last one they can only be used in a module for the `app` plugin.
+`@backstage/plugin-app-react` exports these blueprints. Their extensions attach to the `app`
+plugin, the plugin that renders the frame of every app. All except the last one can only be
+used in a module for the `app` plugin.
 
-| Blueprint                                                                  | What an extension adds to the app                |
-| :------------------------------------------------------------------------- | :----------------------------------------------- |
-| [NavContentBlueprint](../nav-content-blueprint/)                           | The content of the navigation                    |
-| [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/)                  | A React provider around the whole app            |
-| [SwappableComponentBlueprint](../swappable-component-blueprint/)           | Another implementation of a shared component     |
-| [ThemeBlueprint](../theme-blueprint/)                                      | A theme                                          |
-| [IconBundleBlueprint](../icon-bundle-blueprint/)                           | Icons that are looked up by their key            |
-| [TranslationBlueprint](../translation-blueprint/)                          | Translations, or other words for single messages |
-| [SignInPageBlueprint](../sign-in-page-blueprint/)                          | The sign-in page                                 |
-| [AnalyticsImplementationBlueprint](../analytics-implementation-blueprint/) | A receiver for the analytics events of the app   |
+| Blueprint                                                                  | What an extension adds to the app              |
+| :------------------------------------------------------------------------- | :--------------------------------------------- |
+| [NavContentBlueprint](../nav-content-blueprint/)                           | The navigation content                         |
+| [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/)                  | A React provider around the whole app          |
+| [SwappableComponentBlueprint](../swappable-component-blueprint/)           | A replacement for a shared component           |
+| [ThemeBlueprint](../theme-blueprint/)                                      | A theme                                        |
+| [IconBundleBlueprint](../icon-bundle-blueprint/)                           | Icons that are looked up by key                |
+| [TranslationBlueprint](../translation-blueprint/)                          | Translations, or overrides for single messages |
+| [SignInPageBlueprint](../sign-in-page-blueprint/)                          | The sign-in page                               |
+| [AnalyticsImplementationBlueprint](../analytics-implementation-blueprint/) | A receiver for the app's analytics events      |
 
 ## Blueprints of the catalog
 
-The list doesn't end with the framework, plugins have blueprints for their own extension
-points. The catalog has the most. Its blueprints are exported by
-`@backstage/plugin-catalog-react/alpha`, the last one by `@backstage/plugin-catalog/alpha`.
+The framework's blueprints are only the start: plugins define blueprints for their own
+extension points, and the catalog has the most. `@backstage/plugin-catalog-react/alpha`
+exports all of them except the last, which comes from `@backstage/plugin-catalog/alpha`.
 
-| Blueprint                                                                | What an extension adds to the catalog            |
-| :----------------------------------------------------------------------- | :----------------------------------------------- |
-| [EntityCardBlueprint](../entity-card-blueprint/)                         | A card on the overview of an entity              |
-| [EntityContentBlueprint](../entity-content-blueprint/)                   | A tab on the page of an entity                   |
-| [EntityContentLayoutBlueprint](../entity-content-layout-blueprint/)      | Another arrangement of the cards of the overview |
-| [EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/)        | Another header for the page of an entity         |
-| [EntityHeaderBlueprint](../entity-header-blueprint/) (deprecated)        | The older way to replace the header of an entity |
-| [EntityContextMenuItemBlueprint](../entity-context-menu-item-blueprint/) | An item in the menu of an entity                 |
-| [EntityIconLinkBlueprint](../entity-icon-link-blueprint/)                | A link with an icon in the about card            |
-| [CatalogFilterBlueprint](../catalog-filter-blueprint/)                   | A filter next to the list of entities            |
-| [CatalogExportConfigBlueprint](../catalog-export-config-blueprint/)      | Formats and columns for the export of the list   |
+| Blueprint                                                                | What an extension adds to the catalog         |
+| :----------------------------------------------------------------------- | :-------------------------------------------- |
+| [EntityCardBlueprint](../entity-card-blueprint/)                         | A card on an entity's overview                |
+| [EntityContentBlueprint](../entity-content-blueprint/)                   | A tab on an entity page                       |
+| [EntityContentLayoutBlueprint](../entity-content-layout-blueprint/)      | A different arrangement of the overview cards |
+| [EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/)        | A different header for entity pages           |
+| [EntityHeaderBlueprint](../entity-header-blueprint/) (deprecated)        | The older way to replace an entity's header   |
+| [EntityContextMenuItemBlueprint](../entity-context-menu-item-blueprint/) | An item in an entity's context menu           |
+| [EntityIconLinkBlueprint](../entity-icon-link-blueprint/)                | An icon link in the About card                |
+| [CatalogFilterBlueprint](../catalog-filter-blueprint/)                   | A filter next to the entity list              |
+| [CatalogExportConfigBlueprint](../catalog-export-config-blueprint/)      | Formats and columns for exporting the list    |
 
-A deprecated blueprint has "(deprecated)" in the title of its post. The post shows what the
-blueprint does, and how to move to its successor.
+A deprecated blueprint has "(deprecated)" in its post's title. That post shows what the
+blueprint does and how to migrate to its successor.
 
 ## Blueprints of the search
 
-These blueprints are exported by `@backstage/plugin-search-react/alpha`. Their extensions
-attach to the search page.
+`@backstage/plugin-search-react/alpha` exports these blueprints. Their extensions attach to
+the search page.
 
-| Blueprint                                                                  | What an extension adds to the search       |
-| :------------------------------------------------------------------------- | :----------------------------------------- |
-| [SearchResultListItemBlueprint](../search-result-list-item-blueprint/)     | The look of the results of a plugin        |
-| [SearchFilterResultTypeBlueprint](../search-filter-result-type-blueprint/) | A type of results that can be selected     |
-| [SearchFilterBlueprint](../search-filter-blueprint/)                       | A filter for a field of the search results |
+| Blueprint                                                                  | What an extension adds to the search      |
+| :------------------------------------------------------------------------- | :---------------------------------------- |
+| [SearchResultListItemBlueprint](../search-result-list-item-blueprint/)     | How a plugin's results are rendered       |
+| [SearchFilterResultTypeBlueprint](../search-filter-result-type-blueprint/) | A selectable result type                  |
+| [SearchFilterBlueprint](../search-filter-blueprint/)                       | A filter on a field of the search results |
 
 ## Blueprints of the home page
 
-These blueprints are exported by `@backstage/plugin-home-react/alpha`. Their extensions
-attach to the page of the home plugin.
+`@backstage/plugin-home-react/alpha` exports these blueprints. Their extensions attach to the
+home plugin's page.
 
 | Blueprint                                                 | What an extension adds to the home page |
 | :-------------------------------------------------------- | :-------------------------------------- |
 | [HomePageWidgetBlueprint](../home-page-widget-blueprint/) | A widget that users can add to the page |
-| [HomePageLayoutBlueprint](../home-page-layout-blueprint/) | Another arrangement of the widgets      |
+| [HomePageLayoutBlueprint](../home-page-layout-blueprint/) | A different arrangement of the widgets  |
 
 ## Blueprints of the scaffolder
 
-These blueprints are exported by `@backstage/plugin-scaffolder-react/alpha`. Their
-extensions attach to the pages of the scaffolder plugin, where software is created from
-templates.
+`@backstage/plugin-scaffolder-react/alpha` exports these blueprints. Their extensions attach
+to the pages of the scaffolder plugin, which creates software from templates.
 
-| Blueprint                                                                       | What an extension adds to the scaffolder      |
-| :------------------------------------------------------------------------------ | :-------------------------------------------- |
-| [FormFieldBlueprint](../form-field-blueprint/)                                  | A field for the forms of templates            |
-| [FormDecoratorBlueprint](../form-decorator-blueprint/)                          | Values and secrets that no user has to enter  |
-| [ScaffolderTemplateFilterBlueprint](../scaffolder-template-filter-blueprint/)   | A filter for the templates that a viewer sees |
-| [scaffolderTemplateOutputsBlueprint](../scaffolder-template-outputs-blueprint/) | Another look for the output of a task         |
+| Blueprint                                                                       | What an extension adds to the scaffolder |
+| :------------------------------------------------------------------------------ | :--------------------------------------- |
+| [FormFieldBlueprint](../form-field-blueprint/)                                  | A field for template forms               |
+| [FormDecoratorBlueprint](../form-decorator-blueprint/)                          | Values and secrets no user has to enter  |
+| [ScaffolderTemplateFilterBlueprint](../scaffolder-template-filter-blueprint/)   | A filter for the templates a viewer sees |
+| [scaffolderTemplateOutputsBlueprint](../scaffolder-template-outputs-blueprint/) | A different look for a task's output     |
 
 ## Blueprints of TechDocs
 
-This blueprint is exported by `@backstage/plugin-techdocs-react/alpha`. Its extensions are
-used by the TechDocs plugin, which shows the documentation of the entities.
+`@backstage/plugin-techdocs-react/alpha` exports this blueprint. The TechDocs plugin, which
+renders entity documentation, uses its extensions.
 
-| Blueprint                             | What an extension adds to TechDocs                        |
-| :------------------------------------ | :-------------------------------------------------------- |
-| [AddonBlueprint](../addon-blueprint/) | A component next to a page of the documentation, or in it |
+| Blueprint                             | What an extension adds to TechDocs                 |
+| :------------------------------------ | :------------------------------------------------- |
+| [AddonBlueprint](../addon-blueprint/) | A component inside or next to a documentation page |
 
 ## Your own blueprints
 
-All blueprints are made with the same function. One post of this series builds one:
-[your own extension blueprint](../custom-extension-blueprint/) for the widgets of a
-dashboard, with plugins that extend it.
+Every blueprint is built with the same function. One post in this series builds
+[your own extension blueprint](../custom-extension-blueprint/) for dashboard widgets, plus
+plugins that extend the dashboard.
 
 ## Extensions without a blueprint
 
-A plugin can create an extension without a blueprint, when there is only one of its kind.
-That is rare: of the plugins in this series, only the `app` plugin and TechDocs do it. An
-app can still configure and replace these extensions:
+A plugin can create an extension without a blueprint when only one of its kind will ever
+exist. That's rare: in this series, only the `app` plugin and TechDocs do it. Apps can still
+configure and replace these extensions:
 
 | Post                                                    | The extension                                               |
 | :------------------------------------------------------ | :---------------------------------------------------------- |
-| [The app skeleton](../app-skeleton/)                    | The five extensions at the top of every app, as one picture |
+| [The app skeleton](../app-skeleton/)                    | The five extensions at the top of every app, in one picture |
 | [app](../app-extension/)                                | Provides the utility APIs and the theme                     |
-| [app/root](../app-root-extension/)                      | Has the router, the sign-in page, elements and wrappers     |
+| [app/root](../app-root-extension/)                      | Holds the router, the sign-in page, elements and wrappers   |
 | [app/layout](../app-layout-extension/)                  | Arranges the navigation and the content                     |
-| [app/nav](../app-nav-extension/)                        | Makes a navigation from the pages of the app                |
-| [app/routes](../app-routes-extension/)                  | Renders the page of the current location, and redirects     |
+| [app/nav](../app-nav-extension/)                        | Builds the navigation from the app's pages                  |
+| [app/routes](../app-routes-extension/)                  | Renders the page for the current location, and redirects    |
 | [The empty state of TechDocs](../techdocs-empty-state/) | What an entity without documentation shows in its tab       |
 
 ## Single extensions of plugins
 
-Most extensions that a plugin brings along come from a blueprint, and many of them exist
-only once: the list of the catalog, the page of an entity. An app can't create a second one.
-It configures and overrides the one that is there, by its ID:
+Most extensions a plugin ships come from a blueprint, and many of them exist exactly once:
+the catalog list, the entity page. An app can't add a second one. Instead it configures or
+overrides the existing one by its ID:
 
-| Post                                                           | What the app changes                                 |
-| :------------------------------------------------------------- | :--------------------------------------------------- |
-| [page:catalog](../catalog-page/)                               | The size of the pages of the list, or the whole list |
-| [page:catalog/entity](../catalog-entity-page/)                 | The groups of the tabs of an entity, and their order |
-| [sub-page:scaffolder/templates](../scaffolder-templates-page/) | The groups of the templates, and which are listed    |
-| [page:techdocs/reader](../techdocs-reader-page/)               | The header and the search of the reader              |
+| Post                                                           | What the app changes                                |
+| :------------------------------------------------------------- | :-------------------------------------------------- |
+| [page:catalog](../catalog-page/)                               | The list's page size, or the whole list             |
+| [page:catalog/entity](../catalog-entity-page/)                 | The groups of an entity's tabs, and their order     |
+| [sub-page:scaffolder/templates](../scaffolder-templates-page/) | The template groups, and which templates are listed |
+| [page:techdocs/reader](../techdocs-reader-page/)               | The reader's header and search                      |
 
 ## The tools around the extensions
 
-Two posts are not about an extension, but about what every app has for all of them:
+Two posts cover tools that every app has for all of its extensions:
 
-| Post                                        | What it shows                                               |
-| :------------------------------------------ | :---------------------------------------------------------- |
-| [The app visualizer](../app-visualizer/)    | A plugin with a page for all extensions of the running app  |
-| [app.extensions](../app-extensions-config/) | The list of the config that turns on, orders and moves them |
+| Post                                        | What it shows                                                      |
+| :------------------------------------------ | :----------------------------------------------------------------- |
+| [The app visualizer](../app-visualizer/)    | A plugin with a page that shows every extension of the running app |
+| [app.extensions](../app-extensions-config/) | The config that enables, orders and moves extensions               |
 
 ## Routes and conditions
 
-The last posts are not about one extension. They are about what connects the plugins of an
-app, and about what an app has for one viewer and not for another:
+These posts cover what connects an app's plugins, and how an app shows different things to
+different viewers:
 
 | Post                                                 | What it shows                                                |
 | :--------------------------------------------------- | :----------------------------------------------------------- |
-| [Routes between plugins](../route-bindings/)         | A link to a page of another plugin, and the binding for it   |
-| [Conditional extensions](../conditional-extensions/) | Extensions that are only there when a feature flag is on     |
+| [Routes between plugins](../route-bindings/)         | A link to another plugin's page, and the binding behind it   |
+| [Conditional extensions](../conditional-extensions/) | Extensions that only appear when a feature flag is on        |
 | [Permissions](../permissions/)                       | A page, a button and a section for viewers with a permission |
 
 ## Routes and titles of pages
 
-These posts look at pages, sub-pages and the tabs of an entity together:
+These posts look at pages, sub-pages and entity tabs together:
 
-| Post                                                        | What it shows                                                            |
-| :---------------------------------------------------------- | :----------------------------------------------------------------------- |
-| [Routes and sub-routes](../routes-and-sub-routes/)          | Who owns which part of a path, and how the links are made                |
-| [Routes in a tab of the catalog](../entity-content-routes/) | Route refs below the entity page, and links into the tab of any entity   |
-| [Translated titles](../translated-titles/)                  | Titles of pages, sub-pages and entity tabs in the language of the reader |
+| Post                                                        | What it shows                                                     |
+| :---------------------------------------------------------- | :---------------------------------------------------------------- |
+| [Routes and sub-routes](../routes-and-sub-routes/)          | Who owns which part of a path, and how links are built            |
+| [Routes in a tab of the catalog](../entity-content-routes/) | Route refs below the entity page, and links into any entity's tab |
+| [Translated titles](../translated-titles/)                  | Page, sub-page and entity tab titles in the reader's language     |
 
 ## What all blueprints have in common
 
-- **`make`** creates an extension from the parameters of the blueprint.
-  **`makeWithOverrides`** does the same, and can add inputs and config to the extension.
-- An extension has an **ID**: the kind of its blueprint, the ID of its plugin and its name,
-  as in `page:services/about`. The name is only needed for the second extension of a kind in
-  a plugin.
-- The app can turn every extension on and off, and configure it, under `app.extensions` in
-  its config.
-- An extension in a **module** becomes a part of the plugin the module is for. With the ID
-  of an existing extension it replaces that extension.
+- **`make`** creates an extension from the blueprint's parameters. **`makeWithOverrides`**
+  does the same and can also add inputs and config to the extension.
+- Every extension has an **ID** made of the blueprint's kind, the plugin ID and the extension
+  name, as in `page:services/about`. You only need a name for the second extension of a kind
+  in a plugin.
+- The app can enable, disable and configure every extension under `app.extensions` in its
+  config.
+- An extension in a **module** becomes part of the plugin the module targets. If it has the
+  same ID as an existing extension, it replaces that extension.
 
-The posts were written with version 1.0 of `@backstage/frontend-plugin-api`, version 0.3 of
-`@backstage/plugin-app-react`, version 4.0 of `@backstage/plugin-catalog-react`, version
-1.12 of `@backstage/plugin-search-react`, version 0.1 of `@backstage/plugin-home-react`,
-version 3.0 of `@backstage/plugin-scaffolder-react` and version 1.5 of
-`@backstage/plugin-techdocs-react`.
-Older examples use `NavItemBlueprint` and `RouterBlueprint`, which are not part of these
-versions: the items of the navigation come from the pages now, and the router is replaced by
-the app history API.
+The posts were written against `@backstage/frontend-plugin-api` 1.0,
+`@backstage/plugin-app-react` 0.3, `@backstage/plugin-catalog-react` 4.0,
+`@backstage/plugin-search-react` 1.12, `@backstage/plugin-home-react` 0.1,
+`@backstage/plugin-scaffolder-react` 3.0 and `@backstage/plugin-techdocs-react` 1.5. Older
+examples use `NavItemBlueprint` and `RouterBlueprint`, which these versions no longer have:
+navigation items now come from the pages, and the app history API replaces the router.

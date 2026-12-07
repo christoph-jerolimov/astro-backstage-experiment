@@ -1,6 +1,6 @@
 ---
-title: 'AppRootWrapperBlueprint: a provider around the app'
-description: A React context for all plugins of an app, from a component that wraps the whole layout.
+title: 'AppRootWrapperBlueprint: one React provider around the whole app'
+description: Install an app-wide React provider with AppRootWrapperBlueprint, so every page and the navigation share one context, here a read-only mode for the whole app.
 pubDate: 2026-12-05T15:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,46 +12,46 @@ import RootWrapperApp from '../../backstage/root-wrapper/RootWrapperApp.astro';
 import moduleSource from '../../backstage/root-wrapper/readOnlyModeModule.tsx?raw';
 import pluginSource from '../../backstage/root-wrapper/notesPlugin.tsx?raw';
 
-An app that needs a React provider around everything, for a library or for a context of its
-own, installs it with `AppRootWrapperBlueprint` from `@backstage/plugin-app-react`. The
-component of the blueprint is rendered around the layout of the app, with the navigation and
-all pages as its children.
+When an app needs a React provider around everything, whether for a library or for its own
+context, it installs one with `AppRootWrapperBlueprint` from `@backstage/plugin-app-react`.
+The blueprint's component is rendered around the app layout, with the navigation and all
+pages as its children.
 
-This app has a read-only mode. Turn it on on the mode page, and go back to the note:
+This app has a read-only mode. Turn it on on the mode page, then go back to the note:
 
 <AppFrame>
   <RootWrapperApp />
 </AppFrame>
 
-## The wrapper
+## Write the wrapper
 
-The provider keeps the state of the mode, provides it as a context, and renders a banner above
+The provider holds the mode state, exposes it through a context, and renders a banner above
 its children:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The blueprint can only be used for the `app` plugin. The provider is not installed as a
-plugin, but with a module for the `app` plugin.
+The blueprint can only be used by the `app` plugin, so the provider isn't installed as a
+plugin but through a module for the `app` plugin.
 
-## The plugins
+## Read the context in plugins
 
-Both pages of the notes plugin read the context with a hook. They don't depend on the module,
-only on the context:
+Both pages of the notes plugin read the context with a hook. They depend on the context, not
+on the module:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The context has a default value. In an app without the module the hook still works, and the
-note can always be changed.
+The context has a default value, so in an app without the module the hook still works and the
+note is always editable.
 
 ## Which blueprint for which provider?
 
 - Around the whole app, installed by the app: `AppRootWrapperBlueprint`.
 - Around the extensions of one plugin, installed by the plugin:
   [PluginWrapperBlueprint](../plugin-wrapper-blueprint/).
-- Something that is rendered once, but has no children:
+- Something rendered once, without children:
   [AppRootElementBlueprint](../app-root-element-blueprint/).
 
-For state that is not tied to React, a [utility API](../api-blueprint/) is the simpler choice.
+For state that isn't tied to React, a [utility API](../api-blueprint/) is the simpler choice.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

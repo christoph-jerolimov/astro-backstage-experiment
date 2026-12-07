@@ -1,6 +1,6 @@
 ---
-title: 'SubPageBlueprint: tabs in the header of a page'
-description: A page that gets its tabs from sub-page extensions, one of them from another plugin.
+title: 'SubPageBlueprint: tabs that any plugin can add to a page'
+description: Build a tabbed page from SubPageBlueprint extensions, each with its own path, and let another plugin add a tab without touching the page's code.
 pubDate: 2026-12-05T18:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -12,42 +12,43 @@ import SubPagesApp from '../../backstage/sub-pages/SubPagesApp.astro';
 import settingsSource from '../../backstage/sub-pages/settingsPlugin.tsx?raw';
 import billingSource from '../../backstage/sub-pages/billingPlugin.tsx?raw';
 
-A page with tabs used to be a component with a router in it. With `SubPageBlueprint` from
-`@backstage/frontend-plugin-api` every tab is an extension:
+A tabbed page used to be a component with its own router inside. With `SubPageBlueprint` from
+`@backstage/frontend-plugin-api`, every tab is an extension, so other plugins and the app
+config can add, remove or rename tabs:
 
 <AppFrame>
   <SubPagesApp />
 </AppFrame>
 
-Every tab has its own path. The app opens at `/`, the path of the settings page, and the page
-sends it on to its first sub-page.
+Each tab has its own path. The app opens at `/`, the settings page's path, and the page
+redirects to its first sub-page.
 
 ## A page without content
 
-The settings page has no `loader`. A page like this renders the sub-pages that are attached to
-it as tabs in its header, and the selected one below:
+The settings page has no `loader`. Such a page renders the sub-pages attached to it as tabs
+in its header, with the selected one below:
 
 <Code code={settingsSource} lang="tsx" themes={codeThemes} />
 
-The sub-pages don't say where they belong. A sub-page attaches to the page of its own plugin,
-the extension with the ID `page:settings` here.
+The sub-pages don't say where they belong. By default, a sub-page attaches to the page of its
+own plugin, here the extension with the ID `page:settings`.
 
-## A tab from another plugin
+## Add a tab from another plugin
 
-The third tab is not part of the settings plugin. The billing plugin attaches it to the
-`pages` input of the settings page:
+The third tab isn't part of the settings plugin. The billing plugin attaches it to the
+settings page's `pages` input:
 
 <Code code={billingSource} lang="tsx" themes={codeThemes} />
 
-This is the extension point that the settings page gets for free: any plugin of the app can
-add a tab to it, and the app can turn single tabs off or change their titles and paths in its
-config. The tab is still an extension of the billing plugin. When it fails, the error is
-reported for the billing plugin, and the other tabs keep working.
+That input is an extension point the settings page gets for free: any plugin can add a tab,
+and the app config can disable individual tabs or change their titles and paths. The tab is
+still an extension of the billing plugin, so if it fails, the error is attributed to the
+billing plugin and the other tabs keep working.
 
 ## Things to know
 
-- The path of a sub-page is relative to its page and has no leading slash.
-- The tabs are in the order of their extensions. The app config can change it.
+- A sub-page's path is relative to its page and must not start with a slash.
+- Tabs appear in extension order, which the app config can change.
 - A page with a `loader` ignores its sub-pages.
 
 This post is part of a series about
