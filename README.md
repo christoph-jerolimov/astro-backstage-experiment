@@ -376,6 +376,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | a release that crashes and a cluster that does not answer    |
 | `user-settings`             | SettingsIntroApp                     | The settings page for a signed-in user: theme, a second      |
 |                             |                                      | language, a GitHub account, and what the browser stored      |
+| `teams-and-people`          | OrgIntroApp                          | The org plugin for a department with two teams: profiles,    |
+|                             |                                      | members, and ownership with and without the groups below     |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -454,6 +456,13 @@ A theme that is chosen on the settings page of an app is the theme of the blog t
 `src/backstage/embedded/blogThemeSyncModule.tsx` sends a `storage` event for the key `theme`
 after such a change, and the theme toggle of the blog follows these events. The apps of
 `user-settings` and `feature-flags` have this module.
+
+The organization of `teams-and-people` is in `src/backstage/org-intro/catalog`: `groups.yaml`
+with a department and two teams, and `users.yaml` with five people. `orgCatalog.ts` adds the
+software of the shop, and has functions that count members and owned entities directly or with
+the groups below, as the cards of the org plugin do. The browser tests expect the same numbers on
+the cards. The buttons above the portal are configs of the cards `entity-card:org/members-list` and
+`entity-card:org/ownership`.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores

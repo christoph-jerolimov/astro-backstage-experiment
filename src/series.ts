@@ -40,6 +40,7 @@ export const sections: Section[] = [
       'api-docs',
       'kubernetes',
       'user-settings',
+      'teams-and-people',
     ],
   },
   {
