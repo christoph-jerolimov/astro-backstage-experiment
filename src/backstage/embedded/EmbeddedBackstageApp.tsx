@@ -65,19 +65,23 @@ export default function EmbeddedBackstageApp({
       advanced: {
         // There is no app-config.yaml and no backend, the app gets its config from here.
         configLoader: async () => ({
-          config: new ConfigReader({
-            ...config,
-            app: {
-              title,
-              baseUrl: window.location.origin,
-              // Without a sign-in page everybody is a guest. Later entries win, an app can
-              // turn the sign-in page on again.
-              extensions: [{ 'sign-in-page:app': false }, ...extensions],
-              ...(routeBindings && { routes: { bindings: routeBindings } }),
+          config: new ConfigReader(
+            {
+              ...config,
+              app: {
+                title,
+                baseUrl: window.location.origin,
+                // Without a sign-in page everybody is a guest. Later entries win, an app can
+                // turn the sign-in page on again.
+                extensions: [{ 'sign-in-page:app': false }, ...extensions],
+                ...(routeBindings && { routes: { bindings: routeBindings } }),
+              },
+              backend: { baseUrl: window.location.origin },
+              embedded: { initialPath },
             },
-            backend: { baseUrl: window.location.origin },
-            embedded: { initialPath },
-          }),
+            // The name of the source of the values, for the messages of the config API.
+            'app-config.yaml',
+          ),
         }),
       },
     });

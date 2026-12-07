@@ -495,20 +495,22 @@ what a team owns needs such a filter.
 These posts are about a task of a plugin developer, not about one blueprint. Their tests are
 in `e2e/guides.spec.ts`.
 
-| Post                 | Apps           | What they show                                               |
-| :------------------- | :------------- | :----------------------------------------------------------- |
-| `developing-plugins` | PluginPartsApp | The start page for developers: a plugin with five extensions |
-|                      |                | and a panel that turns them off with `app.extensions`        |
-| `user-identity`      | IdentityDevApp | A plugin that asks the identity API for the user, lists the  |
-|                      |                | owned components, and calls its backend with the fetch API   |
-| `changing-a-plugin`  | OverridesApp   | A plugin and six ways to change it from outside: config, a   |
-|                      |                | translation, a component, an API and two kinds of overrides  |
-| `your-first-plugin`  | FirstPluginApp | A plugin in three steps: a page, an API that asks a backend, |
-|                      |                | and a card on the pages of components in the catalog         |
-| `testing-a-plugin`   | TestCasesApp   | The cases of the unit test of a card, rendered in an app     |
-|                      |                | with the fake API of each case and a check for its text      |
-| `migrating-a-plugin` | MigrationApp   | A plugin of the old frontend system at three steps of its    |
-|                      |                | migration: converted, with blueprints, and migrated          |
+| Post                 | Apps            | What they show                                               |
+| :------------------- | :-------------- | :----------------------------------------------------------- |
+| `developing-plugins` | PluginPartsApp  | The start page for developers: a plugin with five extensions |
+|                      |                 | and a panel that turns them off with `app.extensions`        |
+| `user-identity`      | IdentityDevApp  | A plugin that asks the identity API for the user, lists the  |
+|                      |                 | owned components, and calls its backend with the fetch API   |
+| `changing-a-plugin`  | OverridesApp    | A plugin and six ways to change it from outside: config, a   |
+|                      |                 | translation, a component, an API and two kinds of overrides  |
+| `your-first-plugin`  | FirstPluginApp  | A plugin in three steps: a page, an API that asks a backend, |
+|                      |                 | and a card on the pages of components in the catalog         |
+| `testing-a-plugin`   | TestCasesApp    | The cases of the unit test of a card, rendered in an app     |
+|                      |                 | with the fake API of each case and a check for its text      |
+| `migrating-a-plugin` | MigrationApp    | A plugin of the old frontend system at three steps of its    |
+|                      |                 | migration: converted, with blueprints, and migrated          |
+| `plugin-config`      | PluginConfigApp | A plugin that reads its keys with the config API, for six    |
+|                      |                 | `app-config.yaml` files, with and without a config schema    |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -537,6 +539,14 @@ system on purpose. It uses `@backstage/core-plugin-api` and `@backstage/core-com
 type check has hints about deprecated APIs for this file. `step1Converted.tsx` converts it with
 `@backstage/core-compat-api`, `step2Blueprints.tsx` puts blueprints around its components, and
 the last step is the plugin of `your-first-plugin`.
+
+The plugin of `plugin-config` is in `src/backstage/plugin-config`: `config.d.ts` is its schema,
+`statusConfig.ts` reads the keys, and `statusPlugin.tsx` calls that in the factory of its API.
+`statusSchema.ts` is the same schema as a JSON schema, written by hand. A unit test makes one out
+of the `config.d.ts` with the TypeScript compiler and compares the two. `configSchema.ts` does the
+part of a backend: `checkConfig` compares a file with the schema, and `frontendPart` takes the
+keys with the visibility `frontend`. The app of the post gets only that part as its config. For
+the messages of the config API, the config of all embedded apps has the name `app-config.yaml`.
 
 The plugin of `developing-plugins` is `src/backstage/plugin-parts/releasesPlugin.tsx`, with one
 extension of five blueprints. Every part that it draws shows the ID of its extension. `parts.ts`
