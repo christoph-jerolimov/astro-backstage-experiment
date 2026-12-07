@@ -1,0 +1,40 @@
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: engineering
+  title: Engineering
+  description: All teams that build the shop.
+spec:
+  type: department
+  profile:
+    displayName: Engineering
+    email: engineering@example.com
+  children: [team-web, team-backend]
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team-web
+  title: Team Web
+  description: The team for everything in the browser.
+spec:
+  type: team
+  profile:
+    displayName: Team Web
+    email: team-web@example.com
+  parent: engineering
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team-backend
+  title: Team Backend
+  description: The team for services and data.
+spec:
+  type: team
+  profile:
+    displayName: Team Backend
+    email: team-backend@example.com
+  parent: engineering
+  children: []

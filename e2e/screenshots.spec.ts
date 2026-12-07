@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { backstageAppsLoaded, pages } from './helpers';
+import { backstageAppsLoaded, pages, watchRequests } from './helpers';
 
 // Compares every page in both themes with the screenshots in `e2e/screenshots`, so that
 // unintended layout changes fail the tests. After an intended change, update the
@@ -27,6 +27,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
           if (document.head) add();
           else document.addEventListener('DOMContentLoaded', add);
         }, screenshotStyles);
+        // The apps count as loaded when no request for their code is on its way.
+        watchRequests(page);
         await page.goto(path);
         await backstageAppsLoaded(page);
 

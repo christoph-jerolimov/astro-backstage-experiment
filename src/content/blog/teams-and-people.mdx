@@ -1,0 +1,140 @@
+---
+title: 'Teams and people: who is in a team, and what it owns'
+description: Teams and people are entities of the catalog too. The org plugin adds cards to their pages, with the members of a team, the teams of a person and the software that they own.
+pubDate: 2026-12-17T02:30:00Z
+tags: [backstage, getting-started, catalog, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import OrgIntroApp from '../../backstage/org-intro/OrgIntroApp.astro';
+import groupsYaml from '../../backstage/org-intro/catalog/groups.yaml?raw';
+import usersYaml from '../../backstage/org-intro/catalog/users.yaml?raw';
+
+Every component in the catalog has an owner. The owner is not a text, it is a link: a
+click on **Team Backend** opens the page of the team. Who is in this team? Whom do I
+write to? What else do they run? The catalog answers these questions, because teams and
+people are entities too, of the kinds **Group** and **User**.
+
+The pages of groups and users are made by the **org plugin**. It adds four cards to the
+catalog, and no page of its own.
+
+This portal has a department with two teams, five people, and the software of a shop. It
+starts on the page of the department:
+
+<AppFrame>
+  <OrgIntroApp />
+</AppFrame>
+
+Things to try:
+
+- The card **Engineering** has the address of the department and its **child groups**.
+  Click **Team Backend**.
+- The team has two members. The card **Ownership** has a tile for every kind of thing
+  that the team owns: two services, an API, a system and a database. Click the tile
+  **Services**. The catalog opens with a filter for the owner.
+- Go back to the team and click the member **Grace**. The page of a person shows the
+  teams that the person is in, and the same card **Ownership**: for a person it counts
+  what the teams of the person own.
+- Open **Engineering** again. The department has one member and owns nothing. Turn on
+  **Include indirect ownership** in the card **Ownership**: now the card counts what the
+  teams below the department own.
+- Choose **A switch for the members** above the portal. The members card gets a switch
+  **Include subgroups**, and with it the department has five members.
+- Type a name in the search field of the members card.
+
+## The four cards
+
+| Card          | On the page of    | What it shows                                                       |
+| :------------ | :---------------- | :------------------------------------------------------------------ |
+| Group profile | A group           | The name, the e-mail address, the parent group and the child groups |
+| Members       | A group           | The people of the group, with a search field                        |
+| User profile  | A user            | The name, the e-mail address and the groups of the person           |
+| Ownership     | A group or a user | How many entities of each kind the group or the person owns         |
+
+Every name on these cards is a link. From a component you get to its team, from the team
+to a person, from the person to the other teams of that person, and from there to their
+software.
+
+## Direct, or with everything below
+
+A department has teams, and a team can have teams below it. So "the members of
+Engineering" has two meanings, and "what Engineering owns" has two as well:
+
+|                         | Direct       | With the groups below           |
+| :---------------------- | :----------- | :------------------------------ |
+| Members of Engineering  | Margaret     | All five people                 |
+| Owned by Engineering    | Nothing      | Everything of both teams        |
+| Members of Team Backend | Grace, Linus | The same: it has no teams below |
+
+The switches **Include subgroups** and **Include indirect ownership** change between the
+two. For a person, the ownership card starts with the switch on: a person rarely owns
+something directly, the teams of the person do. Margaret is the exception that shows the
+rule. She is a member of the department itself, the department owns nothing, and so her
+card is empty.
+
+Which switches a card has, and where they start, is a decision of the administrators of
+the portal. The three buttons above the portal are three such configs.
+
+## Where the teams and people come from
+
+Groups and users are entities like all others. As YAML, the groups of this portal look
+like this:
+
+<Code code={groupsYaml} lang="yaml" themes={codeThemes} />
+
+And these are the people:
+
+<Code code={usersYaml} lang="yaml" themes={codeThemes} />
+
+- `parent` and `children` make the tree of the groups. One side is enough, the catalog
+  adds the other one.
+- `memberOf` puts a person into groups. A person can be in more than one.
+- `profile` has what the cards show: a name, an e-mail address, and a picture if there is
+  one.
+- `type` of a group is a free text. Companies use `team`, `department`, `business-unit`
+  or what fits to them.
+
+In a company, nobody writes these files by hand. The catalog reads the groups and the
+people from the place where they already are: the organization at GitHub, Microsoft
+Entra ID, LDAP, or another directory. That is the job of the administrators of the
+portal. For you it means: a wrong team in the portal is corrected in that directory, not
+in the portal.
+
+## What the teams are used for
+
+- **Ownership.** `owner: team-backend` in a `catalog-info.yaml` is a link to the group.
+  The post about [the Software Catalog](../software-catalog/) shows the other end.
+- **"Owned by me".** The filter **Owned** of the catalog shows what your groups own. It
+  works only if your user is a member of the right groups. The post about
+  [sign-in and identity](../sign-in-and-identity/) explains how the portal finds your
+  user.
+- **Permissions.** A rule like "only the owners may delete a component" asks for the
+  groups of a person. See [Permissions](../permissions-for-users/).
+- **Notifications.** A notification to a group goes to all its members. See
+  [Notifications and signals](../notifications-and-signals/).
+
+## Things to know
+
+- **Owners should be groups.** A person can own a component, but people change teams and
+  leave. A team stays.
+- **The ownership card counts four kinds**: components, APIs, systems and resources. The
+  administrators can change the list.
+- **A team without members** is often a sign that the import of the people does not work,
+  or that the team was renamed in the directory.
+- **Group and user are kinds of the catalog.** Choose the kind **Group** or **User** in
+  the filter of the catalog page to list them all.
+- **The picture of a person** comes from the directory. Without one, the card shows the
+  initials.
+
+## What is real in this post
+
+The app has the real catalog plugin and the real org plugin of Backstage. The entities
+come from the two files above and from the files of the shop of the other posts. A small
+module answers the requests of the plugins in the browser.
+
+## The series
+
+This post belongs to the series for people who are new to Backstage. It starts with
+[What is Backstage?](../what-is-backstage/).

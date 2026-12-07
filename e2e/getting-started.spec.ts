@@ -2005,3 +2005,149 @@ test.describe('user settings', () => {
     await expect(app.getByText('grace@example.com')).toBeVisible();
   });
 });
+
+test.describe('teams and people', () => {
+  const title = 'Organization portal';
+
+  const open = (page: Page) => openApp(page, 'teams-and-people', title);
+
+  /** A config starts the portal again, on the page of the department. */
+  async function choose(page: Page, name: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'Config of the org plugin' })
+      .getByRole('button', { name })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(entityTitle(app)).toHaveText('Engineering');
+    return app;
+  }
+
+  const config = (page: Page) => page.getByLabel('app-config.yaml');
+  /** A card of the org plugin, by a part of its title. */
+  const card = (app: Locator, name: string | RegExp) =>
+    app.locator('article').filter({ has: app.page().getByRole('heading', { name }) });
+  const members = (app: Locator) => card(app, /members \(/);
+  const ownership = (app: Locator) => card(app, 'Ownership');
+  /** The tiles of the ownership card: a count, a type and a kind. */
+  const tiles = (app: Locator) => ownership(app).getByRole('link');
+
+  const everything = [
+    /2\s*services/i,
+    /1\s*website/i,
+    /1\s*openapi/i,
+    /1\s*system/i,
+    /1\s*database/i,
+  ];
+
+  test('the page of a department has its profile, its member and its teams', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(entityTitle(app)).toHaveText('Engineering');
+    await expect(app.getByRole('link', { name: 'engineering@example.com' })).toBeVisible();
+    await expect(app.getByRole('heading', { name: 'Engineering members (1 of 1)' })).toBeVisible();
+    await expect(members(app)).toContainText('Margaret');
+    await expect(members(app)).toContainText('Head of engineering.');
+    // Without a config only the ownership card has a switch.
+    await expect(app.getByRole('switch')).toHaveCount(1);
+    await expect(config(page)).toHaveCount(0);
+
+    await app.getByRole('link', { name: 'Team Web' }).click();
+    await expect(entityTitle(app)).toHaveText('Team Web');
+    await expect(app.getByRole('heading', { name: 'Team Web members (2 of 2)' })).toBeVisible();
+    await expect(members(app)).toContainText('Ada');
+    await expect(members(app)).toContainText('Alan');
+    // The parent group is a link back.
+    await app.getByRole('link', { name: 'Engineering' }).click();
+    await expect(entityTitle(app)).toHaveText('Engineering');
+  });
+
+  test('a team owns software, and a tile opens the catalog with a filter', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('link', { name: 'Team Backend' }).click();
+
+    await expect(app.getByRole('heading', { name: 'Team Backend members (2 of 2)' })).toBeVisible();
+    await expect(tiles(app)).toHaveText([
+      /2\s*services/i,
+      /1\s*openapi/i,
+      /1\s*system/i,
+      /1\s*database/i,
+    ]);
+
+    await tiles(app).first().click();
+    await expect(
+      app.getByRole('heading', { name: 'All service Components (2)', level: 2 }),
+    ).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop API' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Invoice worker' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toHaveCount(0);
+  });
+
+  test('a department owns nothing itself, and everything with the switch', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(ownership(app)).toBeVisible();
+    await expect(tiles(app)).toHaveCount(0);
+
+    await app.getByText('Include indirect ownership').click();
+    await expect(tiles(app)).toHaveText(everything);
+  });
+
+  test('the page of a person has the teams of the person and what they own', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('link', { name: 'Team Backend' }).click();
+    await expect(members(app)).toContainText('Linus');
+
+    await members(app).getByText('Grace', { exact: true }).click();
+    await expect(entityTitle(app)).toHaveText('Grace');
+    await expect(app.getByRole('link', { name: 'grace@example.com' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Team Backend' })).toBeVisible();
+    // For a person the card starts with the groups of the person.
+    await expect(tiles(app)).toHaveText([
+      /2\s*services/i,
+      /1\s*openapi/i,
+      /1\s*system/i,
+      /1\s*database/i,
+    ]);
+  });
+
+  test('a person of the department itself owns nothing', async ({ page }) => {
+    const app = await open(page);
+
+    await members(app).getByText('Margaret', { exact: true }).click();
+    await expect(entityTitle(app)).toHaveText('Margaret');
+    await expect(app.getByRole('link', { name: 'Engineering' })).toBeVisible();
+    await expect(ownership(app)).toBeVisible();
+    await expect(tiles(app)).toHaveCount(0);
+  });
+
+  test('a config gives the members card a switch for the groups below', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'A switch for the members');
+
+    await expect(config(page)).toHaveText(
+      'app:\n  extensions:\n    - entity-card:org/members-list:\n        config:\n          showAggregateMembersToggle: true',
+    );
+    await expect(app.getByRole('switch')).toHaveCount(2);
+    await expect(app.getByRole('heading', { name: 'Engineering members (1 of 1)' })).toBeVisible();
+
+    await app.getByText('Include subgroups').click();
+    await expect(app.getByRole('heading', { name: 'Engineering members (5 of 5)' })).toBeVisible();
+    for (const name of ['Ada', 'Alan', 'Grace', 'Linus', 'Margaret']) {
+      await expect(members(app).getByText(name, { exact: true })).toBeVisible();
+    }
+
+    // The search field of the card filters the list.
+    await members(app).getByRole('searchbox').fill('gra');
+    await expect(members(app).getByText('Grace', { exact: true })).toBeVisible();
+    await expect(members(app).getByText('Ada', { exact: true })).toHaveCount(0);
+  });
+
+  test('a config starts both cards with the groups below', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'Everything below, always');
+
+    await expect(app.getByRole('heading', { name: 'Engineering members (5 of 5)' })).toBeVisible();
+    await expect(tiles(app)).toHaveText(everything);
+    await expect(config(page)).toContainText('initialRelationAggregation: aggregated');
+  });
+});
