@@ -1,6 +1,6 @@
 ---
-title: 'SearchFilterBlueprint: filters for the search'
-description: A module that adds a filter for the owner to the search page.
+title: 'SearchFilterBlueprint: add filters to the search page'
+description: Add an owner filter to the search page with SearchFilterBlueprint and SearchFilter, and see where the filter values are actually evaluated.
 pubDate: 2026-12-06T09:00:00Z
 tags: [backstage, search, developers]
 ---
@@ -12,49 +12,48 @@ import SearchFiltersApp from '../../backstage/search-filters/SearchFiltersApp.as
 import moduleSource from '../../backstage/search-filters/ownerFilterModule.tsx?raw';
 import searchApiSource from '../../backstage/search/inMemorySearchApi.ts?raw';
 
-Below the result types, the search page has filters for fields of the documents. The search
-plugin has two, for the kind and the lifecycle of entities. `SearchFilterBlueprint` from
-`@backstage/plugin-search-react/alpha` adds a filter:
+Below the result types, the search page has filters on document fields. The search plugin ships
+filters for entity kind and lifecycle. `SearchFilterBlueprint` from
+`@backstage/plugin-search-react/alpha` adds your own:
 
 <AppFrame>
   <SearchFiltersApp />
 </AppFrame>
 
-Select **team-backend** as the **Owner**. Two entities and one question are left: the
+Select **team-backend** as the **Owner**. Two entities and one question remain, because
 documents of both types have an owner.
 
-## The filter
+## Write the filter
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The blueprint takes a component. The search page passes it a **`className`** for the space
-between the filters. `SearchFilter` from `@backstage/plugin-search-react` does the rest: it
-renders a select, a list of checkboxes or an autocomplete, and writes the value into the
-filters of the search, under its **`name`**.
+The blueprint takes a component. The search page passes it a **`className`** that spaces the
+filters. `SearchFilter` from `@backstage/plugin-search-react` does the rest: it renders a
+select, checkboxes or an autocomplete, and writes the value into the search filters under its
+**`name`**.
 
-## The other side
+## Evaluate the filter where the query is answered
 
-A filter is only a name and a value in the query. What it means is decided where the
-query is answered, in a regular app by the search backend and its search engine. In this
-blog that is the search API of the app. It compares the fields of its documents with the
-filters:
+A filter is just a name and a value in the query. What it means is decided where the query is
+answered: in a regular app, by the search backend and its search engine. In this blog it's the
+app's search API, which compares document fields with the filters:
 
 <Code code={searchApiSource} lang="ts" themes={codeThemes} />
 
-Select **production** as the lifecycle: the questions leave the results, they have no
-lifecycle.
+Select **production** as the lifecycle: the questions drop out of the results, because they have
+no lifecycle.
 
 ## Things to know
 
-- The extensions attach to the `searchFilters` input of `page:search`. The ID of this one
-  is `search-filter:search/owner`.
-- The filters of the extensions are rendered below the filters of the search plugin.
-- The values of a filter can be a function that returns a promise, to load them from an
-  API. The search plugin does that for the kinds of the catalog.
+- The extensions attach to the `searchFilters` input of `page:search`. This one's ID is
+  `search-filter:search/owner`.
+- Filters from extensions render below the search plugin's own filters.
+- A filter's `values` can be an async function, to load them from an API. The search plugin
+  does that for the catalog kinds.
 - A component that doesn't use `SearchFilter` can read and write the filters with the
   `useSearch` hook.
-- The setup of the app is explained in the post about the
-  [SearchResultListItemBlueprint](../search-result-list-item-blueprint/).
+- The app setup is explained in the
+  [SearchResultListItemBlueprint](../search-result-list-item-blueprint/) post.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

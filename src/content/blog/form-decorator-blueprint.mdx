@@ -1,6 +1,6 @@
 ---
-title: 'FormDecoratorBlueprint: add values and secrets to a template'
-description: A module with a decorator that adds the user and a token to the values of a template, right before the scaffolder runs it.
+title: 'FormDecoratorBlueprint: add values and secrets to a template run'
+description: Use FormDecoratorBlueprint to add the current user and a token to a template's values and secrets, right before the scaffolder sends them to the backend.
 pubDate: 2026-12-08T10:30:00Z
 tags: [backstage, scaffolder, developers]
 ---
@@ -13,46 +13,45 @@ import appSource from '../../backstage/form-decorators/FormDecoratorsApp.tsx?raw
 import moduleSource from '../../backstage/form-decorators/requestedByDecoratorModule.ts?raw';
 import templatesSource from '../../backstage/form-decorators/templates.ts?raw';
 
-Not everything that a template needs is typed into its form. Who asked for the new
-service, or a token that allows the backend to act as that user: the frontend knows these,
+Not everything a template needs should be typed into its form. Who requested the new service,
+or a token that lets the backend act on that user's behalf: the frontend already knows these,
 and nobody should have to enter them. `FormDecoratorBlueprint` from
-`@backstage/plugin-scaffolder-react/alpha` adds a decorator, a function that runs between
-the form and the backend:
+`@backstage/plugin-scaffolder-react/alpha` adds a decorator, a function that runs between the
+form and the backend:
 
 <AppFrame>
   <FormDecoratorsApp />
 </AppFrame>
 
-Select **Review**: the form has one value, the name. Select **Create**: the output of the
-task and its log know who requested the service, and the step got a token.
+Select **Review**: the form has one value, the name. Select **Create**: the task's output and
+log show who requested the service, and the step received a token.
 
-## The decorator
+## Create the decorator
 
-A decorator has an ID, the utility APIs that it needs, and a function:
+A decorator has an ID, the utility APIs it depends on, and a function:
 
 <Code code={moduleSource} lang="ts" themes={codeThemes} />
 
-**`setFormState`** changes the values of the form. The steps of the template read them as
-`parameters`, like the values that the user entered.
+**`setFormState`** changes the form values. Template steps read them as `parameters`, just like
+the values the user entered.
 
-**`setSecrets`** adds secrets. The scaffolder sends them along with the values, the steps
-read them as `secrets`. The backend doesn't store secrets with the task, and it masks them
-in the log.
+**`setSecrets`** adds secrets. The scaffolder sends them along with the values, and steps read
+them as `secrets`. The backend doesn't store secrets with the task, and masks them in the log.
 
-**`input`** is what the template passes to the decorator. Its schema is checked before the
-decorator runs.
+**`input`** is what the template passes to the decorator. It's validated against the schema
+before the decorator runs.
 
-## The template
+## Request the decorator in a template
 
-A decorator runs for the templates that ask for it:
+A decorator only runs for templates that ask for it:
 
 <Code code={templatesSource} lang="ts" themes={codeThemes} />
 
 ## The app
 
-The app has the scaffolder plugin without a backend, see the post about the
-[FormFieldBlueprint](../form-field-blueprint/). The scaffolder API of this blog writes the
-input of every step to the log, with the secrets masked as a backend does:
+The app runs the scaffolder plugin without a backend; see the
+[FormFieldBlueprint](../form-field-blueprint/) post. This blog's scaffolder API writes each
+step's input to the log, with secrets masked the way a backend does:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
@@ -60,15 +59,15 @@ input of every step to the log, with the secrets masked as a backend does:
 
 - The extension attaches to the `formDecorators` input of `api:scaffolder/form-decorators`.
   Its ID is `scaffolder-form-decorator:scaffolder/requested-by`.
-- Decorators run when the user selects **Create**, after the review. The review doesn't
-  show what they add.
-- All decorators of a template run at the same time. A decorator should not rely on the
-  changes of another one.
-- A template that asks for a decorator that is not installed still runs. The app shows an
-  error, and the template has to deal with the missing values.
-- The usual decorator asks an auth API for a token of the user, for the code hosting where
-  the template creates a repository.
-- Older templates list their decorators under `EXPERIMENTAL_formDecorators`, the scaffolder
+- Decorators run when the user selects **Create**, after the review, so the review doesn't show
+  what they add.
+- All decorators of a template run concurrently. Don't rely on changes made by another one.
+- If the input doesn't match the schema, the app shows an error and skips the decorator.
+- A template that asks for a decorator that isn't installed still runs. The app shows an error,
+  and the template has to cope with the missing values.
+- The typical decorator asks an auth API for a user token for the code host where the template
+  creates a repository.
+- Older templates list their decorators under `EXPERIMENTAL_formDecorators`; the scaffolder
   still reads that.
 
 This post is part of a series about
