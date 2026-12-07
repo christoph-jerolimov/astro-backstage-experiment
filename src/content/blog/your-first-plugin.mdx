@@ -219,7 +219,9 @@ const app = createApp({
 });
 ```
 
-The apps on this blog use the second approach.
+The apps on this blog use the second approach. The app in
+[Packaging and publishing a plugin](../publishing-a-plugin/) uses the first: that guide
+follows a plugin to a registry, and into apps you don't know.
 
 ## What an app can change
 
@@ -253,7 +255,8 @@ The guide on [ways to change a plugin](../changing-a-plugin/) covers the other f
 - **The backend is a separate package.** `yarn new` has a `backend-plugin` template for it.
   Give it the same ID.
 
-This post is part of the guides for plugin developers. The posts on individual blueprints
-start with [the extension blueprints of the new frontend system](../extension-blueprints/),
-and [how Backstage works](../how-backstage-works/) explains apps, plugins and extensions if
+This post is part of the [guides for plugin developers](../developing-plugins/). The posts
+on individual blueprints start with
+[the extension blueprints of the new frontend system](../extension-blueprints/), and
+[how Backstage works](../how-backstage-works/) explains apps, plugins and extensions if
 you're new to all of it.

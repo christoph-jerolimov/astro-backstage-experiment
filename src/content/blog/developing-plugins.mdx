@@ -1,0 +1,178 @@
+---
+title: 'Developing plugins for Backstage: where to start'
+description: The start page for developers. One plugin with five extensions shows what a plugin can add to a portal, and a path leads through the guides and the posts about the blueprints.
+pubDate: 2026-12-16T17:30:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PluginPartsApp from '../../backstage/plugin-parts/PluginPartsApp.astro';
+import pluginSource from '../../backstage/plugin-parts/releasesPlugin.tsx?raw';
+import apiSource from '../../backstage/plugin-parts/releasesApi.ts?raw';
+
+This blog has two kinds of posts about [Backstage](https://backstage.io). The series that
+starts with [What is Backstage?](../what-is-backstage/) is for the people who use a portal.
+All other posts are for the people who write code for one. This post is the start page for
+them.
+
+You need to know TypeScript and React. You don't need to know Backstage: the first
+section shows what a plugin is, and the rest of the post says what to read next.
+
+## What a plugin adds to a portal
+
+A frontend plugin does not add "a page" to a portal. It adds **extensions**: small parts,
+each for one place of the app. The app puts them where they belong.
+
+This app has the catalog plugin and one more plugin, for releases. The panel above the app
+lists the extensions of the releases plugin. Every part of the app that comes from the
+plugin says which extension it is:
+
+<AppFrame>
+  <PluginPartsApp />
+</AppFrame>
+
+Things to try:
+
+- The page of the component **Shop API** is a page of the catalog plugin. Three parts of it
+  are from the releases plugin: the banner, the card **Latest release** and the tab
+  **Releases**.
+- Open **Releases** in the navigation. The page is of the plugin, and the banner is there
+  too.
+- Turn off `entity-card:releases/latest` in the panel. The card is gone, and the panel
+  shows the entry of the `app-config.yaml` that did it. Nobody changed the code of the
+  plugin or of the app.
+- Turn off `page:releases`. The item of the navigation is gone with the page. The card has
+  no link **All releases** now: it asked for the path of the page and got none.
+- `api:releases` has no switch here. The other four extensions ask it for their data.
+
+That is the idea of the frontend system in one picture. A plugin offers extensions. The
+app decides which of them are on, and other plugins decide where they are shown: the
+catalog plugin shows the card, and it knows nothing about releases.
+
+## The words
+
+| Word         | What it is                                                              | In the app above                  |
+| :----------- | :---------------------------------------------------------------------- | :-------------------------------- |
+| App          | The website. It has plugins and a config                                | Plugin parts app                  |
+| Plugin       | A package with extensions for one topic                                 | `releases`, `catalog`             |
+| Extension    | One part of the app: a page, a card, an API, a theme                    | `entity-card:releases/latest`     |
+| Blueprint    | A template for extensions of one kind                                   | `EntityCardBlueprint`             |
+| Extension ID | Kind, plugin and name. The config uses it                               | `page:releases`                   |
+| Utility API  | An object that extensions ask for data or services                      | `releasesApiRef`                  |
+| Route ref    | The name of a route. Links ask it for the path                          | `rootRouteRef`                    |
+| Module       | Extensions that somebody else adds to a plugin, or that replace its own | The catalog API of this app       |
+| Backend      | The server of a portal. A frontend plugin calls it with the fetch API   | Not there: all data is a constant |
+
+## The plugin of this post
+
+The whole plugin is one file. The five extensions are at the end, each made with a
+blueprint, and `createFrontendPlugin` puts them together:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The API has its own file, so that tests and other extensions can use its type:
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+A real plugin is a package with a folder for its components, and it loads them when a user
+opens the page. The first guide below starts there.
+
+## The path through the guides
+
+Read these in this order. Each one has an app that runs in the post, and the complete code
+of it.
+
+1. [Your first plugin](../your-first-plugin/): from `yarn new` to a page, an API that asks
+   a backend, and a card in the catalog. Then how an app installs the package.
+2. [Testing a plugin](../testing-a-plugin/): unit tests for the client, for one extension
+   and for the whole plugin.
+3. [User identity in a plugin](../user-identity/): who is signed in, what they own, and how
+   the backend of the plugin knows who asks.
+4. [Config in a plugin](../plugin-config/): a schema for the keys of the plugin, the
+   config API, and the config of one extension.
+5. [Errors and messages in a plugin](../plugin-errors/): an error in the page, toasts, the
+   error API, and the error boundary of an extension.
+6. [Six ways to change a plugin that is not yours](../changing-a-plugin/): config,
+   translations, components, APIs and overrides.
+7. [Making a plugin extensible](../extensible-plugin/): inputs and blueprints of your own,
+   so that other plugins add to your page.
+8. [Packaging and publishing a plugin](../publishing-a-plugin/): the `package.json`, the
+   build, the versions, and how an app finds the package.
+9. [Migrating a plugin from the old frontend system](../migrating-a-plugin/): for a plugin
+   that has `createPlugin` and routable extensions today.
+
+## Look up a blueprint
+
+After the first plugin, most questions are "how do I add a … ?". The answer is a
+blueprint, and every blueprint has a post with a running example.
+
+| I want to add                               | Blueprint                                                              |
+| :------------------------------------------ | :--------------------------------------------------------------------- |
+| A page with a path of its own               | [PageBlueprint](../page-blueprint/)                                    |
+| Tabs inside my page                         | [SubPageBlueprint](../sub-page-blueprint/)                             |
+| A card on the page of an entity             | [EntityCardBlueprint](../entity-card-blueprint/)                       |
+| A tab on the page of an entity              | [EntityContentBlueprint](../entity-content-blueprint/)                 |
+| A widget for the home page                  | [HomePageWidgetBlueprint](../home-page-widget-blueprint/)              |
+| My own look for a result of the search      | [SearchResultListItemBlueprint](../search-result-list-item-blueprint/) |
+| A field for the forms of software templates | [FormFieldBlueprint](../form-field-blueprint/)                         |
+| Something to the pages of TechDocs          | [AddonBlueprint](../addon-blueprint/)                                  |
+| A client for my backend                     | [ApiBlueprint](../api-blueprint/)                                      |
+| Something that is on every page             | [AppRootElementBlueprint](../app-root-element-blueprint/)              |
+| Texts in another language                   | [TranslationBlueprint](../translation-blueprint/)                      |
+| A place where other plugins add their parts | [Your own extension blueprint](../custom-extension-blueprint/)         |
+
+The list of all blueprints, with the ones for themes, icons, the sign-in page and the
+navigation, is [The extension blueprints of the new frontend system](../extension-blueprints/).
+
+## The app around the plugins
+
+A plugin developer also needs to know what the app does with the extensions:
+
+- [The app skeleton](../app-skeleton/): the five extensions that every app has, and where
+  the extensions of plugins attach.
+- [The app visualizer](../app-visualizer/): a plugin that shows the tree of extensions of
+  a running app. It is the first tool to open when an extension does not show up.
+- [app.extensions](../app-extensions-config/): the config that turned off the card above,
+  in depth.
+- [Routes between plugins](../route-bindings/): a link from one plugin to a page of another
+  one, without an import.
+- [Routes and sub-routes](../routes-and-sub-routes/): paths, parameters and links inside a
+  plugin.
+- [Conditional extensions](../conditional-extensions/) and
+  [permissions](../permissions/): parts of a plugin for some users only.
+
+## Components
+
+A plugin draws its pages with [Backstage UI](https://ui.backstage.io), the component
+library of Backstage. Three posts show its components with running examples:
+
+- [Layout, text and cards](../backstage-ui-layout/)
+- [Buttons and form fields](../backstage-ui-forms/)
+- [Tables, tabs, menus and dialogs](../backstage-ui-data/)
+
+## Things to know
+
+- **These posts are about the new frontend system.** It is the one with
+  `createFrontendPlugin` and blueprints, from `@backstage/frontend-plugin-api`. Older
+  plugins and many examples on the web use `createPlugin` from `@backstage/core-plugin-api`.
+  Both work in one app for a while. New code belongs to the new system.
+- **Some imports end with `/alpha`.** The blueprints of the catalog, for example, are in
+  `@backstage/plugin-catalog-react/alpha`. The name says that the API can still change
+  between releases.
+- **The posts are about the frontend.** A plugin often has a backend plugin too, which runs
+  in Node.js and has a database. This blog has no server, so a small module plays the
+  backend in the browser where a post needs one.
+- **A plugin does not import another plugin.** It links to it with a route ref, shares
+  types in a `-react` or `-common` package, and adds its parts with the blueprints of the
+  other plugin.
+- **How Backstage works** for users is a good first read for developers too:
+  [an app, a backend and plugins](../how-backstage-works/).
+
+## What is real in this post
+
+The app is a real Backstage app with the real catalog plugin. The releases plugin is the
+file above, and its releases are a constant. The switches of the panel write real entries
+of `app.extensions`, and the app is created again with them, as after a change of the
+`app-config.yaml`.

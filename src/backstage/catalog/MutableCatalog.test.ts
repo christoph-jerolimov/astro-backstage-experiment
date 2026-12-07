@@ -55,4 +55,18 @@ describe('MutableCatalog', () => {
     const shops = (await catalog.api.getEntities({ filter: { kind: 'Component' } })).items;
     expect(shops.map((entity) => entity.metadata.title)).toEqual(['New']);
   });
+
+  it('removes entities, and the relations of the others to them', async () => {
+    const catalog = new MutableCatalog([
+      team,
+      component('shop', 'team-a'),
+      component('orders', 'team-a'),
+    ]);
+
+    catalog.remove(['component:default/orders']);
+
+    expect(await names(catalog)).toEqual(['shop']);
+    const owner = await catalog.api.getEntityByRef('group:default/team-a');
+    expect(owner?.relations).toEqual([{ type: 'ownerOf', targetRef: 'component:default/shop' }]);
+  });
 });

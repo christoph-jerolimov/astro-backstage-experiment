@@ -42,9 +42,9 @@ follows a change of this key: from another tab, or from the settings page of an 
 The end-to-end tests take a full-page screenshot of the home page, of the pages `/blog/` and
 `/tutorials/` and of every post, in both themes, and compare them with the images in
 `e2e/screenshots`. A layout change makes
-the tests (and with them the CI workflow) fail. The workflow then uploads a
-`playwright-report` artifact, its HTML report shows the expected and the actual screenshot
-and their difference.
+the tests (and with them the CI workflow) fail. The job of the failed tests then uploads an
+artifact, for example `playwright-report-screenshots-1`. Its HTML report shows the expected
+and the actual screenshot and their difference.
 
 After an intended change, and for every new post, update the screenshots and commit them:
 
@@ -381,6 +381,12 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | a release that crashes and a cluster that does not answer    |
 | `user-settings`             | SettingsIntroApp                     | The settings page for a signed-in user: theme, a second      |
 |                             |                                      | language, a GitHub account, and what the browser stored      |
+| `teams-and-people`          | OrgIntroApp                          | The org plugin for a department with two teams: profiles,    |
+|                             |                                      | members, and ownership with and without the groups below     |
+| `registering-a-service`     | ImportIntroApp                       | The page of the catalog import plugin with a mock code host: |
+|                             |                                      | register a file, refresh, a mistake, and a pull request      |
+| `catalog-graph`             | GraphIntroApp                        | The page of the catalog graph plugin for two systems, with   |
+|                             |                                      | five questions that are configs of the page                  |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -460,6 +466,30 @@ A theme that is chosen on the settings page of an app is the theme of the blog t
 after such a change, and the theme toggle of the blog follows these events. The apps of
 `user-settings` and `feature-flags` have this module.
 
+The organization of `teams-and-people` is in `src/backstage/org-intro/catalog`: `groups.yaml`
+with a department and two teams, and `users.yaml` with five people. `orgCatalog.ts` adds the
+software of the shop, and has functions that count members and owned entities directly or with
+the groups below, as the cards of the org plugin do. The browser tests expect the same numbers on
+the cards. The buttons above the portal are configs of the cards `entity-card:org/members-list` and
+`entity-card:org/ownership`.
+
+The app of `registering-a-service` has the page of `@backstage/plugin-catalog-import`, and two
+objects in `src/backstage/import-intro` that stand in for the backends. `codeHost.ts` is a code
+host with repositories, files and pull requests. `importCatalog.ts` is a catalog that registers
+locations: it reads the file of an address from the code host, checks the entities with the
+validators of Backstage, and can read all locations again or unregister one. `fakeImportApi.ts`
+is the API of the import page on top of both. A real one asks the code host and the catalog
+backend. The panel below the portal shows the state of both objects, and the browser tests read
+it.
+
+The app of `catalog-graph` has the page of `@backstage/plugin-catalog-graph`. Its catalog is the
+shop of the other posts and a second system, `src/backstage/graph-intro/catalog/payments.yaml`.
+The buttons above the portal are configs of `page:catalog-graph`: the start of the graph, its
+depth and its relations. `reachable` in `graphCatalog.ts` follows the relations in the same way as
+the page, and the tests take the expected boxes of a picture from it. The graph zooms with the
+mouse wheel, so the app passes the wheel on to the graph only together with the Ctrl key. Without
+it, the wheel scrolls the post.
+
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores
 the keys of a filter that follow a key with a list of values. The card of the org plugin with
@@ -470,18 +500,28 @@ what a team owns needs such a filter.
 These posts are about a task of a plugin developer, not about one blueprint. Their tests are
 in `e2e/guides.spec.ts`.
 
-| Post                 | Apps           | What they show                                               |
-| :------------------- | :------------- | :----------------------------------------------------------- |
-| `user-identity`      | IdentityDevApp | A plugin that asks the identity API for the user, lists the  |
-|                      |                | owned components, and calls its backend with the fetch API   |
-| `changing-a-plugin`  | OverridesApp   | A plugin and six ways to change it from outside: config, a   |
-|                      |                | translation, a component, an API and two kinds of overrides  |
-| `your-first-plugin`  | FirstPluginApp | A plugin in three steps: a page, an API that asks a backend, |
-|                      |                | and a card on the pages of components in the catalog         |
-| `testing-a-plugin`   | TestCasesApp   | The cases of the unit test of a card, rendered in an app     |
-|                      |                | with the fake API of each case and a check for its text      |
-| `migrating-a-plugin` | MigrationApp   | A plugin of the old frontend system at three steps of its    |
-|                      |                | migration: converted, with blueprints, and migrated          |
+| Post                  | Apps                | What they show                                               |
+| :-------------------- | :------------------ | :----------------------------------------------------------- |
+| `developing-plugins`  | PluginPartsApp      | The start page for developers: a plugin with five extensions |
+|                       |                     | and a panel that turns them off with `app.extensions`        |
+| `user-identity`       | IdentityDevApp      | A plugin that asks the identity API for the user, lists the  |
+|                       |                     | owned components, and calls its backend with the fetch API   |
+| `changing-a-plugin`   | OverridesApp        | A plugin and six ways to change it from outside: config, a   |
+|                       |                     | translation, a component, an API and two kinds of overrides  |
+| `your-first-plugin`   | FirstPluginApp      | A plugin in three steps: a page, an API that asks a backend, |
+|                       |                     | and a card on the pages of components in the catalog         |
+| `testing-a-plugin`    | TestCasesApp        | The cases of the unit test of a card, rendered in an app     |
+|                       |                     | with the fake API of each case and a check for its text      |
+| `migrating-a-plugin`  | MigrationApp        | A plugin of the old frontend system at three steps of its    |
+|                       |                     | migration: converted, with blueprints, and migrated          |
+| `plugin-config`       | PluginConfigApp     | A plugin that reads its keys with the config API, for six    |
+|                       |                     | `app-config.yaml` files, with and without a config schema    |
+| `plugin-errors`       | PluginErrorsApp     | A plugin whose backend can go down: an error in the page,    |
+|                       |                     | toasts, the error API, and the error boundary of a tab       |
+| `extensible-plugin`   | ExtensiblePluginApp | A plugin with two inputs, and three plugins that attach      |
+|                       |                     | columns and a summary to them: one input takes one extension |
+| `publishing-a-plugin` | PublishedPluginApp  | An app that finds its plugins among its dependencies with    |
+|                       |                     | `app.packages`, and a page with the info of every plugin     |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -511,8 +551,53 @@ type check has hints about deprecated APIs for this file. `step1Converted.tsx` c
 `@backstage/core-compat-api`, `step2Blueprints.tsx` puts blueprints around its components, and
 the last step is the plugin of `your-first-plugin`.
 
+The plugin of `plugin-config` is in `src/backstage/plugin-config`: `config.d.ts` is its schema,
+`statusConfig.ts` reads the keys, and `statusPlugin.tsx` calls that in the factory of its API.
+`statusSchema.ts` is the same schema as a JSON schema, written by hand. A unit test makes one out
+of the `config.d.ts` with the TypeScript compiler and compares the two. `configSchema.ts` does the
+part of a backend: `checkConfig` compares a file with the schema, and `frontendPart` takes the
+keys with the visibility `frontend`. The app of the post gets only that part as its config. For
+the messages of the config API, the config of all embedded apps has the name `app-config.yaml`.
+
+The plugin of `plugin-errors` is `src/backstage/plugin-errors/deployPlugin.tsx`. Its backend is
+`FakeDeployBackend` in `deployApi.ts`, an object with a switch that makes every request fail.
+`errorCollectorModule.tsx` is a module of the app that listens to the error API, and the panel
+below the app lists what it got. `deployPage.test.tsx` tests the page with `mockApis.toast()` and
+`mockApis.error()`. One button of the page has no handler for a failed promise on purpose: the
+browser tests of this post cause an unhandled rejection, and expect the toast of the app for it.
+
+The plugin of `extensible-plugin` is `src/backstage/extensible-plugin/servicesPlugin.tsx`, and
+`servicesReact.tsx` has its two blueprints, as the library package of a real plugin has them.
+`otherPlugins.tsx` has the three plugins that use the blueprints. With the costs plugin and the
+quality plugin, the app has two extensions for an input that takes one: it shows the error page
+of `createApp`, and the browser tests expect that page. `inputReporterModule.tsx` reads the tree
+of extensions with `coreApis.appTree` for the panel below the app. `extensionPoints.test.tsx`
+starts apps with `renderTestApp`, and has a test for every claim of the post about inputs.
+
+The packages of `publishing-a-plugin` are in `src/backstage/publishing`: four modules with a
+plugin, and a folder `packages` with their `package.json` files and one `catalog-info.yaml`.
+`appDependencies.ts` writes the list of packages that the Backstage CLI writes when it builds a
+real app, into `window['__@backstage/discovered__']`. `createApp` reads it only for an app with
+`app.packages` in its config, so no other app of the blog gets these plugins. For that key,
+`EmbeddedBackstageApp` has the prop `appConfig`. `publishing.test.tsx` reads the `package.json`
+of every frontend plugin of Backstage in `node_modules`, and checks the fields that the post
+names for a published package.
+
+The plugin of `developing-plugins` is `src/backstage/plugin-parts/releasesPlugin.tsx`, with one
+extension of five blueprints. Every part that it draws shows the ID of its extension. `parts.ts`
+lists these extensions for the panel above the app, and makes the entries of `app.extensions`
+for the ones that are turned off. The post is also the index of the guides: a new guide gets a
+line in its section "The path through the guides".
+
 ## CI and publishing
 
-- `.github/workflows/ci.yml` checks the formatting, type-checks, tests (unit and end-to-end) and builds every pull request and the `main` branch. The end-to-end tests run in parallel, with a worker for every core.
+- `.github/workflows/ci.yml` checks the formatting, type-checks, tests (unit and end-to-end) and builds every pull request and the `main` branch. Its jobs run at the same time:
+  - `checks`: formatting, types and unit tests, without a browser.
+  - `e2e (apps-1)` to `e2e (apps-3)`: the end-to-end tests of the apps, in three parts.
+  - `e2e (screenshots-1)` and `e2e (screenshots-2)`: the screenshot tests, in two parts. They have the tag `@screenshot`.
+  - `build-and-test`: passes if all jobs above passed. It is the one check to look at, or to require for a merge.
+
+  Every `e2e` job builds the site and runs its part with a worker for every core. More tests need no change of the workflow: Playwright splits them over the parts (`--shard`).
+
 - `.github/workflows/publish.yml` publishes the `main` branch to GitHub Pages. This
   requires **Settings → Pages → Source** to be set to **GitHub Actions**.

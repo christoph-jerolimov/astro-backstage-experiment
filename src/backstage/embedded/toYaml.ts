@@ -13,6 +13,8 @@ function isEmpty(value: JsonValue): boolean {
 function scalar(value: JsonValue): string {
   if (Array.isArray(value)) return '[]';
   if (isObject(value)) return '{}';
+  // YAML keeps `@` and the backtick for itself: a value can't start with them without quotes.
+  if (typeof value === 'string' && /^[@`]/.test(value)) return `'${value}'`;
   return String(value);
 }
 
@@ -36,7 +38,8 @@ function lines(value: JsonValue, indent: string): string[] {
 
 /**
  * Writes a part of the config of an app the way it looks in an `app-config.yaml`. Only for
- * the values of the posts: strings are written without quotes.
+ * the values of the posts: strings are written without quotes, but for the ones that start
+ * with a character that YAML reserves, like the name of a package with a scope.
  */
 export function toYaml(config: JsonObject): string {
   return lines(config, '').join('\n');

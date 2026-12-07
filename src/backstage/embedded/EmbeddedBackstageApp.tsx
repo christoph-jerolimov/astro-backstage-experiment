@@ -30,6 +30,11 @@ export interface EmbeddedBackstageAppProps {
    */
   config?: JsonObject;
   /**
+   * More keys for `app` in the config, like `packages` and `pluginOverrides`. The keys that
+   * this component sets win. Keep the object stable between renders.
+   */
+  appConfig?: JsonObject;
+  /**
    * The name of the app in the page, for tests and styles. It is the title by default. An
    * app whose title changes gives a name that stays.
    */
@@ -54,6 +59,7 @@ export default function EmbeddedBackstageApp({
   routeBindings,
   initialPath,
   config,
+  appConfig,
   name,
 }: EmbeddedBackstageAppProps) {
   const [root, setRoot] = useState<JSX.Element>();
@@ -65,19 +71,24 @@ export default function EmbeddedBackstageApp({
       advanced: {
         // There is no app-config.yaml and no backend, the app gets its config from here.
         configLoader: async () => ({
-          config: new ConfigReader({
-            ...config,
-            app: {
-              title,
-              baseUrl: window.location.origin,
-              // Without a sign-in page everybody is a guest. Later entries win, an app can
-              // turn the sign-in page on again.
-              extensions: [{ 'sign-in-page:app': false }, ...extensions],
-              ...(routeBindings && { routes: { bindings: routeBindings } }),
+          config: new ConfigReader(
+            {
+              ...config,
+              app: {
+                ...appConfig,
+                title,
+                baseUrl: window.location.origin,
+                // Without a sign-in page everybody is a guest. Later entries win, an app can
+                // turn the sign-in page on again.
+                extensions: [{ 'sign-in-page:app': false }, ...extensions],
+                ...(routeBindings && { routes: { bindings: routeBindings } }),
+              },
+              backend: { baseUrl: window.location.origin },
+              embedded: { initialPath },
             },
-            backend: { baseUrl: window.location.origin },
-            embedded: { initialPath },
-          }),
+            // The name of the source of the values, for the messages of the config API.
+            'app-config.yaml',
+          ),
         }),
       },
     });
@@ -89,7 +100,7 @@ export default function EmbeddedBackstageApp({
         {app.createRoot()}
       </SWRConfig>,
     );
-  }, [title, features, extensions, routeBindings, initialPath, config]);
+  }, [title, features, extensions, routeBindings, initialPath, config, appConfig]);
 
   // `isolation` keeps the z-indexes that are used in the app from leaking into the page.
   return (
