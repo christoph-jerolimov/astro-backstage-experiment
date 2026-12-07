@@ -467,6 +467,8 @@ in `e2e/guides.spec.ts`.
 
 | Post                 | Apps           | What they show                                               |
 | :------------------- | :------------- | :----------------------------------------------------------- |
+| `developing-plugins` | PluginPartsApp | The start page for developers: a plugin with five extensions |
+|                      |                | and a panel that turns them off with `app.extensions`        |
 | `user-identity`      | IdentityDevApp | A plugin that asks the identity API for the user, lists the  |
 |                      |                | owned components, and calls its backend with the fetch API   |
 | `changing-a-plugin`  | OverridesApp   | A plugin and six ways to change it from outside: config, a   |
@@ -505,6 +507,12 @@ system on purpose. It uses `@backstage/core-plugin-api` and `@backstage/core-com
 type check has hints about deprecated APIs for this file. `step1Converted.tsx` converts it with
 `@backstage/core-compat-api`, `step2Blueprints.tsx` puts blueprints around its components, and
 the last step is the plugin of `your-first-plugin`.
+
+The plugin of `developing-plugins` is `src/backstage/plugin-parts/releasesPlugin.tsx`, with one
+extension of five blueprints. Every part that it draws shows the ID of its extension. `parts.ts`
+lists these extensions for the panel above the app, and makes the entries of `app.extensions`
+for the ones that are turned off. The post is also the index of the guides: a new guide gets a
+line in its section "The path through the guides".
 
 ## CI and publishing
 
