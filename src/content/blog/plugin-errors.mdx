@@ -1,0 +1,233 @@
+---
+title: 'Errors and messages in a plugin: what to show, and where'
+description: A failed request, a finished action, a task in the background, a bug in a component. A plugin has four places to tell the user about them. An app with a backend that can go down shows each one.
+pubDate: 2026-12-16T16:30:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PluginErrorsApp from '../../backstage/plugin-errors/PluginErrorsApp.astro';
+import pluginSource from '../../backstage/plugin-errors/deployPlugin.tsx?raw';
+import collectorSource from '../../backstage/plugin-errors/errorCollectorModule.tsx?raw';
+
+Things go wrong in a plugin: the backend is down, an action fails, a component has a bug.
+And things go right, and the user wants to know that too. A plugin has four places for
+what it has to say:
+
+1. **In the page**, where the content would be.
+2. **A toast**: a short message at the bottom of the window.
+3. **The error API**: the plugin gives the error to the app, and the app shows it.
+4. **The error boundary** of the extension. This one is not a choice. It catches what the
+   plugin did not handle.
+
+This app has a plugin that deploys services. The checkbox takes its backend down:
+
+<AppFrame>
+  <PluginErrorsApp />
+</AppFrame>
+
+- Press **Deploy** for the Shop API. A toast at the bottom of the window says that it
+  worked, and goes away after some seconds.
+- Turn **The backend of the plugin is down** on, and press **Deploy** again. This toast is
+  red, and it stays until you close it. The panel below the app has a first error.
+- Press **Sync with the catalog**. The sync runs in the background and fails there. The
+  plugin gives the error to the app, and the app shows it. The panel says so.
+- Press **Sync without a catch**. This button has a mistake in its code: nobody handles
+  the failure. The app shows the error all the same, as it is: `503 Service Unavailable`,
+  without a word about the sync.
+- Open the tab **History**, and then **Services** again. The tab loads its content again,
+  and that fails. The error is in the page, with a button. Turn the backend on and press
+  **Try again**.
+- Press **Details** for the Invoice worker. The component for the details has a bug, and
+  the tab is replaced by an error. The header, the tabs and **History** still work.
+  **Retry** brings the tab back.
+
+## Which one
+
+| What happened                                       | Where the user reads it                   |
+| :-------------------------------------------------- | :---------------------------------------- |
+| The content of a page or a card could not be loaded | In its place, with a way to try again     |
+| An input is wrong                                   | At the field                              |
+| An action of the user worked                        | A toast that goes away                    |
+| An action of the user failed                        | A toast that stays, or next to the button |
+| A task in the background failed                     | The error API: the app shows it           |
+| A component throws while it renders                 | The error boundary. Fix the bug           |
+
+The rule behind the table: the message is as close to its cause as possible. A failed
+request for a list belongs where the list would be. A toast for it goes away, and leaves
+an empty page that nobody explains.
+
+## The plugin
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## In the page
+
+`useServices` keeps the error of the request in its state, and the page draws an `Alert`
+of [Backstage UI](../backstage-ui-layout/) where the list would be:
+
+- **A title for people, the message of the error below it.** "The services are not
+  available" says what the user does not get. `503 Service Unavailable` helps the person
+  who gets the bug report.
+- **A way out.** The button calls the same function that loaded the content at the start.
+- **The rest of the page stays.** Only the list is replaced. The buttons below it are
+  still there.
+
+## Toasts
+
+`coreApis.toast` has one method, `post`:
+
+| Field         | What it is                                                                    |
+| :------------ | :---------------------------------------------------------------------------- |
+| `title`       | The message. Required                                                         |
+| `description` | A second line, for details                                                    |
+| `status`      | `success`, `info`, `neutral`, `warning` or `danger`. The default is `success` |
+| `timeout`     | Milliseconds until the toast goes away. Without it, the toast stays           |
+| `links`       | A list of `{ label, href }`, for "View the release"                           |
+
+`post` answers with an object that has `close()`. A plugin can take its own toast away,
+for example an "Uploading…" toast when the upload is done.
+
+The plugin of this post gives a `timeout` to good news, and none to bad news. Good news
+can go away. A failure has to wait until the user has read it.
+
+## The error API
+
+`coreApis.error` is for the errors that have no place in the page. The sync is such a
+case: it runs in the background, and the user can be on another tab when it fails.
+
+```ts
+errorApi.post(new Error(`The sync failed: ${failure.message}`));
+```
+
+The app shows a posted error as a toast, and gives it to everybody who listens. Give the
+error a message that says what failed. The user reads it without the page around it.
+
+The second argument is for errors that the plugin showed itself:
+
+```ts
+errorApi.post(error, { hidden: true });
+```
+
+A hidden error gets no toast. It is still an error of the app, and a collector gets it.
+The panel below the app is such a collector. It is a module of the app with one
+extension:
+
+<Code code={collectorSource} lang="tsx" themes={codeThemes} />
+
+`error$()` is an observable with every posted error. A real collector sends them to a
+service like Sentry. This is why a plugin reports a failed request even when it has shown
+it: the people who run the portal see that the backend of a plugin fails, without a bug
+report from a user.
+
+## The error boundary
+
+React shows nothing at all when a component throws while it renders. Backstage puts an
+error boundary around every extension, so that an error takes one extension away, and not
+the app. The tab **Services** is an extension. Its neighbor **History** is another one,
+and it keeps working.
+
+A plugin does nothing for this, and there is nothing to configure. Know the limits:
+
+- **It catches errors of rendering.** An error in an event handler or in a promise is not
+  an error of rendering. That is what the `try` and `catch` in `deploy` are for.
+- **It is for bugs.** The boundary shows a stack trace and a button. A backend that is
+  down is no bug: handle it, and show a message that a user understands.
+- **The app can replace the look.** The message is a swappable component, `ErrorDisplay`.
+  See [`SwappableComponentBlueprint`](../swappable-component-blueprint/).
+
+## A promise that nobody catches
+
+**Sync without a catch** has no handler for a failed promise. The browser calls that an
+unhandled rejection, and the app listens for these: it posts them to the error API. So
+the user sees a toast, and the collector gets the error.
+
+Do not rely on it. The message is the raw one of the error, and the app can't know which
+plugin it came from. It is the last net, for the `catch` that somebody forgot.
+
+## The alert API
+
+Older plugins use `alertApiRef` for short messages. It is deprecated: the toast API
+replaces it. The app still shows alerts, in the same place as toasts.
+
+| Alert API                                    | Toast API                 |
+| :------------------------------------------- | :------------------------ |
+| `message`                                    | `title`                   |
+| `severity: 'error'`                          | `status: 'danger'`        |
+| `severity: 'success'`, `'info'`, `'warning'` | The same word as `status` |
+| `display: 'transient'`                       | `timeout: 5000`           |
+
+## Test it
+
+`mockApis.toast()` and `mockApis.error()` of `@backstage/frontend-test-utils` keep what a
+component posts:
+
+```tsx
+it('answers a failed deployment with a toast that stays', async () => {
+  const backend = new FakeDeployBackend();
+  const toastApi = mockApis.toast();
+  const errorApi = mockApis.error({ collect: true });
+
+  renderInTestApp(<DeployPage />, {
+    apis: [
+      [deployApiRef, backend],
+      [coreApis.toast, toastApi],
+      [coreApis.error, errorApi],
+    ],
+  });
+  const button = await screen.findByRole('button', { name: 'Deploy Shop API' });
+
+  backend.setDown(true);
+  fireEvent.click(button);
+
+  await waitFor(() => expect(toastApi.getToasts()).toHaveLength(1));
+  expect(toastApi.getToasts()[0]).toEqual({
+    title: 'Shop API was not deployed',
+    description: '503 Service Unavailable',
+    status: 'danger',
+  });
+  expect(errorApi.getErrors()[0].context).toEqual({ hidden: true });
+});
+```
+
+`errorApi.waitForError(/The sync failed/)` waits for an error that comes later. See
+[Testing a plugin](../testing-a-plugin/) for the rest of the tools.
+
+## Things to know
+
+- **One error, one message.** An error that is in the page needs no toast. Post it as
+  hidden, or the user reads it twice.
+- **Say what did not happen.** "Shop API was not deployed" is for the user. The message of
+  the error is the second line.
+- **Nothing important in a toast with a timeout.** It is gone when the user looks away.
+  What the user needs later belongs into the page.
+- **The status for an error is `danger`.** Not `error`, as in the alert API.
+- **A backend answers with a JSON error.** `throw await ResponseError.fromResponse(response)`
+  in the client of the plugin makes an error with the message of the backend out of a
+  failed response. `ResponseError` is in `@backstage/errors`. Every message above gets
+  better with it.
+- **An empty list is not an error.** "No services yet" is content, with a hint what to do.
+- **Loading is a state too.** `Progress` of `@backstage/frontend-plugin-api` is the
+  loading indicator of the app. It is a swappable component, like `ErrorDisplay`.
+
+## What is real in this post
+
+- The plugin is a plugin as in a real app. The toasts, the error API, the handling of
+  unhandled rejections and the error boundary are the ones of the framework.
+- The backend is an object in the browser. The checkbox makes every request fail with the
+  same error.
+- The toasts are at the bottom of the window of the browser, not of the frame of the app.
+  That is where a real app has them.
+
+## More
+
+- [`AppRootElementBlueprint`](../app-root-element-blueprint/) is the extension of the
+  error collector, and of the element that shows the toasts.
+- [`SwappableComponentBlueprint`](../swappable-component-blueprint/) replaces `ErrorDisplay`
+  and `Progress` of an app.
+- [`SubPageBlueprint`](../sub-page-blueprint/) makes the tabs of the page.
+- [Config in a plugin](../plugin-config/) is the guide before this one. Its errors are
+  shown by the error boundary.
+- [Developing plugins for Backstage](../developing-plugins/) lists all guides.

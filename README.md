@@ -511,6 +511,8 @@ in `e2e/guides.spec.ts`.
 |                      |                 | migration: converted, with blueprints, and migrated          |
 | `plugin-config`      | PluginConfigApp | A plugin that reads its keys with the config API, for six    |
 |                      |                 | `app-config.yaml` files, with and without a config schema    |
+| `plugin-errors`      | PluginErrorsApp | A plugin whose backend can go down: an error in the page,    |
+|                      |                 | toasts, the error API, and the error boundary of a tab       |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -547,6 +549,13 @@ of the `config.d.ts` with the TypeScript compiler and compares the two. `configS
 part of a backend: `checkConfig` compares a file with the schema, and `frontendPart` takes the
 keys with the visibility `frontend`. The app of the post gets only that part as its config. For
 the messages of the config API, the config of all embedded apps has the name `app-config.yaml`.
+
+The plugin of `plugin-errors` is `src/backstage/plugin-errors/deployPlugin.tsx`. Its backend is
+`FakeDeployBackend` in `deployApi.ts`, an object with a switch that makes every request fail.
+`errorCollectorModule.tsx` is a module of the app that listens to the error API, and the panel
+below the app lists what it got. `deployPage.test.tsx` tests the page with `mockApis.toast()` and
+`mockApis.error()`. One button of the page has no handler for a failed promise on purpose: the
+browser tests of this post cause an unhandled rejection, and expect the toast of the app for it.
 
 The plugin of `developing-plugins` is `src/backstage/plugin-parts/releasesPlugin.tsx`, with one
 extension of five blueprints. Every part that it draws shows the ID of its extension. `parts.ts`
