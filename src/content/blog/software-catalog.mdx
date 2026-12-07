@@ -1,6 +1,6 @@
 ---
 title: 'The Software Catalog: entities, YAML files and relations'
-description: The catalog of Backstage knows the software of a company, and who owns it. It reads small YAML files that teams keep next to their code. Write one in this post.
+description: The Backstage catalog tracks your company's software, its owners and dependencies, from YAML files that teams keep next to their code. Learn the format and write one live.
 pubDate: 2026-12-17T09:00:00Z
 tags: [backstage, getting-started, catalog, users]
 ---
@@ -14,77 +14,80 @@ import shopFrontend from '../../backstage/portal/catalog/shop-frontend.yaml?raw'
 import shopApi from '../../backstage/portal/catalog/shop-api.yaml?raw';
 import org from '../../backstage/portal/catalog/org.yaml?raw';
 
-The catalog is the center of a Backstage portal. It knows which software a company has, who
-owns each piece, and how the pieces depend on each other. Most other plugins build on it:
-the search finds its entities, the templates add to it, and a plugin for pipelines shows
-its data on the page of an entity.
+Without a catalog, nobody can say for sure which services exist, who owns them, or what
+breaks when one goes down. The Backstage Software Catalog answers those questions. It's the
+core of a portal: search finds its entities, templates add to it, and a pipelines plugin shows
+its data on an entity's page. This post shows how the catalog gets its data, and lets you
+write a catalog file yourself.
 
-This is the catalog of a small shop:
+Here's the catalog of a small online shop:
 
 <AppFrame>
   <SoftwareCatalogApp />
 </AppFrame>
 
-- The list starts with the three **components**. The filter **Kind** changes it to the
-  APIs, systems, resources, groups or users.
-- Open **Shop API**. The page has what the catalog knows about it, and a picture of its
-  **relations**: its owner, its system, what it depends on, the API that it provides.
-- Every name is a link. **Team Backend** leads to the page of the team, with its members
-  and with what it owns.
-- The star next to a name puts an entity on your own list. The list has a filter for it.
+- The list starts with the three **components**. The **Kind** filter switches it to APIs,
+  systems, resources, groups or users.
+- Open **Shop API**. Its page shows what the catalog knows about it, plus a graph of its
+  **relations**: its owner, its system, what it depends on, and the API it provides.
+- Every name is a link. **Team Backend** leads to the team's page, with its members and
+  everything it owns.
+- The star next to a name adds an entity to your personal list, and the list has a filter
+  for starred entities.
 
 ## An entity is a YAML file
 
-Nobody enters this data in a form. The team of the website has this file in its
-repository, with the name `catalog-info.yaml`:
+Each item in the catalog is an _entity_. Nobody enters entities in a form: the website team
+keeps this file, named `catalog-info.yaml`, in its repository:
 
 <Code code={shopFrontend} lang="yaml" themes={codeThemes} />
 
-- `apiVersion` and `kind` say what the entity is.
-- `metadata` is the same for all kinds: a `name` that the catalog uses in addresses, a
-  `title` and a `description` for people, `tags` and `links`.
+- `apiVersion` and `kind` say what type of entity this is.
+- `metadata` has the same fields for every kind: a `name` the catalog uses in URLs, a `title`
+  and `description` for people, plus `tags` and `links`.
 - `spec` depends on the kind. A component has a `type`, a `lifecycle` and an `owner`.
 
-## The kinds
+## The entity kinds
 
-| Kind        | What it is                                                         |
-| :---------- | :----------------------------------------------------------------- |
-| `Component` | A piece of software: a service, a website, a library               |
-| `API`       | An interface of a component, with its definition                   |
-| `Resource`  | What a component needs to run: a database, a queue, a bucket       |
-| `System`    | Components, APIs and resources that belong together                |
-| `Domain`    | Systems that belong to one area of the business                    |
-| `Group`     | A team, or another unit of the company                             |
-| `User`      | A person                                                           |
-| `Location`  | A pointer to other files                                           |
-| `Template`  | A template of the scaffolder, the plugin that creates new software |
+| Kind        | What it is                                                             |
+| :---------- | :--------------------------------------------------------------------- |
+| `Component` | A piece of software: a service, a website, a library                   |
+| `API`       | An interface a component provides, with its definition                 |
+| `Resource`  | Infrastructure a component needs to run: a database, a queue, a bucket |
+| `System`    | Components, APIs and resources that belong together                    |
+| `Domain`    | Systems that belong to one business area                               |
+| `Group`     | A team or another organizational unit                                  |
+| `User`      | A person                                                               |
+| `Location`  | A pointer to other catalog files                                       |
+| `Template`  | A template for the scaffolder, the plugin that creates new software    |
 
-## More than one entity in a file
+## Put several entities in one file
 
-A file can have many entities, with a line of three dashes between them. The service and
-its API are in one file:
+A file can hold several entities, separated by a line of three dashes. Here the service and
+its API share one file:
 
 <Code code={shopApi} lang="yaml" themes={codeThemes} />
 
-## Relations
+## Relations between entities
 
-A file names other entities in its `spec`, and the catalog makes relations out of the
-names. A relation always has two ends: the catalog adds the other end to the other entity.
-That is why the page of Team Backend knows what the team owns. No file of the team says so.
+When a file names other entities in its `spec`, the catalog turns those references into
+relations. Every relation has two ends, and the catalog adds the reverse end to the other
+entity. That's how Team Backend's page knows what the team owns, even though none of the
+team's files say so.
 
-| Field of `spec` | Relation of the entity | Relation of the other entity |
-| :-------------- | :--------------------- | :--------------------------- |
-| `owner`         | `ownedBy`              | `ownerOf`                    |
-| `system`        | `partOf`               | `hasPart`                    |
-| `dependsOn`     | `dependsOn`            | `dependencyOf`               |
-| `providesApis`  | `providesApi`          | `apiProvidedBy`              |
-| `consumesApis`  | `consumesApi`          | `apiConsumedBy`              |
-| `memberOf`      | `memberOf`             | `hasMember`                  |
-| `parent`        | `childOf`              | `parentOf`                   |
+| `spec` field   | Relation on this entity | Relation on the other entity |
+| :------------- | :---------------------- | :--------------------------- |
+| `owner`        | `ownedBy`               | `ownerOf`                    |
+| `system`       | `partOf`                | `hasPart`                    |
+| `dependsOn`    | `dependsOn`             | `dependencyOf`               |
+| `providesApis` | `providesApi`           | `apiProvidedBy`              |
+| `consumesApis` | `consumesApi`           | `apiConsumedBy`              |
+| `memberOf`     | `memberOf`              | `hasMember`                  |
+| `parent`       | `childOf`               | `parentOf`                   |
 
-The full name of an entity is `kind:namespace/name`, like `component:default/shop-api`.
-Most fields know the kind that they expect, so `owner: team-web` is enough. `dependsOn`
-can name components and resources, its entries need the kind: `resource:orders-db`.
+An entity's full reference is `kind:namespace/name`, for example `component:default/shop-api`.
+Most fields know which kind they expect, so `owner: team-web` is enough. `dependsOn` can point
+to components or resources, so its entries need the kind: `resource:orders-db`.
 
 ## Teams and people
 
@@ -92,36 +95,36 @@ Groups and users are entities too:
 
 <Code code={org} lang="yaml" themes={codeThemes} />
 
-Few companies write these files. A module for the catalog reads the teams and people from
-where they already are: a GitHub organization, Microsoft Entra ID, LDAP.
+Few companies write these files by hand. A catalog module imports teams and people from where
+they already live: a GitHub organization, Microsoft Entra ID, or LDAP.
 
-## Write a file
+## Write a catalog file
 
-The catalog below has the entities of the shop, and the entities of the file in the
-editor. **Read the file** does what the catalog does with a file: it reads the YAML,
-checks every entity, and adds the relations.
+The catalog below contains the shop's entities plus whatever is in the editor. **Read the
+file** does what the catalog does with a file: it parses the YAML, validates each entity, and
+adds the relations.
 
 <AppFrame>
   <CatalogEditorApp />
 </AppFrame>
 
-- **A component** is a new service of Team Web. The picture shows its relations to
-  entities of the other files.
-- **An API** has its definition in the file, as text in the format of its type.
-- **A team and a person** are two entities in one file. The new team is a child of Team
-  Web, and the page of Team Web knows it.
-- **An owner that is missing**: the catalog takes the file. The page of the entity warns
-  that it can't find the group.
-- **A component without a type**: the catalog does not take the file, and says why. The
-  entity from before stays.
-- Change the file yourself. Make `team-backend` the owner, or add a tag, and read the
-  file again.
+- **A component** is a new service owned by Team Web. The graph shows its relations to
+  entities from the other files.
+- **An API** includes its definition in the file, as text in the format its type names.
+- **A team and a person** are two entities in one file. The new team is a child of Team Web,
+  and Team Web's page shows it.
+- **An owner that is missing**: the catalog accepts the file, but the entity page warns that
+  it can't find the group.
+- **A component without a type**: the catalog rejects the file and says why. The previously
+  read entity stays.
+- Edit the file yourself. Make `team-backend` the owner, or add a tag, then read the file
+  again.
 
 ## How a file gets into the catalog
 
-The catalog has to know where the files are. There are four ways:
+The catalog has to know where the files are. There are four ways to tell it:
 
-- The config names a file. This is how a new portal has its first entities:
+- List the file in the config. This is how a new portal gets its first entities:
 
   ```yaml
   catalog:
@@ -130,8 +133,9 @@ The catalog has to know where the files are. There are four ways:
         target: https://github.com/example/shop-frontend/blob/main/catalog-info.yaml
   ```
 
-- A user registers a file by its address, on a page of the portal.
-- A module finds the files. This one looks into every repository of a GitHub organization:
+- A user registers the file's URL on a page in the portal.
+- A module discovers the files. This one scans every repository in a GitHub organization
+  every 30 minutes:
 
   ```yaml
   catalog:
@@ -145,15 +149,14 @@ The catalog has to know where the files are. There are four ways:
             timeout: { minutes: 3 }
   ```
 
-- A template registers the file of the software that it has just created.
+- A template registers the file of the software it just created.
 
-After that, the catalog reads every file again, every few minutes. A change of a file in
-its repository is in the catalog a moment later. Nobody has to tell the portal about it.
+From then on, the catalog re-reads every file every few minutes. When a team changes the file
+in its repository, the catalog picks up the change shortly after, with no further action.
 
-## Annotations
+## Annotations connect entities to other tools
 
-Annotations are the place where other plugins find what they need to know about an
-entity:
+Annotations are where other plugins look for what they need to know about an entity:
 
 ```yaml
 metadata:
@@ -163,30 +166,33 @@ metadata:
     backstage.io/techdocs-ref: dir:.
 ```
 
-With the first one, plugins for GitHub know the repository of the service. With the
-second one, TechDocs knows that the documentation is in the same folder as the file.
+The first tells GitHub plugins which repository holds the service. The second tells TechDocs
+that the documentation lives in the same folder as this file.
 
 ## Things to know
 
-- A `name` has letters, digits and the characters `-`, `_` and `.`, and at most 63 of
-  them. It is a part of addresses, so it should not change. The `title` can.
-- The `lifecycle` is `experimental`, `production` or `deprecated`. The `type` is free
-  text. `service`, `website` and `library` are common for components.
-- The catalog is a copy. The files in the repositories are the truth, and a team changes
-  its entity with a pull request.
-- An entity without a `namespace` is in the namespace `default`.
-- When a file is gone, its entities go too. An entity that nothing points to any more is
-  an orphan, and the catalog can delete orphans by itself.
-- The list of the catalog and the page of an entity can be changed with config. The posts
-  about [the list](../catalog-page/) and [the entity page](../catalog-entity-page/) show
-  how.
+- A `name` is at most 63 characters: letters and digits, separated by `-`, `_` or `.`. It's
+  part of URLs, so it shouldn't change. The `title` can.
+- Common `lifecycle` values are `experimental`, `production` and `deprecated`. The `type` is
+  free text; `service`, `website` and `library` are common for components.
+- The catalog is a copy. The files in the repositories are the source of truth, and a team
+  changes its entity with a pull request.
+- An entity without a `namespace` is in the `default` namespace.
+- An entity that its file or provider no longer produces becomes an _orphan_. Its page shows
+  a warning, and you can configure the catalog to delete orphans automatically.
+- You can customize the catalog list and entity pages with config. See the posts on
+  [the catalog page](../catalog-page/) and [the entity page](../catalog-entity-page/).
 
-## What is real in this post
+## What's real in this post
 
-The apps have the catalog plugin, the org plugin with the cards for teams and people, and
-the catalog graph plugin with the picture of the relations. A new Backstage app has the
-same three.
+The apps use the catalog plugin, the org plugin (with the cards for teams and people), and the
+catalog graph plugin (with the relations graph). A new Backstage app includes the same three.
 
-There is no backend. The entities come from the YAML files that this post shows. A few
-lines of code add the relations, with the rules of the table above. The editor checks a
-file with the validators of Backstage, the same ones that the catalog backend uses.
+There's no backend. The entities come from the YAML files shown in this post, and a few lines
+of code add the relations following the rules in the table above. The editor validates a file
+with Backstage's own validators, the same ones the catalog backend uses.
+
+## What next
+
+Next, see how [search](../backstage-search/) builds one index from the catalog and other
+sources.

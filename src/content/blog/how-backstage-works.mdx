@@ -1,6 +1,6 @@
 ---
 title: 'How Backstage works: an app, a backend and plugins'
-description: A Backstage portal is an app in the browser and a backend on a server, and both are made of plugins. An app in this post shows its plugins and the requests that they send.
+description: A Backstage portal is a browser app plus a backend server, and both are built from plugins. Toggle plugins in a live app, watch its requests, and see what a new project contains.
 pubDate: 2026-12-17T09:30:00Z
 tags: [backstage, getting-started, users]
 ---
@@ -9,60 +9,58 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import Architecture from '../../backstage/how-it-works/Architecture.astro';
 import HowItWorksApp from '../../backstage/how-it-works/HowItWorksApp.astro';
 
-The post [What is Backstage?](../what-is-backstage/) shows what a developer portal does.
-This post shows what it is made of.
+Before you set up Backstage, it helps to know what you'd actually run. [What is
+Backstage?](../what-is-backstage/) covers what a developer portal does; this post shows what
+one is made of: two programs, the plugins inside them, and the config they share.
 
 <Architecture />
 
-There are two programs, and both are almost empty without plugins.
+The **app** runs in the browser, and the **backend** runs on a server. Both are almost empty
+without **plugins**.
 
-## An app is a list of plugins
+## The app is a list of plugins
 
-Take a plugin away, and its page is gone from the app. The code below the checkboxes is
-the whole app:
+Remove a plugin and its page disappears from the app. The code under the checkboxes is the
+entire app:
 
 <AppFrame>
   <HowItWorksApp />
 </AppFrame>
 
-- Turn **Search** off: the app has no search page any more, and the code is one import
-  shorter.
-- Turn **Catalog** off: the scaffolder goes with it. Its templates are entities of the
-  catalog, it can't work alone.
-- Turn everything off: the app still starts. It has a header, a navigation without links
-  and a page that says that there is nothing here.
+- Turn off **Search**: the app loses its search page, and the code loses one import.
+- Turn off **Catalog**: the scaffolder goes with it. Its templates are catalog entities, so it
+  can't work alone.
+- Turn everything off: the app still starts. It has a header, a navigation without links, and
+  a page saying there's nothing here.
 
-A plugin for the app is an npm package. It brings pages, items for the navigation, tabs and
-cards for pages of other plugins, and more. Each of these parts is an _extension_, and the
-[series about the extension blueprints](../extension-blueprints/) of this blog has a post
-for every kind.
+An app plugin is an npm package. It contributes pages, navigation items, tabs and cards for
+other plugins' pages, and more. Each of these pieces is an _extension_. This blog's
+[series on extension blueprints](../extension-blueprints/) has a post for each kind.
 
-A new app does not even need the list in the code. With `app.packages: all` in its config,
-it installs every plugin that is in its `package.json`.
+A new app doesn't even need that list in code. With `app.packages: all` in its config, it
+installs every plugin listed in its `package.json`.
 
-## A page asks the backend
+## Pages fetch their data from the backend
 
-The list below the app shows the requests that the plugins send. Turn all plugins on
-again, and then:
+The list below the app shows the requests the plugins send. Turn all plugins back on, then:
 
-- Open the **Catalog**. The page sends more than ten requests: for the list, for the
-  values of every filter, for the owners in the table.
-- Open an entity. The page asks for the entity by its name, and then for the entities
-  that it is related to.
-- Open the **Search** and type `invoice`. Every search is a request with the term.
-- The **Home** page of this app sends none. It only has links from the config.
+- Open **Catalog**. The page sends more than ten requests: for the list, for each filter's
+  values, and for the owners in the table.
+- Open an entity. The page fetches the entity by name, then the entities it's related to.
+- Open **Search** and type `invoice`. Every search is a request with the search term.
+- **Home** sends none. Its only widget shows links from the config.
 
-A plugin that shows data is two plugins: one for the app and one for the backend, with the
-same ID. The catalog plugin of the app sends its requests to `/api/catalog`, and the
-catalog plugin of the backend answers them.
+A plugin that shows data usually comes as a pair: one plugin for the app and one for the
+backend, with the same ID. The app's catalog plugin sends its requests to `/api/catalog`, and
+the backend's catalog plugin answers them.
 
-In this post, there is no backend. A small client in the browser answers, and writes down
-the request that the real client would send. A real page sends the same kinds of requests,
-the number of them can be different.
+There's no backend in this post. A small client in the browser answers instead, and records
+the request the real client would send. A real portal sends the same kinds of requests,
+though the exact number may differ.
 
 ## The backend is a list of plugins too
 
-This is a backend with four plugins:
+Here's a backend with four plugins:
 
 ```ts
 import { createBackend } from '@backstage/backend-defaults';
@@ -75,34 +73,34 @@ backend.add(import('@backstage/plugin-search-backend'));
 backend.start();
 ```
 
-A backend plugin does more than answer requests:
+Backend plugins do more than answer requests:
 
-- The **catalog** reads the YAML files of all teams again and again, and keeps the
-  entities in the database. The next post is about [the catalog](../software-catalog/).
-- The **scaffolder** runs the steps of a template: it creates repositories and opens pull
+- The **catalog** keeps re-reading every team's YAML files and stores the entities in the
+  database. The next post covers [the catalog](../software-catalog/).
+- The **scaffolder** runs a template's steps: it creates repositories and opens pull
   requests.
-- The **search** builds its index on a schedule, from the catalog and from other plugins.
-- **auth** signs users in, with the login of the company.
-- The **proxy** passes requests of the app on to other tools, with a token that the
-  browser never sees.
+- **Search** rebuilds its index on a schedule, from the catalog and other plugins.
+- **auth** signs users in with your company's login.
+- The **proxy** forwards requests from the app to other tools, adding a token the browser
+  never sees.
 
-## The packages of a plugin
+## A plugin's packages
 
-A plugin is a small family of packages. The names say where each one runs:
+A plugin is a small family of packages. Each name tells you where it runs:
 
-| Package                                           | What it is                                        |
-| :------------------------------------------------ | :------------------------------------------------ |
-| `@backstage/plugin-catalog`                       | The plugin for the app                            |
-| `@backstage/plugin-catalog-backend`               | The plugin for the backend                        |
-| `@backstage/plugin-catalog-react`                 | Components and hooks for other plugins of the app |
-| `@backstage/plugin-catalog-node`                  | The same for other plugins of the backend         |
-| `@backstage/plugin-catalog-common`                | Types that the app and the backend share          |
-| `@backstage/plugin-catalog-backend-module-github` | A module: it adds something to the backend plugin |
+| Package                                           | What it is                                         |
+| :------------------------------------------------ | :------------------------------------------------- |
+| `@backstage/plugin-catalog`                       | The app plugin                                     |
+| `@backstage/plugin-catalog-backend`               | The backend plugin                                 |
+| `@backstage/plugin-catalog-react`                 | Components and hooks for other app plugins         |
+| `@backstage/plugin-catalog-node`                  | The same, for other backend plugins                |
+| `@backstage/plugin-catalog-common`                | Types shared by the app and the backend            |
+| `@backstage/plugin-catalog-backend-module-github` | A module that adds a feature to the backend plugin |
 
-A _module_ extends one plugin. This one teaches the catalog to find the YAML files of all
-repositories of a GitHub organization.
+A _module_ extends a single plugin. This one teaches the catalog to find the YAML files in
+every repository of a GitHub organization.
 
-## One config for both
+## One config file for both
 
 The app and the backend read the same file, `app-config.yaml`:
 
@@ -131,13 +129,13 @@ catalog:
       target: https://github.com/example/shop-frontend/blob/main/catalog-info.yaml
 ```
 
-- `app` and `backend` say where the two programs are, and which database the backend uses.
-- `integrations` has the tokens for the tools that the backend reads from. Secrets come
-  from the environment, and never reach the browser.
-- Every plugin has its own key. `catalog.locations` is a list of files that the catalog
-  reads.
+- `app` and `backend` set where the two programs are served, and which database the backend
+  uses.
+- `integrations` holds the tokens for the tools the backend reads from. Secrets such as
+  `${GITHUB_TOKEN}` come from environment variables and never reach the browser.
+- Each plugin has its own key. `catalog.locations` lists the files the catalog reads.
 
-## A new portal
+## Create a new portal
 
 ```sh
 npx @backstage/create-app@latest
@@ -156,18 +154,23 @@ my-portal/
 └── plugins/          Your own plugins, for the app and for the backend
 ```
 
-`yarn start` runs both programs, the app on port 3000 and the backend on port 7007. The
-new portal has a catalog with a few example entities, a template, a search and the
-documentation of TechDocs.
+`yarn start` runs both programs: the app on port 3000 and the backend on port 7007. The new
+portal comes with a catalog of example entities, a template, search, and TechDocs for
+documentation.
 
-## Things to know
+## Things to know before you start
 
-- A new project keeps its data in memory, with SQLite. A portal for a company needs
+- A new project keeps its data in an in-memory SQLite database. A production portal needs
   PostgreSQL.
-- Updates come every month. `yarn backstage-cli versions:bump` moves all packages of
-  Backstage to the newest release.
-- The app of this post is built with the new frontend system, where a plugin is installed
-  with one line and configured in the `app-config.yaml`. Older apps name every page and
-  every card of a plugin in their code.
-- The app is static files. The backend can serve them, with the `app-backend` plugin of
-  the code above, and then one container is the whole portal.
+- A new Backstage release comes out every month. `yarn backstage-cli versions:bump` updates
+  all Backstage packages to the latest release.
+- This post's app uses the new frontend system, where you install a plugin with one line and
+  configure it in `app-config.yaml`. Older apps wire up every page and card of a plugin in
+  code.
+- The app compiles to static files. The backend can serve them with the `app-backend` plugin
+  shown above, so a single container can run the whole portal.
+
+## What next
+
+Continue with [the Software Catalog](../software-catalog/), the part of Backstage everything
+else builds on.
