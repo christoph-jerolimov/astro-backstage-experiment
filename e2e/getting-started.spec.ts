@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { backstageAppsLoaded } from './helpers';
 
 // The posts of the series for people who are new to Backstage. Their apps have the real
 // plugins of Backstage, and a catalog that is read from YAML files.
@@ -944,11 +943,13 @@ test.describe('TechDocs', () => {
 
   test('the search of the reader finds a section of the documentation', async ({ page }) => {
     const app = await open(page);
-    // The popover of the results closes when the page scrolls. The apps below this one change
-    // the height of the page while they load, so the search waits for them.
-    await backstageAppsLoaded(page);
+    // The popover of the results closes when the page scrolls. The field is at the bottom of
+    // the window, so it is scrolled into view before the search, and not by `fill`.
+    const field = app.getByPlaceholder('Search docs');
+    await field.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
 
-    await app.getByPlaceholder('Search docs').fill('rollback');
+    await field.fill('rollback');
     const result = page.getByRole('option', { name: /^Rollbacks/ });
     await expect(result).toContainText('Deploy the previous tag again.');
     await result.click();
