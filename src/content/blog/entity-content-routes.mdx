@@ -39,11 +39,11 @@ shows the path:
 
 ## Who owns which part of the path
 
-| Part of the path                           | Owner                                 | Address                              |
-| :----------------------------------------- | :------------------------------------ | :----------------------------------- |
-| `/catalog/default/component/shop-frontend` | The entity page of the catalog plugin | `entityRouteRef`                     |
-| `/releases`                                | The tab `entity-content:releases`     | `releasesRouteRef` (a route ref)     |
-| `/v128`                                    | The same tab, with routes of its own  | `releaseRouteRef` (a sub-route ref)  |
+| Part of the path                           | Owner                                 | Address                             |
+| :----------------------------------------- | :------------------------------------ | :---------------------------------- |
+| `/catalog/default/component/shop-frontend` | The entity page of the catalog plugin | `entityRouteRef`                    |
+| `/releases`                                | The tab `entity-content:releases`     | `releasesRouteRef` (a route ref)    |
+| `/v128`                                    | The same tab, with routes of its own  | `releaseRouteRef` (a sub-route ref) |
 
 The [entity page](../catalog-entity-page/) is a page with the path
 `/catalog/:namespace/:kind/:name`. It uses the next part of the path to choose a tab, and the

@@ -1,6 +1,6 @@
 ---
 title: 'Routes between plugins: external routes and their bindings'
-description: A plugin links to a page of another plugin without importing it. The app connects the two, in its config or in its code.
+description: 'A plugin links to a page of another plugin without importing it. createExternalRouteRef, default targets, and the app that binds them in app.routes.bindings or in bindRoutes.'
 pubDate: 2026-12-14T10:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -15,71 +15,113 @@ import ordersSource from '../../backstage/route-bindings/ordersPlugin.tsx?raw';
 import targetsSource from '../../backstage/route-bindings/targetPlugins.tsx?raw';
 import codeSource from '../../backstage/route-bindings/bindRoutesInCode.ts?raw';
 
-The post about the [PageBlueprint](../page-blueprint/) links the pages of one plugin with
-route refs. A link to a page of another plugin needs more: a plugin should not import
-another plugin, and it does not know which plugins an app has. So it declares an **external
-route**, a link with an open end. The app binds it to a route of another plugin.
+A plugin can link to a page of another plugin without importing it. It declares an **external
+route**, and the app decides where that route leads: in `app.routes.bindings` of the config, or
+in `bindRoutes` of `createApp`. This post shows both, with a live app, default targets, `false`,
+and the errors that stop an app.
 
-This app has four plugins that don't import each other. The orders plugin has two external
-routes. The buttons choose the bindings of the config, and the app starts again with them:
+## Why external routes
+
+The [PageBlueprint](../page-blueprint/) post links the pages of one plugin with route refs. A
+link to a page of another plugin needs more. A plugin should not import another plugin, and it
+does not know which plugins an app has. So it creates an external route with
+`createExternalRouteRef` from `@backstage/frontend-plugin-api`: a link with an open end. The app
+binds that open end to a route of another plugin. For route refs and sub-route refs in general,
+see [Routes and sub-routes](../routes-and-sub-routes/).
+
+## The demo
+
+This app has four plugins that don't import each other: orders, support, help desk and
+handbook. The orders plugin has two external routes, `help` and `handbook`. Each button sets
+other bindings in the config, and the app starts again with them, as it would after a change of
+the [app-config.yaml](../app-config/) and a reload:
 
 <AppFrame>
   <RouteBindingsApp />
 </AppFrame>
 
-- **No bindings**: the page has one link. The external route for the handbook has a default
-  target, the one for the help has none, and the plugin leaves that link out.
-- **Support**: the link **Ask for help** is there, and opens the page of the support plugin.
+- **No bindings**: the page has one link. The external route `handbook` has a default target,
+  `help` has none, and the plugin leaves that link out.
+- **Support**: the link **Ask for help** appears and opens the page of the support plugin.
 - **Help desk**: the same link of the same plugin opens another page.
-- **Another path**: the config moves the page of the support plugin to `/contact`. The link
-  follows, because the binding names a route and not a path.
-- **No handbook**: `false` takes the default target away, and the link with it.
+- **Another path**: the config of the extension `page:support` moves its page to `/contact`.
+  The link follows, because a binding names a route, not a path.
+- **No handbook**: `false` removes the default target, and the link with it.
 - **A mistake**: the target is a route that no plugin has. The app does not start.
 
 ## The plugin with the external routes
+
+The orders plugin creates two external routes and lists them in `externalRoutes`. One of them
+has a `defaultTarget`. On its page, `useRouteRef` returns `undefined` for a route that is not
+bound, and the plugin then renders no link:
 
 <Code code={ordersSource} lang="tsx" themes={codeThemes} />
 
 ## The plugins with the pages
 
-A plugin makes a route available to others by giving it a name:
+A plugin makes a route available to other plugins by listing it in `routes`, with a name. Here
+all three plugins export their page as `root`:
 
 <Code code={targetsSource} lang="tsx" themes={codeThemes} />
 
-## The bindings
+## Bindings in the config
+
+Each choice of the demo is one value of `app.routes.bindings`. The keys are external routes,
+the values are routes or `false`. The step **Another path** also sets the `path` of
+`page:support` in [app.extensions](../app-extensions-config/):
 
 <Code code={bindingsSource} lang="ts" themes={codeThemes} />
 
-The component with the buttons passes the chosen bindings to the app, as the value of
+The component with the buttons passes the chosen bindings to the app as the value of
 `app.routes.bindings`:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
+In an `app-config.yaml`, the step **Support** is:
+
+```yaml
+app:
+  routes:
+    bindings:
+      orders.help: support.root
+```
+
 ## Bindings in code
 
-An app can also bind routes where it is created. The plugins are imported there anyway, and
-TypeScript checks the names of the routes:
+An app can also bind routes where it is created, in `bindRoutes` of `createApp` from
+`@backstage/frontend-defaults`. The app imports the plugins there anyway, and TypeScript checks
+the names of the routes:
 
 <Code code={codeSource} lang="ts" themes={codeThemes} />
 
 ## Things to know
 
-- The ID of a route is the ID of its plugin, a dot, and the name of the route in `routes` or
-  `externalRoutes` of the plugin: `orders.help`, `support.root`.
-- For an external route that is not bound, `useRouteRef` returns `undefined`. The plugin
-  decides what that means: no link, as here, or another text.
-- A default target is only used when the app has a route with that ID. Without the handbook
-  plugin, the route for the handbook would not be bound, and the app would still start.
-- The order is: bindings in the code, then bindings in the config, then default targets. A
-  binding of the config can't change one of the code.
-- A binding with an external route or a target that does not exist stops the app, as in the
-  last step.
-- An external route can have parameters, like every route. `bind` in the code only accepts
-  a target with the same parameters.
-- `bind` in the code also takes `false` for a route, with the same meaning as in the config.
-- The plugins of Backstage use default targets for their links to each other. The catalog
-  has `createComponent` with the default `scaffolder.root`, and `viewTechDoc` with the
-  default `techdocs.docRoot`.
+- **Route IDs**: the ID of a route is the ID of its plugin, a dot, and the name of the route in
+  `routes` or `externalRoutes`: `orders.help`, `support.root`.
+- **Unbound routes**: for an external route that is not bound, `useRouteRef` returns
+  `undefined`. The plugin decides what that means: no link, as here, or another text.
+- **Default targets**: a default target is only used when the app has a route with that ID.
+  Without the handbook plugin, `orders.handbook` would stay unbound, and the app would still
+  start.
+- **Precedence**: bindings in code come first, then bindings in the config, then default
+  targets. A binding in the config can't change a binding in code.
+- **Errors**: a binding with an external route or a target that does not exist stops the app,
+  as in the last step of the demo.
+- **Parameters**: an external route can have parameters, like every route. `bind` in code only
+  accepts a target with the same parameters.
+- **`false` in code**: `bind` also takes `false` for a route, with the same meaning as in the
+  config.
+- **Backstage plugins use this too**: the core plugins use default targets for their links to
+  each other. The catalog has `createComponent` with the default `scaffolder.root`, and
+  `viewTechDoc` with the default `techdocs.docRoot`. So in most apps these links work without
+  any binding.
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the series
+  that this post is part of.
+- [PageBlueprint](../page-blueprint/): pages, route refs and paths inside one plugin.
+- [Routes and sub-routes](../routes-and-sub-routes/): how pages and sub-pages navigate.
+- [app.extensions](../app-extensions-config/): the config that moved the support page here.
+- [How Backstage works](../how-backstage-works/): the app, the backend and plugins, for readers
+  who need the basics.

@@ -1,6 +1,6 @@
 ---
 title: 'Migrating a plugin from the old frontend system, in three steps'
-description: An old plugin runs in a new app first, then gets blueprints, then new components. One app shows the plugin at each step, and what changes for the app that installs it.
+description: 'Move a plugin from createPlugin to the new frontend system in three steps: convert it, put blueprints around the old components, then replace the components. A live app shows the plugin and its extension IDs after each step.'
 pubDate: 2026-12-16T18:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -14,26 +14,27 @@ import convertedSource from '../../backstage/migration/step1Converted.tsx?raw';
 import blueprintsSource from '../../backstage/migration/step2Blueprints.tsx?raw';
 import migratedSource from '../../backstage/first-plugin/step3.tsx?raw';
 
-Many plugins were written for the old frontend system, with `createPlugin` and components
-that an app puts into its own code. This guide takes such a plugin to the new frontend
-system. The plugin is the "On call" plugin of the guide about
-[your first plugin](../your-first-plugin/), as somebody would have written it some years
-ago.
+You have a plugin written with `createPlugin`, and you want it in an app of the new frontend
+system. This guide moves it in three small steps, and the plugin works in a new app after each
+one. You can stop after any step, and you see which extension IDs change on the way, so you
+know what the apps that install the plugin have to update.
 
-A migration does not have to be one large change. Here it is three steps, and the plugin
-works after each of them. The app below is a new app at every step:
+The plugin is the "On call" plugin of [your first plugin](../your-first-plugin/), as somebody
+would have written it some years ago. The app below is a new app, with the plugin at the step
+that you choose:
 
 <AppFrame>
   <MigrationApp />
 </AppFrame>
 
-- **1. Converted** has the old page with its own colored header, inside the new app. The
+- **1. Converted** shows the old page with its own colored header, inside the new app. The
   navigation has no item for the plugin.
-- **2. Blueprints** has the header of the app and an item in the navigation. The IDs of the
-  extensions in the panel are shorter.
+- **2. Blueprints** shows the header of the app and an item in the navigation. The extension
+  IDs in the panel are shorter.
 - **3. Migrated** looks nearly the same as step 2. The change is in the code.
-- **Start on a component, with the card** shows the card of the plugin on a page of the
-  catalog, at every step.
+
+Below the panel, choose **Start on a component, with the card** to see the card of the plugin
+on an entity page of the [catalog](../software-catalog/), at any step.
 
 ## The old plugin
 
@@ -55,8 +56,9 @@ has three places with code for it:
 <SidebarItem icon={PhoneIcon} to="on-call" text="On call" />
 ```
 
-In the new system the plugin says these things, and the app can change them with config.
-That is the migration: the knowledge moves from the app to the plugin.
+In the new system the plugin declares these things itself, and the app can change them with
+[config](../app-extensions-config/). That is the core of the migration: the knowledge moves
+from the app to the plugin.
 
 | Old                                      | New                                             |
 | :--------------------------------------- | :---------------------------------------------- |
@@ -76,13 +78,13 @@ That is the migration: the knowledge moves from the app to the plugin.
 ## Step 1: convert it
 
 `@backstage/core-compat-api` makes a plugin of the new system out of an old one. The old
-code stays as it is.
+code does not change. You only add one file.
 
 <Code code={convertedSource} lang="tsx" themes={codeThemes} />
 
 - **`convertLegacyPlugin`** takes the ID and the routes, and makes an extension of every API
   factory.
-- **The extensions need a hand.** The old plugin does not have a list of its extensions.
+- **You list the extensions.** The old plugin does not have a list of its extensions.
   Each one is converted by the function for its kind: `convertLegacyPageExtension` for a
   page, `convertLegacyEntityCardExtension` and `convertLegacyEntityContentExtension` of
   `@backstage/plugin-catalog-react/alpha` for the catalog.
@@ -93,13 +95,14 @@ code stays as it is.
 - **The page brings its header.** The converted page has no title and no icon for the
   framework, so the navigation has no item for it.
 
-This step is small, and it is enough to use the plugin in a new app today. An app can do it
-too, for a plugin of somebody else that has no support for the new system yet.
+This step is small, and it is enough to use the plugin in a new app today. An app can do the
+same for a plugin of somebody else that does not support the new system yet.
 
 ## Step 2: blueprints around the old components
 
-Now the plugin is created with `createFrontendPlugin`, and each extension with its
-blueprint. The components do not change.
+Now the plugin is created with `createFrontendPlugin`, and each extension with its blueprint:
+[PageBlueprint](../page-blueprint/), [EntityCardBlueprint](../entity-card-blueprint/) and
+[ApiBlueprint](../api-blueprint/). The components do not change.
 
 <Code code={blueprintsSource} lang="tsx" themes={codeThemes} />
 
@@ -113,16 +116,16 @@ blueprint. The components do not change.
   not used anymore. The page of the framework shows the title and the icon of the plugin,
   and the navigation gets its item from them.
 - **The IDs are the final ones:** `page:on-call`, `entity-card:on-call` and `api:on-call`.
-  They changed since step 1. An app that had the old IDs in its config has to follow.
+  They changed since step 1. An app that used the step 1 IDs in its config must update them.
 
-The official documentation has this step in the order plugin, pages, components, APIs. See
+The official guide does this step in the order plugin, pages, components, APIs. See
 [Migrating plugins](https://backstage.io/docs/frontend-system/building-plugins/migrating/).
 
 ## Step 3: the components
 
 What is left is in the components: the hooks of the old package, and the components of
-`@backstage/core-components` and Material UI. This is the result, the plugin of the first
-guide:
+`@backstage/core-components` and Material UI. This is the result, the plugin of
+[your first plugin](../your-first-plugin/):
 
 <Code code={migratedSource} lang="tsx" themes={codeThemes} />
 
@@ -139,12 +142,12 @@ The changes of this step, one by one:
 | `createRouteRef({ id: 'on-call' })`              | `createRouteRef()`                                            |
 | `createApiRef({ id: 'plugin.on-call.service' })` | `createApiRef().with({ id: 'on-call', pluginId: 'on-call' })` |
 
-The editor helps with the list. The old components and API refs are marked as deprecated,
-and the message of most of them names the replacement. The posts about
+Your editor helps with this list. The old components and API refs are marked as deprecated,
+and for most of them the message names the replacement. The posts about
 [Backstage UI](../backstage-ui-layout/) show the new components.
 
 When the last import of `@backstage/core-plugin-api`, `@backstage/core-components` and
-`@backstage/core-compat-api` is gone, they leave the `package.json` too.
+`@backstage/core-compat-api` is gone, remove these packages from the `package.json` too.
 
 ## Keep the old system working
 
@@ -163,21 +166,22 @@ new plugin is the default export of `src/alpha.tsx`:
 ```
 
 An old app keeps its import of `OnCallPage`. A new app installs
-`@internal/backstage-plugin-on-call/alpha`. Steps 1 and 2 fit to this: the old components
-are used by both entry points. After step 3 the components use the new hooks. For that
-case `compatWrapper` of `@backstage/core-compat-api` wraps an element so that the APIs of
-the new package can be used in an app of the old system.
+`@internal/backstage-plugin-on-call/alpha`. Steps 1 and 2 work well with this, because both
+entry points use the same old components. After step 3 the components use the new hooks. For
+that case, `compatWrapper` of `@backstage/core-compat-api` wraps an element so that the APIs
+of the new package can be used in an app of the old system.
 
 A plugin that is only used in new apps does not need the second entry point. Its new plugin
 becomes the default export of the package, as in the template of `yarn new`.
 
 ## Things to know
 
-- **A warning about React Router.** The console of the browser says that
-  `page:on-call` "uses implicit React Router v6 routing". The page has links that are made
-  with React Router, like `EntityRefLink`. Routing of this kind keeps working. The message
-  names `ReactRouterV6PageRouter` of `@backstage/frontend-adapter-react-router-v6` for
-  pages that should say it themselves.
+- **A warning about React Router.** The browser console says that `page:on-call` "uses
+  implicit React Router v6 routing". The page has links that are made with React Router,
+  like `EntityRefLink`. This kind of routing keeps working. The message names
+  `ReactRouterV6PageRouter` of `@backstage/frontend-adapter-react-router-v6` for pages that
+  should declare it themselves. See [routes and sub-routes](../routes-and-sub-routes/) for
+  how pages navigate in the new system.
 - **Do one plugin after the other.** A converted plugin and a migrated plugin work in the
   same app. The catalog of the app above is a plugin of the new system at all three steps.
 - **Tests move with the code.** `@backstage/frontend-test-utils` replaces
@@ -189,6 +193,11 @@ becomes the default export of the package, as in the template of `yarn new`.
 - **What apps can do afterwards.** With extensions, an app can move, turn off and replace
   the parts of the plugin. See [six ways to change a plugin](../changing-a-plugin/).
 
-This post is part of the guides for plugin developers. The posts about the single
-blueprints start with
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [Your first plugin](../your-first-plugin/): the same plugin, written for the new system
+  from the start.
+- [The extension blueprints](../extension-blueprints/): an overview of all blueprints, with
+  links to a post for each one.
+- [The app visualizer](../app-visualizer/): see every extension ID of a running app.
+- [How Backstage works](../how-backstage-works/): the basics of apps, backends and plugins.
