@@ -2342,3 +2342,183 @@ test.describe('registering a service', () => {
     await expect(field(app)).toHaveValue('');
   });
 });
+
+test.describe('the catalog graph', () => {
+  const title = 'Graph portal';
+
+  /** The portal opens on the graph page, with the first question. */
+  async function open(page: Page): Promise<Locator> {
+    const app = await openApp(page, 'catalog-graph', title);
+    await expect(boxes(app).first()).toBeVisible();
+    return app;
+  }
+
+  /** A question starts the portal again with another config of the graph page. */
+  async function ask(page: Page, question: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'Questions for the graph' })
+      .getByRole('button', { name: question })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(boxes(app).first()).toBeVisible();
+    return app;
+  }
+
+  const config = (page: Page) => page.getByLabel('app-config.yaml');
+  const graph = (app: Locator) => app.locator('svg#dependency-graph');
+  /** The boxes of the picture. Each one is an entity. */
+  const boxes = (app: Locator) => graph(app).locator('g[data-testid="node"]');
+  const box = (app: Locator, name: string) =>
+    boxes(app).filter({ has: app.page().getByText(name, { exact: true }) });
+  /** The names on the boxes, sorted. The order in the picture is the one of the layout. */
+  const names = async (app: Locator) => (await boxes(app).locator('text').allTextContents()).sort();
+  /** The names on the lines of the picture. */
+  const lines = (app: Locator) => graph(app).locator('g[data-testid="label"]');
+  const count = async (app: Locator, name: string) =>
+    (await lines(app).allTextContents()).filter((text) => text === name).length;
+
+  const shop = [
+    'Invoice worker',
+    'Orders API',
+    'Orders database',
+    'Shop',
+    'Shop API',
+    'Shop frontend',
+    'Team Backend',
+  ];
+  const payments = ['Payments', 'Payments API', 'Payments database', 'Payments service'];
+
+  test('the first question draws the parts of the shop and its owner', async ({ page }) => {
+    const app = await open(page);
+
+    await expect.poll(() => names(app)).toEqual(shop);
+    await expect.poll(() => count(app, 'hasPart / partOf')).toBe(5);
+    await expect.poll(() => count(app, 'ownerOf / ownedBy')).toBe(1);
+    await expect(lines(app)).toHaveCount(6);
+    await expect(app.getByRole('spinbutton')).toHaveValue('1');
+    await expect(config(page)).toHaveText(
+      'app:\n  extensions:\n    - page:catalog-graph:\n        config:\n          rootEntityRefs:\n            - system:default/shop\n          maxDepth: 1',
+    );
+  });
+
+  test('a question follows only the dependencies of the database', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'What breaks with the database?');
+
+    await expect.poll(() => names(app)).toEqual(['Invoice worker', 'Orders database', 'Shop API']);
+    await expect(lines(app)).toHaveText(['dependsOn / dependencyOf', 'dependsOn / dependencyOf']);
+    await expect(config(page)).toContainText(
+      'selectedRelations:\n            - dependsOn\n            - dependencyOf',
+    );
+  });
+
+  test('the orders API has a consumer in the other system', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'Who uses the orders API?');
+
+    await expect
+      .poll(() => names(app))
+      .toEqual(['Orders API', 'Payments service', 'Shop API', 'Shop frontend']);
+    await expect.poll(() => count(app, 'consumesApi / apiConsumedBy')).toBe(2);
+    await expect.poll(() => count(app, 'apiProvidedBy / providesApi')).toBe(1);
+  });
+
+  test('the ownership of a team has no people', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'What does the backend team own?');
+
+    await expect
+      .poll(() => names(app))
+      .toEqual([...shop.filter((name) => name !== 'Shop frontend'), ...payments].sort());
+    await expect(lines(app)).toHaveCount(9);
+    await expect.poll(() => count(app, 'ownerOf / ownedBy')).toBe(9);
+  });
+
+  test('a graph without limits has every entity of the catalog', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'Everything');
+
+    await expect
+      .poll(() => names(app))
+      .toEqual([...shop, ...payments, 'Team Web', 'Ada', 'Grace', 'Linus'].sort());
+    await expect(app.getByRole('spinbutton')).toHaveValue('');
+  });
+
+  test('a click on a box makes it the start, and the depth adds steps', async ({ page }) => {
+    const app = await open(page);
+
+    await box(app, 'Shop API').click();
+    await expect.poll(() => names(app)).toEqual(shop.filter((name) => name !== 'Shop frontend'));
+    await expect.poll(() => count(app, 'dependsOn / dependencyOf')).toBe(2);
+
+    await app.getByRole('spinbutton').fill('2');
+    await expect.poll(() => names(app)).toEqual([...shop, ...payments, 'Grace', 'Linus'].sort());
+  });
+
+  test('the switches draw all relations, and both directions', async ({ page }) => {
+    const app = await open(page);
+    await expect(lines(app)).toHaveCount(6);
+
+    // Without "Simplified", the picture has the relations between the parts too.
+    await app.getByText('Simplified').click();
+    await expect.poll(() => count(app, 'dependsOn / dependencyOf')).toBe(3);
+    await expect.poll(() => count(app, 'ownerOf / ownedBy')).toBe(5);
+    await expect(lines(app)).toHaveCount(15);
+    await expect.poll(() => names(app)).toEqual(shop);
+
+    // Without "Merge relations", a relation is two lines.
+    await app.getByText('Merge relations').click();
+    await expect(lines(app)).toHaveCount(30);
+    await expect.poll(() => count(app, 'hasPart')).toBe(5);
+    await expect.poll(() => count(app, 'partOf')).toBe(5);
+    await expect.poll(() => count(app, 'hasPart / partOf')).toBe(0);
+  });
+
+  test('a box opens its entity page, and the card of the page opens the graph', async ({
+    page,
+  }) => {
+    const app = await open(page);
+
+    await box(app, 'Orders API').click({ modifiers: ['Shift'] });
+    await expect(entityTitle(app)).toHaveText('Orders API');
+    await expect(app.getByRole('heading', { name: 'Relations' })).toBeVisible();
+
+    await app.getByRole('link', { name: 'View graph' }).click();
+    await expect(app.getByRole('spinbutton')).toHaveValue('1');
+    await expect
+      .poll(() => names(app))
+      .toEqual([
+        'Orders API',
+        'Payments service',
+        'Shop',
+        'Shop API',
+        'Shop frontend',
+        'Team Backend',
+      ]);
+  });
+
+  test('the wheel scrolls the post, and zooms the graph only with the Ctrl key', async ({
+    page,
+  }) => {
+    const app = await open(page);
+    await graph(app).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    const area = (await graph(app).boundingBox())!;
+    const workspace = graph(app).locator('g#workspace');
+    const zoom = await workspace.getAttribute('transform');
+    const scrollY = () => page.evaluate(() => window.scrollY);
+    const before = await scrollY();
+
+    await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(scrollY).toBeGreaterThan(before);
+    expect(await workspace.getAttribute('transform')).toBe(zoom);
+
+    const scrolled = await scrollY();
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await expect.poll(() => workspace.getAttribute('transform')).toContain('scale(');
+    expect(await workspace.getAttribute('transform')).not.toBe(zoom);
+    expect(await scrollY()).toBe(scrolled);
+  });
+});

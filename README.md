@@ -380,6 +380,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | members, and ownership with and without the groups below     |
 | `registering-a-service`     | ImportIntroApp                       | The page of the catalog import plugin with a mock code host: |
 |                             |                                      | register a file, refresh, a mistake, and a pull request      |
+| `catalog-graph`             | GraphIntroApp                        | The page of the catalog graph plugin for two systems, with   |
+|                             |                                      | five questions that are configs of the page                  |
 
 The app of `how-backstage-works` wraps the clients of its plugins with `RequestLog`
 (`src/backstage/how-it-works/requestLog.ts`). The clients answer from memory, and the log
@@ -474,6 +476,14 @@ validators of Backstage, and can read all locations again or unregister one. `fa
 is the API of the import page on top of both. A real one asks the code host and the catalog
 backend. The panel below the portal shows the state of both objects, and the browser tests read
 it.
+
+The app of `catalog-graph` has the page of `@backstage/plugin-catalog-graph`. Its catalog is the
+shop of the other posts and a second system, `src/backstage/graph-intro/catalog/payments.yaml`.
+The buttons above the portal are configs of `page:catalog-graph`: the start of the graph, its
+depth and its relations. `reachable` in `graphCatalog.ts` follows the relations in the same way as
+the page, and the tests take the expected boxes of a picture from it. The graph zooms with the
+mouse wheel, so the app passes the wheel on to the graph only together with the Ctrl key. Without
+it, the wheel scrolls the post.
 
 The catalog client of all apps is `src/backstage/catalog/BrowserCatalogClient.ts`. It is the
 `InMemoryCatalogClient` that Backstage has for tests, with one change: that client ignores

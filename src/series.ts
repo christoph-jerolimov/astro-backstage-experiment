@@ -42,6 +42,7 @@ export const sections: Section[] = [
       'user-settings',
       'teams-and-people',
       'registering-a-service',
+      'catalog-graph',
     ],
   },
   {

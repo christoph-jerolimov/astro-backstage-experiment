@@ -1,0 +1,142 @@
+---
+title: 'The catalog graph: the relations of a system as a picture'
+description: A list shows entities. A graph shows how they belong together. The catalog graph plugin draws the relations of the catalog, and a portal with two systems answers five questions with it.
+pubDate: 2026-12-17T01:30:00Z
+tags: [backstage, getting-started, catalog, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import GraphIntroApp from '../../backstage/graph-intro/GraphIntroApp.astro';
+import paymentsYaml from '../../backstage/graph-intro/catalog/payments.yaml?raw';
+
+The catalog knows more than names. It knows which team owns a service, which API the
+service provides, and which database it needs. These are **relations**.
+
+The page of an entity shows the relations of this one entity. For a question like "what
+breaks when this database is down?" you would have to open page after page. The **catalog
+graph** draws the answer as one picture.
+
+This portal has two systems: the shop, and the payments. The buttons above it are five
+questions:
+
+<AppFrame>
+  <GraphIntroApp />
+</AppFrame>
+
+## Read the picture
+
+- **A box is an entity.** The icon is its kind: a system, a component, an API, a resource,
+  a team or a person.
+- **The box with the other color is the start.** The graph begins there, and goes along
+  the relations.
+- **A line is a relation.** It has two names, like `hasPart / partOf`. Read the first name
+  from left to right: the shop _has the part_ Shop API. The second name is the same relation
+  from the other side: the Shop API is a _part of_ the shop.
+
+## The five questions
+
+Each button is a start, and a rule for how far the graph goes.
+
+**What is in the shop?** The start is the system. The graph goes one step: five parts, and
+the team that owns the system.
+
+**What breaks with the database?** The start is the database. The graph follows only
+`dependsOn` and `dependencyOf`. Two components need the database, so two services have a
+problem when it is down.
+
+**Who uses the orders API?** The start is the API. One component provides it, two consume
+it. One of the two is in the other system: the payments service reads the orders of the
+shop. A list of the shop system would not show that.
+
+**What does the backend team own?** The start is the team, the graph follows only the
+ownership. The people of the team are not in the picture, because `hasMember` is not
+selected.
+
+**Everything.** No rule. The graph goes on until it has all 15 entities, because in a
+company everything is related to everything in the end. With a real catalog, this picture is
+too big to read. That is why the page has filters.
+
+## Use the page yourself
+
+The questions only set the page up. After that, it is yours:
+
+- **Click a box**, and it is the new start. Try it with **Shop API** in the first picture.
+- **Hold Shift and click a box**, and its entity page opens.
+- **Max depth** is the number of steps from the start. Set it to 2 after the click on
+  **Shop API**: the picture gets the people of the team and the payments system.
+- **Kinds** and **Relations** take things out of the picture. Without a choice, the graph
+  has all of them.
+- **Direction** turns the picture: from left to right, or from top to bottom.
+- **Simplified** draws every entity once, on its shortest way from the start. Switch it
+  off to see all relations between the boxes. The picture has more lines then.
+- **Merge relations** draws one line for both directions. Switch it off, and
+  `hasPart / partOf` is two lines.
+
+## Where the lines come from
+
+Nobody draws this graph. It comes from the `catalog-info.yaml` files. This is the file of
+the payments system:
+
+<Code code={paymentsYaml} lang="yaml" themes={codeThemes} />
+
+A file names the other entity in one direction. The catalog adds the other direction:
+
+| Field in the file           | Relation      | The other direction |
+| :-------------------------- | :------------ | :------------------ |
+| `spec.owner`                | `ownedBy`     | `ownerOf`           |
+| `spec.system`               | `partOf`      | `hasPart`           |
+| `spec.providesApis`         | `providesApi` | `apiProvidedBy`     |
+| `spec.consumesApis`         | `consumesApi` | `apiConsumedBy`     |
+| `spec.dependsOn`            | `dependsOn`   | `dependencyOf`      |
+| `spec.memberOf` of a person | `memberOf`    | `hasMember`         |
+| `spec.parent` of a group    | `childOf`     | `parentOf`          |
+
+So a missing line in the picture is a missing line in a file. If your service uses an API
+and the graph does not show it, add the API to `consumesApis`.
+
+The post about [the Software Catalog](../software-catalog/) explains the fields of a file,
+and the post about [registering your service](../registering-a-service/) shows how a file
+gets into the catalog.
+
+## The card on an entity page
+
+You don't have to start at the graph page. Open **Catalog**, and then an entity, for
+example **Orders API**. Its page has the card **Relations**: the graph with one step
+around this entity.
+
+**View graph** on the card opens the graph page with this entity as the start. This is the
+usual way to the graph: from the thing that you look at.
+
+## Things to know
+
+- **The address is the question.** The graph page writes the start and all filters into
+  the address of the browser. Copy the address, and a colleague sees the same picture.
+- **A graph needs a start.** The graph page without a start is empty. Come from an entity
+  page, or from a link that somebody sent.
+- **Zoom with the wheel or with two fingers.** Drag the picture to move it. In this post,
+  the wheel scrolls the post: hold Ctrl for the zoom.
+- **Big pictures are slow to read.** A depth of 1 or 2 and one or two relations answer most
+  questions. Start small, and add.
+- **The graph shows the catalog, not the network.** It knows what the files say. A service
+  that calls another one without a `dependsOn` or `consumesApis` has no line.
+- **The administrators can set it up.** The config above the portal is what they write into
+  the [`app-config.yaml`](../app-config/): the start, the depth and the relations of the
+  graph page.
+
+## What is real in this post
+
+The app has the real catalog plugin, the real org plugin and the real catalog graph plugin.
+The entities are read from YAML files in the browser, and the relations are added as the
+catalog backend adds them. The buttons above the portal start the app again with another
+config of the graph page.
+
+Two things are different from a portal of a company. The app keeps its address in memory,
+so there is no address to copy. And the wheel reaches the graph only together with the Ctrl
+key, because a post has to scroll.
+
+## The series
+
+This post belongs to the series for people who are new to Backstage. It starts with
+[What is Backstage?](../what-is-backstage/).
