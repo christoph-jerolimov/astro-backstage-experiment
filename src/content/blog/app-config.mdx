@@ -1,22 +1,22 @@
 ---
-title: 'The app-config.yaml: a portal that is configured, not programmed'
-description: One YAML file sets the title, the database, the sources of the catalog and the extensions of the app. More files and variables change it for production.
+title: 'app-config.yaml: configure your portal instead of programming it'
+description: One YAML file sets a Backstage portal's title, database, catalog sources and app extensions. Learn how extra files and environment variables adapt it for production.
 pubDate: 2026-12-17T05:00:00Z
-tags: [backstage, getting-started, app, users]
+tags: [backstage, getting-started, users]
 ---
 
 import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import ConfigIntroApp from '../../backstage/config-intro/ConfigIntroApp.astro';
 
-Nearly every post of this series had a few lines of YAML: the sources of the catalog, a
-sign-in resolver, the switch for the permissions. All of them are in one file, the
-`app-config.yaml` at the root of a Backstage project. It is the place where a portal
-becomes the portal of one company, without a change in the code.
+Almost every post in this series had a few lines of YAML: the catalog's sources, a sign-in
+resolver, the permissions switch. They all live in one file, `app-config.yaml`, at the root
+of a Backstage project. It is where a generic portal becomes your company's portal, without
+changing any code.
 
-This post is about the file as a whole: what is in it, how more files and the environment
-change it, and who gets to see which value.
+This post covers the file as a whole: what goes in it, how extra files and environment
+variables change it, and which values end up visible to whom.
 
-The editor has the config of a small portal. **Start the portal** does what a start of the
+The editor holds the config of a small portal. **Start the portal** does what starting the
 backend does: it reads the files, and everything below the button is the result.
 
 <AppFrame>
@@ -24,7 +24,7 @@ backend does: it reads the files, and everything below the button is the result.
 </AppFrame>
 
 - Change `organization.name` and start the portal. The catalog has a new headline.
-- The repository has one more file. Add it to `catalog.locations`, and the catalog has a
+- The repository has one more file. Add it to `catalog.locations`, and the catalog gets a
   third component:
 
   ```yaml
@@ -32,74 +32,75 @@ backend does: it reads the files, and everything below the button is the result.
     target: ./catalog/invoice-worker.yaml
   ```
 
-- Remove the two lines with `rules` below the location of `org.yaml`. The catalog reads
-  the file, and takes nothing from it: no rule allows users and groups any more. The
-  owners of the components are now links to nothing.
-- `app.extensions` turns the filter for tags off. Add a line for the lifecycle below it,
-  and the catalog has one filter less:
+- Remove the two `rules` lines below the `org.yaml` location. The catalog still reads the
+  file but takes nothing from it, because no rule allows users and groups anymore. The
+  components' owners now link to nothing.
+- `app.extensions` turns off the tag filter. Add a line for the lifecycle filter below it,
+  and the catalog has one filter fewer:
 
   ```yaml
   - catalog-filter:catalog/lifecycle: false
   ```
 
 - Select **Start with app-config.production.yaml too** and start. The second file wins
-  where it has a value: the title, the addresses, the database. Everything else is from
-  the first file.
-- The start has a note now: the password of the database has no value. Open
-  **Environment**, add a line `POSTGRES_PASSWORD=something` and start again.
+  wherever it has a value: the title, the addresses, the database. Everything else comes
+  from the first file.
+- The start now shows a note: the database password has no value. Open **Environment**,
+  add the line `POSTGRES_PASSWORD=something` and start again.
 - Compare the two boxes below the portal. The token and the password are not in the first
   one, and never will be.
 
-## What is in the file
+## What goes in the file
 
-Every plugin reads its own part of the config. These are the keys that most portals have:
+Each plugin reads its own section of the config. These are the keys most portals have:
 
-| Key                  | What it sets                                       | More about it                                  |
-| :------------------- | :------------------------------------------------- | :--------------------------------------------- |
-| `app.title`          | The name of the portal, in the tab of the browser  |                                                |
-| `app.baseUrl`        | The address of the portal                          |                                                |
-| `organization.name`  | The name of the company, in headlines              |                                                |
-| `backend.baseUrl`    | The address of the backend                         | [How Backstage works](../how-backstage-works/) |
-| `backend.database`   | Where the backend keeps its data                   |                                                |
-| `integrations`       | Hosts like GitHub and GitLab, and the tokens       |                                                |
-| `catalog.locations`  | The files that the catalog reads                   | [The Software Catalog](../software-catalog/)   |
-| `catalog.rules`      | The kinds of entities that the catalog takes       |                                                |
-| `auth.providers`     | The login of the company, and the sign-in resolver | [Sign-in](../sign-in-and-identity/)            |
-| `permission.enabled` | Whether the policy is asked                        | [Permissions](../permissions-for-users/)       |
-| `techdocs`           | Where the documentation is built and stored        | [TechDocs](../techdocs/)                       |
-| `app.extensions`     | The pages, cards and tabs of the app               | [app.extensions](../app-extensions-config/)    |
-| `app.packages`       | Which installed plugins the app loads              |                                                |
+| Key                  | What it sets                                   | More about it                                  |
+| :------------------- | :--------------------------------------------- | :--------------------------------------------- |
+| `app.title`          | The portal's name, shown in the browser tab    |                                                |
+| `app.baseUrl`        | The portal's address                           |                                                |
+| `organization.name`  | The company name, shown in headlines           |                                                |
+| `backend.baseUrl`    | The backend's address                          | [How Backstage works](../how-backstage-works/) |
+| `backend.database`   | Where the backend stores its data              |                                                |
+| `integrations`       | Hosts like GitHub and GitLab, and their tokens |                                                |
+| `catalog.locations`  | The files the catalog reads                    | [The Software Catalog](../software-catalog/)   |
+| `catalog.rules`      | The kinds of entities the catalog accepts      |                                                |
+| `auth.providers`     | The company login, and the sign-in resolver    | [Sign-in](../sign-in-and-identity/)            |
+| `permission.enabled` | Whether the permission policy is asked         | [Permissions](../permissions-for-users/)       |
+| `techdocs`           | Where documentation is built and stored        | [TechDocs](../techdocs/)                       |
+| `app.extensions`     | The app's pages, cards and tabs                | [app.extensions](../app-extensions-config/)    |
+| `app.packages`       | Which installed plugins the app loads          |                                                |
 
-The last two are the reason for the title of this post. With `app.packages: all`, the app
-loads every plugin that is installed in the project. A new plugin is one command, and
-`app.extensions` turns its parts on and off, orders them and configures them. For many
-portals the code of the app is a file of a few lines that nobody changes.
+The last two explain this post's title. Backstage has two halves: the **app**, which runs in
+the browser, and the **backend**, which runs on a server. Both are built from **plugins**,
+and every page, card or tab a plugin adds to the app is an **extension**. With
+`app.packages: all`, the app loads every plugin installed in the project. Adding a plugin
+is one command, and `app.extensions` turns its parts on and off, orders them and configures
+them. In many portals, the app's code is a few lines that nobody touches.
 
-## More than one file
+## Combine several files
 
-Without an option, the backend reads `app-config.yaml`, and `app-config.local.yaml` when
-it exists. The local file is not in the repository: it is the place for the values of one
-developer.
+By default, the backend reads `app-config.yaml`, plus `app-config.local.yaml` if it exists.
+The local file isn't committed to the repository: it holds one developer's personal values.
 
-With the option `--config`, the backend reads exactly the files that the options name, in
-their order. This is the usual start in production:
+With `--config`, the backend reads exactly the files you name, in that order. This is the
+usual way to start in production:
 
 ```sh
 node packages/backend --config app-config.yaml --config app-config.production.yaml
 ```
 
-A later file wins over an earlier one, with one rule that is worth knowing:
+A later file overrides an earlier one, with one rule worth knowing:
 
-- **Objects are merged.** `app.title` of the second file replaces the title, and
-  `app.extensions` of the first file stays.
-- **Lists are replaced.** A second file with `catalog.locations` has the only locations.
-  The same is true for `app.extensions`: a list in the production file does not add to the
-  list of the first file, it takes its place.
+- **Objects are merged.** The second file's `app.title` replaces the title, and the first
+  file's `app.extensions` stays.
+- **Lists are replaced.** If the second file has `catalog.locations`, those are the only
+  locations. The same goes for `app.extensions`: a list in the production file doesn't add
+  to the first file's list, it replaces it.
 
-## Values from the environment
+## Read values from the environment
 
-A token does not belong into a file of a repository. The file has the name of a variable,
-and the environment of the backend has the value:
+Tokens don't belong in a file in your repository. Instead, the file names a variable, and
+the backend's environment provides the value:
 
 ```yaml
 integrations:
@@ -108,83 +109,81 @@ integrations:
       token: ${GITHUB_TOKEN}
 ```
 
-| Form                    | The value                                                   |
-| :---------------------- | :---------------------------------------------------------- |
-| `${NAME}`               | The variable, also in the middle of a text                  |
-| `${NAME:-fallback}`     | The variable, or the fallback when it is not set            |
-| `$${NAME}`              | The text `${NAME}`, for a value that needs these characters |
-| `$env: NAME`            | The variable, as the whole value of a key                   |
-| `$file: ./key.pem`      | The text of a file, like a private key                      |
-| `$include: ./more.yaml` | The content of another YAML or JSON file, as an object      |
+| Syntax                  | The value                                               |
+| :---------------------- | :------------------------------------------------------ |
+| `${NAME}`               | The variable, also in the middle of a string            |
+| `${NAME:-fallback}`     | The variable, or the fallback if it isn't set           |
+| `$${NAME}`              | The literal text `${NAME}`, for values that need it     |
+| `$env: NAME`            | The variable, as a key's entire value                   |
+| `$file: ./key.pem`      | The contents of a file, like a private key              |
+| `$include: ./more.yaml` | The contents of another YAML or JSON file, as an object |
 
-A variable that is not set is no error for the loader: the key is left out, as if nobody
-had written it. The plugin that needs the key then complains, or runs without it. The note
-in the editor is from this blog. A real backend says nothing at this point.
+An unset variable isn't an error for the config loader: the key is simply left out, as if
+nobody had written it. The plugin that needs the key then complains, or runs without it.
+The note in the editor comes from this blog; a real backend says nothing at this point.
 
-A single value can also come from a variable alone, without a line in a file:
-`APP_CONFIG_app_title='"Portal"'` sets `app.title`. The value is JSON, so a text has
+You can also set a single value with a variable alone, without touching a file:
+`APP_CONFIG_app_title='"Portal"'` sets `app.title`. The value is JSON, so strings need
 quotes.
 
-## Who sees which value
+## Control who sees which value
 
-The app runs in the browser, and everything it gets is public for everybody who can open
-the portal. So the app does not get the config. It gets a part of it.
+The app runs in the browser, so anything it receives is visible to everyone who can open
+the portal. That's why the app doesn't get the whole config, only part of it.
 
-Every package of Backstage has a schema for its keys, and the schema gives every key one
-of three visibilities:
+Every Backstage package has a schema for its config keys, and the schema assigns each key
+one of three visibilities:
 
 | Visibility | Who gets the value              | Example                        |
 | :--------- | :------------------------------ | :----------------------------- |
-| `frontend` | The app, and the backend        | `app.title`, `backend.baseUrl` |
+| `frontend` | The app and the backend         | `app.title`, `backend.baseUrl` |
 | `backend`  | Only the backend                | `catalog.locations`            |
 | `secret`   | Only the backend, never printed | `integrations.github[].token`  |
 
-A key without a visibility is for the backend only. That is the safe side, and it is a
-common surprise: a key that somebody invents for a plugin of the own company does not
-arrive in the browser until a schema says so.
+A key without a visibility is backend-only. That is the safe default, and a common
+surprise: a key you invent for your company's own plugin won't reach the browser until a
+schema says so.
 
-Three commands of the Backstage CLI show what a config is made of:
+Three Backstage CLI commands show what your config is made of:
 
 ```sh
-yarn backstage-cli config:print             # all files and variables as one config
-yarn backstage-cli config:print --frontend  # the part that the app gets
-yarn backstage-cli config:check             # compares the config with the schemas
+yarn backstage-cli config:print             # all files and variables merged into one config
+yarn backstage-cli config:print --frontend  # the part the app receives
+yarn backstage-cli config:check             # validates the config against the schemas
 ```
 
 ## Things to know
 
-- **A change of the config is for the next start.** Some plugins take a change of a file
-  while the backend runs. Do not count on it.
-- **One build for all environments.** The backend that serves the app puts the current
-  config into the page. The same container runs for testing and for production, with other
+- **Config changes take effect on the next start.** Some plugins pick up file changes while
+  the backend runs, but don't count on it.
+- **One build for all environments.** The backend that serves the app injects the current
+  config into the page. The same container runs in testing and production, with different
   files or variables.
-- **YAML cares about spaces.** Two spaces more or less move a key to another parent. The
-  editor above refuses a file that is not YAML, and takes one whose keys are at the wrong
-  place: the keys are then just not where a plugin looks for them. `config:check` finds
-  many of these.
-- **The default rules of the catalog are short.** Without `catalog.rules`, a location
-  gives components, APIs and locations. Users, groups and templates need a rule, for all
-  locations or for one.
-- **The examples of the documentation are the best start.** Every plugin documents its
-  keys, and `yarn backstage-cli config:docs` opens a page with the schema of all installed
-  packages.
+- **YAML is whitespace-sensitive.** Two spaces more or less move a key to a different
+  parent. The editor above rejects a file that isn't valid YAML, but accepts one with keys
+  in the wrong place: those keys just aren't where a plugin looks for them.
+  `config:check` catches many of these mistakes.
+- **The catalog's default rules are narrow.** Without `catalog.rules`, a location only
+  provides components, APIs and locations. Users, groups and templates need a rule, either
+  for all locations or for one.
+- **Start from the documented examples.** Every plugin documents its keys, and
+  `yarn backstage-cli config:docs` opens a page with the schema of all installed packages.
 
 ## What is real in this post
 
-- The rules are the ones of the config loader of Backstage: the order of the files, the
-  merge of objects and lists, and the forms `${NAME}`, `${NAME:-fallback}` and `$${NAME}`.
-  The editor does not have `$env`, `$file`, `$include` and the `APP_CONFIG_` variables.
-- The visibilities are the ones of the real schemas for the keys of the example. A key
-  that you invent is for the backend, as in a real project.
-- There is no backend. A function reads the files of the locations, and takes the kinds
-  that the rules allow. A real catalog also reads from GitHub and other hosts, and on a
-  schedule.
-- The portal in the page takes the title, the organization and `app.extensions` from the
-  config. Its addresses are the ones of this page, whatever the file says.
+- The merge rules are those of Backstage's config loader: the file order, how objects and
+  lists merge, and the `${NAME}`, `${NAME:-fallback}` and `$${NAME}` forms. The editor
+  doesn't support `$env`, `$file`, `$include` or `APP_CONFIG_` variables.
+- The visibilities match the real schemas for the keys in the example. A key you invent is
+  backend-only, as in a real project.
+- There is no backend. A function reads the location files and keeps the kinds the rules
+  allow. A real catalog also reads from GitHub and other hosts, on a schedule.
+- The embedded portal takes its title, organization and `app.extensions` from the config.
+  Its addresses are those of this page, whatever the file says.
 
-## The series
+## What next
 
-This post belongs to the series for people who are new to Backstage. It starts with
-[What is Backstage?](../what-is-backstage/). The next post is about
-[feature flags](../feature-flags/). The entries of `app.extensions` have a post of their own:
-[app.extensions, in depth](../app-extensions-config/).
+This post is part of the series for people new to Backstage, which starts with
+[What is Backstage?](../what-is-backstage/). The next post covers
+[feature flags](../feature-flags/). The entries of `app.extensions` have a post of their
+own: [app.extensions in depth](../app-extensions-config/).

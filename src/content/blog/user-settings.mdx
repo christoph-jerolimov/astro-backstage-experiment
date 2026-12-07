@@ -1,19 +1,19 @@
 ---
 title: 'User settings: your theme, your language, your accounts'
-description: The settings page of Backstage has the profile of the person, the theme and the language of the portal, and the accounts that plugins may use. Most of it is stored in the browser.
+description: The Backstage settings page shows your profile, lets you pick a theme and language, and manages the accounts plugins use for you. Learn what it offers and where it stores each setting.
 pubDate: 2026-12-17T03:00:00Z
-tags: [backstage, getting-started, users]
+tags: [backstage, getting-started, user-settings, users]
 ---
 
 import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import SettingsIntroApp from '../../backstage/settings-intro/SettingsIntroApp.astro';
 
-A portal is the same for everybody in the company. Some things are still yours: a dark
-theme, your language, the account at GitHub that a plugin may use in your name. They are
-on one page, **Settings**. It is usually the last entry of the navigation, with your
-picture next to it.
+A portal is the same for everyone in the company, but some things are personal: a dark
+theme, your language, the GitHub account a plugin may use on your behalf. They are all on
+one page, **Settings**, usually the last item in the navigation, next to your picture. This
+post walks through the page and explains where each setting is stored.
 
-This portal has the settings page of Backstage, and you are signed in as Grace:
+This portal has the Backstage settings page, and you are signed in as Grace:
 
 <AppFrame>
   <SettingsIntroApp />
@@ -21,108 +21,104 @@ This portal has the settings page of Backstage, and you are signed in as Grace:
 
 Things to try:
 
-- Choose the theme **Dark**. The portal changes, and this blog with it: the two share
-  the setting. **Auto** follows the setting of your computer.
-- Choose the language **Deutsch**. The cards of the page are German now. Other parts of
-  the portal stay English, because this portal has a translation for the settings only.
-- Click **Team Backend** in the card **Backstage Identity**. It is a link to the team in
-  the catalog.
-- Open the tab **Authentication Providers** and press **Sign in** next to GitHub. In a
-  real portal a window of GitHub opens here. In this one, the account is connected at
-  once.
-- Open the menu with the three dots in the card **Profile** and choose **Sign Out**.
+- Choose the **Dark** theme. The portal changes, and so does this blog: the two share the
+  setting. **Auto** follows your operating system's setting.
+- Choose the language **Deutsch**. The cards on the page are now in German. Other parts of
+  the portal stay in English, because this portal only has a translation for the settings.
+- Click **Team Backend** in the **Backstage Identity** card. It links to the team in the
+  catalog.
+- Open the **Authentication Providers** tab and press **Sign in** next to GitHub. In a real
+  portal, a GitHub window opens here. In this one, the account is connected immediately.
+- Open the three-dot menu in the **Profile** card and choose **Sign Out**.
 - The panel below the portal shows what your browser stored. Press **Open the portal in
-  another browser**: the theme is gone, the language is English again, and you are still
+  another browser**: the theme is gone, the language is back to English, and you are still
   Grace.
 
-## The tab General
+## The General tab
 
-**Profile** shows who the portal thinks you are: a name, an e-mail address and a picture.
-You can't change them here. They come from the login of the company, at the moment when
-you signed in. A wrong name is a case for the people who run that login.
+**Profile** shows who the portal thinks you are: a name, an email address and a picture.
+You can't change them here. They come from your company's login, as of when you signed in.
+If your name is wrong, contact the people who run that login.
 
-**Backstage Identity** shows two things that are easy to mix up:
+**Backstage Identity** shows two things that are easy to confuse:
 
-| Line               | What it is                                              | In this portal      |
-| :----------------- | :------------------------------------------------------ | :------------------ |
-| User Entity        | Your user in the catalog                                | Grace               |
-| Ownership Entities | You and your teams: what "owned by me" in a filter uses | Grace, Team Backend |
+| Field              | What it is                                                   | In this portal      |
+| :----------------- | :----------------------------------------------------------- | :------------------ |
+| User Entity        | Your user record in the catalog                              | Grace               |
+| Ownership Entities | You and your teams: what an "owned by me" filter is based on | Grace, Team Backend |
 
-If a filter **Owned** of the catalog shows nothing, look here first. A person who is not
-a member of a team in the catalog owns only what has their own name on it. The post about
+If the catalog's **Owned** filter shows nothing, check here first. A person who isn't a
+member of any team in the catalog only owns what is assigned to them by name. The post about
 [sign-in and identity](../sign-in-and-identity/) explains how the portal finds your user.
 
-**Appearance** has the settings for the look of the portal:
+**Appearance** controls how the portal looks:
 
-- **Theme**: light, dark, or the one of your computer. A company can add themes of its
-  own, they are in the same list.
-- **Language**: this line is only there if the portal has more than one language.
-- **Pin Sidebar**: keeps the sidebar of Backstage open. This small portal has a row of
-  links in place of a sidebar, so the switch does nothing here.
+- **Theme**: light, dark, or your operating system's setting. A company can add its own
+  themes to the same list.
+- **Language**: this row only appears if the portal has more than one language.
+- **Pin Sidebar**: keeps the Backstage sidebar expanded. This small portal has a row of
+  links instead of a sidebar, so the switch does nothing here.
 
-## The tab Authentication Providers
+## The Authentication Providers tab
 
-There are two kinds of sign-in, and this tab is about the second one.
+There are two kinds of sign-in, and this tab is about the second:
 
-1. You sign in **to the portal**. After that the portal knows who you are.
-2. A plugin needs to **act for you at another service**. A plugin that lists your pull
-   requests has to ask GitHub, and GitHub wants to know who asks.
+1. You sign in **to the portal**. Afterwards, the portal knows who you are.
+2. A plugin needs to **act on your behalf in another service**. A plugin that lists your
+   pull requests has to ask GitHub, and GitHub wants to know who is asking.
 
-For the second kind, the portal opens a window of the service and you allow the access.
-Most of the time a plugin starts this when it needs it. The tab shows the result: for
-which services the portal has access now, and with which account. The account at the
-service can have another name than your user of the portal, as here: Grace is `grace-h`
-at GitHub.
+For the second kind, the portal opens the service's login window and you grant access.
+Usually a plugin triggers this when it needs it. The tab shows the result: which services
+the portal can currently access, and with which account. Your account name at the service
+can differ from your portal user, as here: Grace is `grace-h` on GitHub.
 
-**Sign out** in this tab ends the access to this one service. It does not sign you out
-of the portal. The tab lists only the services that the administrators of the portal
-have set up.
+**Sign out** in this tab revokes access to that one service. It doesn't sign you out of the
+portal. The tab only lists services the portal's administrators have set up.
 
-## The tab Feature Flags
+## The Feature Flags tab
 
-A flag turns on a feature that is not ready for everybody. This portal has two of them.
-The post about [feature flags](../feature-flags/) shows what they do.
+A feature flag turns on a feature that isn't ready for everyone. This portal has two. The
+post about [feature flags](../feature-flags/) shows what they do.
 
-## Where the settings are stored
+## Where settings are stored
 
-Most settings are not part of your account. They are in the storage of the browser:
+Most settings aren't part of your account. They live in your browser's storage:
 
-| Setting              | Where it is                       |
+| Setting              | Where it is stored                |
 | :------------------- | :-------------------------------- |
 | Theme                | The browser, under `theme`        |
 | Language             | The browser, under `language`     |
 | Feature flags        | The browser, under `featureFlags` |
 | Stars in the catalog | The browser, or your account      |
-| Connected accounts   | The session with the service      |
-| Profile and identity | The login of the company          |
+| Connected accounts   | Your session with the service     |
+| Profile and identity | Your company's login              |
 
 That has consequences:
 
 - **A new laptop starts without your settings.** So does another browser on the same
-  laptop, and a private window.
-- **"Clear site data" removes them.** The portal looks like on the first day after that.
-- **Nobody else sees them.** A flag that you turn on is on for you, in this browser.
+  laptop, or a private window.
+- **"Clear site data" removes them.** The portal then looks as it did on day one.
+- **Nobody else sees them.** A flag you turn on is on only for you, in this browser.
 
-The stars are the exception with two answers. A company can install a backend for user
-settings. Then the data that plugins store for you, like the stars of the catalog, is
-saved with your account and follows you to the next browser. Theme, language and feature
-flags stay in the browser also then.
+Stars are the exception with two possible answers. A company can install the user settings
+backend. Then the data plugins store for you, like your catalog stars, is saved with your
+account and follows you to other browsers. Theme, language and feature flags still stay in
+the browser.
 
 ## Things to know
 
-- **Sign Out ends the session of the portal.** The portal shows its sign-in page again.
-  Your settings stay in the browser, for the next sign-in.
-- **The picture comes from the login.** A person without a picture there gets a
-  placeholder.
-- **A guest has a profile too.** A portal without a sign-in shows the name **Guest**. All
-  people share this one identity, and "owned by me" means nothing.
-- **A language needs translations.** The switch changes the texts that somebody has
+- **Sign Out ends your portal session.** The portal shows its sign-in page again. Your
+  settings stay in the browser for the next sign-in.
+- **Your picture comes from the login.** Without one there, you get a placeholder.
+- **Guests have a profile too.** A portal without sign-in shows the name **Guest**.
+  Everyone shares this one identity, so "owned by me" means nothing.
+- **Languages need translations.** Switching language changes the texts that someone has
   translated. A plugin without a translation for your language stays as it is.
-- **The address of the page is `/settings`.** It works in every Backstage portal that has
-  the plugin, also when the navigation hides the entry.
+- **The page is at `/settings`.** That address works in every Backstage portal that has the
+  plugin, even if the navigation hides the item.
 
-## The series
+## What next
 
-This post belongs to the series for people who are new to Backstage. It starts with
+This post is part of the series for people new to Backstage, which starts with
 [What is Backstage?](../what-is-backstage/). The next post is about
 [teams and people](../teams-and-people/): who is in a team, and what it owns.

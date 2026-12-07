@@ -1,6 +1,6 @@
 ---
-title: 'NavContentBlueprint: your own navigation'
-description: A navigation component that places two pages by hand and takes all others as they come.
+title: 'NavContentBlueprint: a custom navigation that keeps up with new plugins'
+description: Replace the app navigation with NavContentBlueprint, place specific pages by hand with take, and render every other page, including future ones, with rest.
 pubDate: 2026-12-05T16:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -13,8 +13,8 @@ import moduleSource from '../../backstage/nav-content/portalNavModule.tsx?raw';
 import pluginsSource from '../../backstage/nav-content/portalPlugins.tsx?raw';
 
 A Backstage app builds its navigation from its pages: every page with a route ref and an icon
-gets an item. The default is a sidebar with all items in the order of the plugins. An app that
-wants more control replaces the content of the navigation with `NavContentBlueprint` from
+gets an item. By default, that's a sidebar listing all items in extension order. For more
+control, an app replaces the navigation content with `NavContentBlueprint` from
 `@backstage/plugin-app-react`.
 
 This app has five plugins with one page each:
@@ -23,40 +23,41 @@ This app has five plugins with one page each:
   <NavContentApp />
 </AppFrame>
 
-The home page is on the left and the settings page on the right, both only with their icon.
-The pages between them are sorted by their title.
+The home page sits on the left and the settings page on the right, both shown as icons only.
+The pages between them are sorted by title.
 
-## Take and rest
+## Place items with take and rest
 
-The component of the blueprint gets the items as `navItems`, a collection with two methods.
-`take` removes an item with the ID of its page extension from the collection and returns it.
-`rest` returns all items that were not taken:
+The blueprint's component receives the items as `navItems`, a collection with two key
+methods. `take` removes the item for a given page extension ID from the collection and
+returns it. `rest` returns every item that hasn't been taken:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-An item has the `href`, the `title` and the `icon` of its page, and the `node` of the page
-extension in the app. `withComponent` is a shortcut for collections that are rendered with a
-single component: its `take` and `rest` return elements instead of items.
+Each item has its page's `href`, `title`, `icon` and `routeRef`, plus the `node` of the page
+extension in the app tree. `withComponent` is a shortcut for collections rendered with a
+single component: its `take` and `rest` return elements instead of items, and `rest` can sort
+by title.
 
-The navigation knows two pages by name. All other pages still get an item, also the pages of
-plugins that are installed later. That is the idea of `rest`: a navigation with a fixed list
-of links would have to change with every new plugin.
+This navigation only knows two pages by ID. Every other page still gets an item, including
+pages from plugins installed later. That's the point of `rest`: a navigation with a
+hard-coded list of links would need an update for every new plugin.
 
 ## The plugins
 
-The plugins are in an order that no navigation would choose. It doesn't matter:
+The plugins are registered in an order no navigation would choose. It doesn't matter:
 
 <Code code={pluginsSource} lang="tsx" themes={codeThemes} />
 
 ## Things to know
 
-- The blueprint can only be used for the `app` plugin, in a module, and an app has only one
+- The blueprint can only be used in a module for the `app` plugin, and an app has only one
   navigation.
-- `take` returns `undefined` for a page that is not installed or turned off.
-- The component decides how the items look, but not where the navigation is. That is the job
-  of the layout of the app. The apps in this blog have a layout with the navigation in the
-  header, and a module that uses this blueprint for a row of links. The module of this post
-  replaces it.
+- `take` returns `undefined` for a page that isn't installed or is disabled
+  (`withComponent(...).take` returns `null`).
+- The component controls how the items look, not where the navigation sits. That's the job of
+  the app layout. The apps on this blog use a layout with the navigation in the header and a
+  module that uses this blueprint to render a row of links. This post's module replaces it.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

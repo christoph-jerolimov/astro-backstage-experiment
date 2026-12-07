@@ -1,6 +1,6 @@
 ---
-title: 'AnalyticsImplementationBlueprint: where the events go'
-description: A plugin that tracks events, and an analytics implementation that shows what it receives.
+title: 'AnalyticsImplementationBlueprint: send analytics events where you want'
+description: Track events in a plugin with useAnalytics, and route every event in the app to your analytics tool with an implementation created by AnalyticsImplementationBlueprint.
 pubDate: 2026-12-05T12:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,48 +12,48 @@ import AnalyticsApp from '../../backstage/analytics/AnalyticsApp.astro';
 import shopSource from '../../backstage/analytics/shopPlugin.tsx?raw';
 import eventLogSource from '../../backstage/analytics/eventLogPlugin.tsx?raw';
 
-Backstage has an analytics API. The framework and the plugins report what users do, as events
-with an action and a subject: `navigate` to a path, `click` on a link. Where these events go
-is up to the app. Without an analytics implementation they go nowhere, with
-`AnalyticsImplementationBlueprint` from `@backstage/plugin-app-react` they go to a tool of
+Backstage has an analytics API. The framework and plugins report what users do as events,
+each with an action and a subject: `navigate` to a path, `click` on a link. Where those events
+go is up to the app. Without an analytics implementation they go nowhere; with
+`AnalyticsImplementationBlueprint` from `@backstage/plugin-app-react` they go to the tool of
 your choice.
 
-The implementation of this app doesn't send the events anywhere, it shows them. Buy a drink,
-and open the events page:
+This app's implementation doesn't send events anywhere; it lists them. Buy a drink, then open
+the **Events** page:
 
 <AppFrame>
   <AnalyticsApp />
 </AppFrame>
 
-The list has more events than the two buttons could cause. The app tracks the navigation
-between pages, and the links of Backstage UI track their clicks.
+The list has more events than the two buttons could cause. The app tracks navigation between
+pages, and Backstage UI links track their own clicks.
 
-## Tracking an event
+## Track an event in a plugin
 
-A plugin tracks events with the `useAnalytics` hook:
+A plugin tracks events with the `useAnalytics` hook from `@backstage/frontend-plugin-api`:
 
 <Code code={shopSource} lang="tsx" themes={codeThemes} />
 
-The plugin only names the action, the subject and a value. The context of the event is added
-by the framework: the IDs of the plugin and the extension the component is rendered in, and
-the attributes of all `AnalyticsContext` components around it.
+The plugin only supplies the action, the subject and an optional value. The framework adds
+the context: the IDs of the plugin and extension the component renders in, plus the attributes
+of every enclosing `AnalyticsContext`.
 
-## Receiving the events
+## Receive the events
 
 An implementation is an object with a `captureEvent` method. The blueprint takes a factory
-for it, with dependencies on utility APIs:
+for it, which can depend on utility APIs:
 
 <Code code={eventLogSource} lang="tsx" themes={codeThemes} />
 
-A real implementation maps the events to the API of an analytics service in `captureEvent`,
-and typically depends on the config API and the identity API.
+A real implementation maps each event to an analytics service's API in `captureEvent`, and
+typically depends on the config API and the identity API.
 
 ## Things to know
 
-- An app can have several implementations, every event is sent to all of them.
-- An error in `captureEvent` is ignored. Analytics should never break the app.
-- The blueprint is not limited to the `app` plugin. The implementation of this post is part
-  of a regular plugin, together with the page that shows its events.
+- An app can have several implementations; every event goes to all of them.
+- Errors thrown in `captureEvent` are swallowed, so analytics can't break the app.
+- Unlike most app-level blueprints, this one isn't restricted to the `app` plugin. Here the
+  implementation lives in a regular plugin, alongside the page that shows its events.
 
-This post is part of a series about
+This post is part of a series on
 [the extension blueprints of the new frontend system](../extension-blueprints/).

@@ -1,6 +1,6 @@
 ---
-title: 'app/layout: where the navigation and the content go'
-description: The third extension of the app skeleton arranges two elements. An override moves the navigation to the bottom of the app.
+title: 'app/layout: decide where the navigation and content go'
+description: The third extension of the app skeleton arranges two elements. An override moves the navigation to a bar at the bottom of the app.
 pubDate: 2026-12-11T09:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -13,34 +13,34 @@ import appSource from '../../backstage/app-layout/AppLayoutApp.tsx?raw';
 import moduleSource from '../../backstage/app-layout/bottomNavLayoutModule.tsx?raw';
 import embeddedSource from '../../backstage/embedded/embeddedAppModule.tsx?raw';
 
-`app/layout` is the third extension of [the app skeleton](../app-skeleton/), and the one
-that apps replace most often. It gets two elements, the navigation and the content, and
-decides where they go. By default that is a sidebar on the left and the content next to it.
-In this app the navigation is a bar at the bottom:
+`app/layout` is the third extension in [the app skeleton](../app-skeleton/), and the one apps
+replace most often. It receives two elements, the navigation and the content, and decides where
+they go. By default that's a sidebar on the left with the content next to it. In this app the
+navigation is a bar at the bottom:
 
 <AppFrame>
   <AppLayoutApp />
 </AppFrame>
 
-Select **About**: the page changes, the bar stays where it is.
+Select **About**: the page changes, and the bar stays where it is.
 
-## The override
+## Override the layout
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The layout does not know what the navigation is, or which page the content shows. It gets an
-element from each of its two inputs and renders them.
+The layout doesn't know what the navigation is or which page the content shows. It gets one
+element from each of its two inputs and places them.
 
-## The app
+## Set up the app
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-## The layout of this blog
+## The layout every app on this blog uses
 
-The default layout renders a sidebar with a fixed position that is as tall as the window.
-That does not fit into a post. So every app of this blog already has a module that replaces
-`app/layout`. It does not use `override`: it creates the extension again, with the same
-name and the same inputs, because it shares nothing with the original.
+The default layout renders a fixed-position sidebar as tall as the window, which doesn't fit
+inside a blog post. So every app on this blog already has a module that replaces `app/layout`.
+It doesn't use `override`: it creates the extension from scratch, with the same name and the
+same inputs, because it shares nothing with the original.
 
 <Code code={embeddedSource} lang="tsx" themes={codeThemes} />
 
@@ -48,13 +48,13 @@ name and the same inputs, because it shares nothing with the original.
 
 - The ID is `app/layout`. It attaches to the `children` input of
   [app/root](../app-root-extension/).
-- The input `nav` takes one extension, [app/nav](../app-nav-extension/). The input `content`
+- The `nav` input takes one extension, [app/nav](../app-nav-extension/). The `content` input
   takes one extension, [app/routes](../app-routes-extension/).
-- A layout that is written again needs inputs with these two names. `app/nav` and
-  `app/routes` attach to `app/layout` by its ID, whichever extension has it.
-- The layout is inside of the router and of the wrappers of `app/root`. It can use the
-  utility APIs, as the title of the app in this post shows.
-- To change what the navigation looks like, and to keep the layout, use the
+- A layout written from scratch needs inputs with these two names. `app/nav` and `app/routes`
+  attach to `app/layout` by ID, whichever extension has it.
+- The layout renders inside the router and the wrappers of `app/root`, so it can use utility
+  APIs, as the app title in this post shows.
+- To change how the navigation looks while keeping the layout, use the
   [NavContentBlueprint](../nav-content-blueprint/).
 
 This post is part of a series about

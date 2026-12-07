@@ -1,6 +1,6 @@
 ---
-title: 'SwappableComponentBlueprint: replace components of the app'
-description: An app with its own progress indicator, error display and not found page, and a plugin component that the app replaces.
+title: 'SwappableComponentBlueprint: one look for shared components across all plugins'
+description: Replace the progress indicator, error display and not-found page for every plugin with SwappableComponentBlueprint, and let apps override a plugin's own components.
 pubDate: 2026-12-05T15:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,52 +12,52 @@ import SwappableComponentsApp from '../../backstage/swappable-components/Swappab
 import moduleSource from '../../backstage/swappable-components/customComponentsModule.tsx?raw';
 import pluginSource from '../../backstage/swappable-components/playgroundPlugin.tsx?raw';
 
-Some components are used by all plugins, but should look the same in the whole app: the
-progress indicator, the message for an error, the page for a path that doesn't exist. In the
-new frontend system these are swappable components. A plugin renders them, the app decides
-what they are, with `SwappableComponentBlueprint` from `@backstage/plugin-app-react`.
+Some components are used by every plugin but should look the same across the app: the
+progress indicator, the error message, the page for a path that doesn't exist. In the new
+frontend system these are swappable components. Plugins render them, and the app decides
+their implementation with `SwappableComponentBlueprint` from `@backstage/plugin-app-react`.
 
-This app replaces all three, and one component of its plugin:
+This app replaces all three, plus one component of its plugin:
 
 <AppFrame>
   <SwappableComponentsApp />
 </AppFrame>
 
-The slow page takes a second to load, the broken page fails when its button is pressed, and
+The slow page takes a second to load, the broken page fails when you press its button, and
 the link on the start page leads nowhere.
 
-## Replacing a component
+## Replace a component
 
-A swappable component has a ref. The blueprint takes the component and a `loader` for its new
-implementation:
+Each swappable component has a ref. The blueprint takes the component and a `loader` for its
+new implementation:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
 `Progress`, `ErrorDisplay` and `NotFoundErrorPage` are exported by
-`@backstage/frontend-plugin-api`. The framework renders them on its own: `Progress` while the
-loader of an extension is running, `ErrorDisplay` in place of an extension that throws an
-error, and `NotFoundErrorPage` for a path without a page. Plugins can render them as well.
+`@backstage/frontend-plugin-api`, and the framework renders them itself: `Progress` while an
+extension's loader is running, `ErrorDisplay` in place of an extension that throws, and
+`NotFoundErrorPage` for a path without a page. Plugins can render them too.
 
-The implementation gets the props of the component. The error display of this app shows the
-ID of the plugin that failed, and calls `resetError` to render the extension again.
+The implementation receives the component's props. This app's error display shows the ID of
+the plugin that failed and calls `resetError` to render the extension again.
 
-## A swappable component of a plugin
+## Make a plugin component swappable
 
 Plugins create their own swappable components with `createSwappableComponent`. The start page
-renders `EmptyState` like a regular component:
+renders `EmptyState` like any other component:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The `loader` of `createSwappableComponent` is the default implementation. An app that is
-happy with it does nothing. This app is not, the last extension of its module replaces it.
+The `loader` passed to `createSwappableComponent` is the default implementation. An app that's
+happy with it does nothing. This app isn't, so the last extension in its module replaces it.
 
 ## Things to know
 
-- The blueprint can only be used for the `app` plugin, in a module.
-- The props of a swappable component are its contract. A plugin can change the default
-  implementation, but not the props, without breaking the apps that replace the component.
-- The fourth swappable component of the framework is `PageLayout`, the header and the frame
-  of every page.
+- The blueprint can only be used in a module for the `app` plugin.
+- A swappable component's props are its contract. A plugin can change the default
+  implementation, but changing the props breaks apps that replace the component.
+- The framework's fourth swappable component is `PageLayout`, the header and frame of every
+  page.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

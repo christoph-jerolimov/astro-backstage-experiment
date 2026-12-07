@@ -1,6 +1,6 @@
 ---
-title: 'PageBlueprint: pages and their routes'
-description: Three pages of one plugin, with route refs, a parameter in the path, a page without header and a path from the app config.
+title: 'PageBlueprint: pages with stable routes the app can move'
+description: Create plugin pages with PageBlueprint, link them through route refs instead of paths, hide the header, and let the app config change a page's path and title.
 pubDate: 2026-12-05T19:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -11,43 +11,45 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import PagesApp from '../../backstage/pages/PagesApp.astro';
 import pluginSource from '../../backstage/pages/servicesPlugin.tsx?raw';
 
-A page is the extension that most [Backstage](https://backstage.io) plugins start with. In the
-new frontend system it is created with `PageBlueprint` from `@backstage/frontend-plugin-api`:
-a path, a title, an icon, and a loader for the content.
+Most [Backstage](https://backstage.io) plugins start with a page. In the new frontend system
+you create one with `PageBlueprint` from `@backstage/frontend-plugin-api`: a path, a title, an
+icon and a loader for the content. Because other code links to the page through a route ref,
+the app can change its path without breaking anything.
 
-This app has a plugin with three pages. Open a service, and then the page next to it in the
+This app has one plugin with three pages. Open a service, then the second page in the
 navigation:
 
 <AppFrame>
   <PagesApp />
 </AppFrame>
 
-## The parameters of a page
+## Page parameters
 
-- **`path`** is where the app mounts the page. It can contain parameters, like the `:name` in
+- **`path`** is where the app mounts the page. It can contain parameters, like `:name` in
   `/services/:name`.
-- **`loader`** returns the content of the page. It is called when the page is opened for the
-  first time, a dynamic `import()` in it keeps the code of the page out of the first bundle.
-- **`title`** and **`icon`** are shown in the header of the page. Without them, the page uses
-  the title and the icon of its plugin.
-- **`routeRef`** is the address of the page for the rest of the app.
+- **`loader`** returns the page content. It runs the first time the page is opened, so a
+  dynamic `import()` inside it keeps the page's code out of the initial bundle.
+- **`title`** and **`icon`** appear in the page header. If you leave them out, the page falls
+  back to the plugin's title (or ID) and icon.
+- **`routeRef`** is the page's address for the rest of the app.
 - **`noHeader`** removes the header. The page with the info icon uses it.
 
-The app lists every page that has a route ref and an icon in its navigation. The page of a
-single service has no icon, and its route needs a parameter, so it is not listed.
+The app's navigation lists every page that has a route ref and an icon (its own or its
+plugin's) and whose route needs no parameters. The single-service page has neither an icon
+nor a parameter-free route, so it isn't listed.
 
-## Route refs instead of paths
+## Link with route refs, not paths
 
-No component of the plugin contains a path. The list of services creates its links with
-`useRouteRef`, and the page of a service reads its parameter with `useRouteRefParams`:
+No component in the plugin hard-codes a path. The service list builds its links with
+`useRouteRef`, and the service page reads its parameter with `useRouteRefParams`:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-## The app has the last word
+## Let the app override path and title
 
-Paths belong to the app, not to the plugin. The third page is created with the path `/about`
-and the title "About", but the navigation says "Info": the config of this app changes both.
-In a regular Backstage app this is a part of the `app-config.yaml`:
+Paths belong to the app, not the plugin. The third page is created with the path `/about` and
+the title "About", yet the navigation says "Info": this app's config changes both. In a
+regular Backstage app, that config lives in `app-config.yaml`:
 
 ```yaml
 app:
@@ -59,13 +61,13 @@ app:
           title: Info
 ```
 
-The page still works, because it is linked by its route ref. Extensions that are mentioned in
-the config are sorted before all others. The first entry is only there to keep the services
-page in front of the info page.
+The page still works because everything links to it by its route ref. Extensions listed in
+the config are ordered before all others, so the first entry is only there to keep the
+services page ahead of the info page.
 
-The IDs in this config follow a pattern: the kind of the blueprint, the ID of the plugin and
-the name of the extension, as in `page:services/about`. An extension without a name, like the
-services page, is only `page:services`.
+Extension IDs follow a pattern: the blueprint's kind, the plugin ID and the extension name,
+as in `page:services/about`. An extension without a name, like the services page, is just
+`page:services`.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

@@ -107,9 +107,9 @@ test.describe('tutorials page', () => {
         .getByRole('region', { name: 'Routes and conditions' })
         .getByRole('heading', { level: 3 }),
     ).toHaveText([
-      'Routes between plugins: external routes and their bindings',
-      'Conditional extensions: if, and feature flags',
-      'Permissions: parts of a plugin for some viewers',
+      'Routes between plugins: link to other plugins with external routes',
+      'Conditional extensions: enable extensions per viewer with if and feature flags',
+      'Permissions: show, hide and disable plugin features per viewer',
     ]);
   });
 
@@ -301,7 +301,7 @@ test.describe('tags', () => {
     await expect(
       page.getByRole('heading', {
         level: 2,
-        name: 'page:catalog: the list of the catalog, in pages or replaced',
+        name: 'page:catalog: paginate or replace the catalog list',
       }),
     ).toBeVisible();
 
@@ -334,7 +334,7 @@ test.describe('tags', () => {
     await expect(
       page.getByRole('heading', {
         level: 2,
-        name: 'app.extensions: the config of the extensions, in depth',
+        name: 'What is Backstage?',
       }),
     ).toBeVisible();
 

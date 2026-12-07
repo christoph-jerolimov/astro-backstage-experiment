@@ -1,6 +1,6 @@
 ---
-title: 'PluginWrapperBlueprint: a provider around a plugin'
-description: A React context for all extensions of a plugin, with state that is shared between its pages.
+title: 'PluginWrapperBlueprint: shared React state across a plugin'
+description: Wrap every extension of a plugin in a React provider with PluginWrapperBlueprint, and use useWrapperValue to share one piece of state between its pages and header actions.
 pubDate: 2026-12-05T17:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -11,41 +11,41 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import PluginWrapperApp from '../../backstage/plugin-wrapper/PluginWrapperApp.astro';
 import pluginSource from '../../backstage/plugin-wrapper/bookmarksPlugin.tsx?raw';
 
-In the new frontend system a plugin has no root component. Its pages, its header actions and
-its other extensions are rendered by the app, in different places. A provider around "the
-plugin" has to be around each of them. `PluginWrapperBlueprint` from
-`@backstage/frontend-plugin-api` does that:
+In the new frontend system, a plugin has no root component. The app renders its pages,
+header actions and other extensions in different places, so a provider around "the plugin"
+has to wrap each of them. `PluginWrapperBlueprint` from `@backstage/frontend-plugin-api` does
+exactly that:
 
 <AppFrame>
   <PluginWrapperApp />
 </AppFrame>
 
-Bookmark a guide: the count in the header changes, and the bookmarks page lists it. All three
-get the bookmarks from the same React context.
+Bookmark a guide: the count in the header updates, and the bookmarks page lists it. All three
+read the bookmarks from the same React context.
 
 ## A component and a hook
 
-The loader of the blueprint returns two things. The `component` is rendered around every
-extension of the plugin. `useWrapperValue` is a hook that creates the value for it:
+The blueprint's loader returns two things. The `component` is rendered around every extension
+of the plugin, and `useWrapperValue` is a hook that creates the value passed to it:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The hook is the important part. The component is rendered once for every extension, so state
-in the component itself would exist once for the page and once for the header action. The app
-calls the hook in a single place instead, and passes its value to all instances of the
-component. The bookmarks are kept there, in a plain `useState`.
+The hook is what makes this work. The component is rendered once per extension, so state
+inside it would exist separately for the page and for the header action. The app instead
+calls the hook in a single place and passes its value to every instance of the component.
+Here, the bookmarks live in a plain `useState` in that hook.
 
-Without `useWrapperValue` the wrapper is only a component with children. That is enough for
-providers that don't have state of their own.
+Without `useWrapperValue`, the wrapper is just a component with children, which is enough for
+providers that have no state of their own.
 
 ## Things to know
 
-- The wrapper belongs to the plugin that provides its extension. A module for another plugin
-  can wrap the extensions of that plugin.
-- The hook is not called before an extension of the plugin is rendered.
-- State that is needed outside of React, or in other plugins, is better kept in a
-  [utility API](../api-blueprint/). A typical use of a wrapper is the provider of a library,
-  like a query client.
+- A wrapper belongs to the plugin that provides its extension, so a module for another plugin
+  can wrap that plugin's extensions.
+- The hook isn't called until an extension of the plugin is rendered.
+- State that's needed outside React, or by other plugins, belongs in a
+  [utility API](../api-blueprint/). A typical wrapper is a library's provider, such as a query
+  client.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

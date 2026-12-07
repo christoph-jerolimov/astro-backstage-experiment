@@ -1,6 +1,6 @@
 ---
-title: 'Permissions: parts of a plugin for some viewers'
-description: A plugin asks the permission API what a viewer may do. A page is only a part of the app with a permission, a button is disabled, and a section is hidden.
+title: 'Permissions: show, hide and disable plugin features per viewer'
+description: Use the permission API in the frontend three ways, with an if condition, the usePermission hook and RequirePermission, to add a page, disable a button or hide a section per viewer.
 pubDate: 2026-12-14T09:00:00Z
 tags: [backstage, permission, developers]
 ---
@@ -15,44 +15,46 @@ import pluginSource from '../../backstage/permissions/invoicesPlugin.tsx?raw';
 import moduleSource from '../../backstage/permissions/permissionModule.tsx?raw';
 import rolesSource from '../../backstage/permissions/roles.ts?raw';
 
-A [feature flag](../conditional-extensions/) is a choice of the viewer. A **permission** is
-a decision about the viewer: the plugin names what somebody may do, and the permission API
-answers with allow or deny. A plugin uses the answer in three places: in the `if` of an
-extension, in a hook, and in a component.
+A [feature flag](../conditional-extensions/) is something the viewer chooses. A
+**permission** is a decision about the viewer: the plugin names an action, and the
+permission API answers allow or deny. A frontend plugin can use that answer in three places:
+in an extension's `if` condition, with the `usePermission` hook, and with the
+`RequirePermission` component, both from `@backstage/plugin-permission-react`.
 
-The buttons choose who looks at this app. It starts again for every viewer, as it would
-after another user signed in:
+The buttons pick who is using the app. It restarts for each viewer, just as it would after a
+different user signs in:
 
 <AppFrame>
   <PermissionsApp />
 </AppFrame>
 
-- **Viewer**: no permission. The button **Send reminders** is there and disabled, and a
-  text is in the place of the button that deletes.
-- **Accountant**: the button **Send reminders** works.
-- **Auditor**: the navigation has the page **Audit log**. For the others this page is not a
-  part of the app.
-- **Admin**: all three permissions, and the button **Delete paid invoices**.
+- **Viewer**: no permissions. The **Send reminders** button is shown but disabled, and a
+  note replaces the delete button.
+- **Accountant**: **Send reminders** is enabled.
+- **Auditor**: the navigation gains an **Audit log** page. For everyone else, that page
+  doesn't exist in the app.
+- **Admin**: all three permissions, including the **Delete paid invoices** button.
 
-## The permissions
+## Define the permissions
 
-A permission is a name and an action. Frontend and backend use the same object, so it
-usually is in a package of its own, like `@backstage/plugin-catalog-common`:
+A permission is a name plus an action, created with `createPermission` from
+`@backstage/plugin-permission-common`. Frontend and backend share the same objects, so they
+usually live in a separate `-common` package, like `@backstage/plugin-catalog-common`:
 
 <Code code={permissionsSource} lang="ts" themes={codeThemes} />
 
-## The plugin
+## Check permissions in the plugin
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-## The permission API of this app
+## Replace the permission API for this demo
 
-The permission API of Backstage sends every question to the permission backend, where a
-policy decides. This blog has no backend, so a module replaces the API:
+Backstage's permission API sends every request to the permission backend, where a policy
+decides. This blog has no backend, so a module replaces the API:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The viewers, and the component that starts the app for the chosen one:
+The viewers, and the component that starts the app for the selected one:
 
 <Code code={rolesSource} lang="ts" themes={codeThemes} />
 
@@ -60,28 +62,28 @@ The viewers, and the component that starts the app for the chosen one:
 
 ## Things to know
 
-- All three ways hide or disable something in the browser. They don't protect anything: the
-  backend of the plugin has to ask for the same permission before it sends a reminder or
-  deletes an invoice.
-- Without `permission.enabled: true` in the config of the app, the permission API of
-  Backstage allows everything, and does not ask the backend.
-- `if` takes the name of a permission. The app asks for all permissions of all conditions
-  when it starts, after the sign-in, and creates the extensions with the answers. A change of
-  the permissions of a viewer shows after a reload.
-- `usePermission` asks when the component renders. Its result has `loading`, `allowed` and
-  `error`. While the answer loads, `allowed` is false.
-- The hook keeps the answers in a cache that lasts until the browser tab reloads. The apps
-  of this blog start again without a reload, so each one gets a cache of its own.
-- `RequirePermission` renders nothing while the answer loads. Without an `errorPage`, a
-  viewer without the permission sees the "not found" page of the app.
-- Choose by what the viewer should see. A page that most viewers never get is a case for
-  `if`: no navigation item, no route. A button that explains itself is better disabled than
-  gone.
-- A condition of `if` is about a permission as a whole. A permission for one resource, like
-  "may delete this entity", needs the resource: the hook takes a `resourceRef` for it, and
-  the catalog has `useEntityPermission`.
-- The catalog uses the hook for its **Create** button, with the permission
-  `catalogEntityCreatePermission`.
+- All three approaches only hide or disable things in the browser; they don't protect
+  anything. The plugin's backend must check the same permission before it sends a reminder
+  or deletes an invoice.
+- Unless the app config sets `permission.enabled: true`, Backstage's permission API allows
+  everything without asking the backend.
+- `if` takes a permission name. After sign-in, the app requests every permission used in a
+  condition, then creates the extensions based on the answers. A change to a viewer's
+  permissions shows up after a reload.
+- `usePermission` checks when the component renders. It returns `loading`, `allowed` and
+  `error`; `allowed` is `false` while the answer is loading.
+- The hook caches answers with SWR, in a cache shared across the app. The apps in this blog
+  restart without a page reload, so each one gets a cache of its own.
+- `RequirePermission` renders nothing while loading. Without an `errorPage`, a viewer who
+  lacks the permission sees the app's "not found" page.
+- Choose based on what the viewer should see. A page most viewers never get is a case for
+  `if`: no navigation item, no route. A button that explains itself is often better disabled
+  than missing.
+- An `if` condition covers a permission as a whole. A resource permission, like "may delete
+  this entity", needs the resource: the hook takes a `resourceRef`, and
+  `@backstage/plugin-catalog-react/alpha` exports `useEntityPermission` for entities.
+- The catalog uses the hook for its **Create** button, with `catalogEntityCreatePermission`
+  from `@backstage/plugin-catalog-common/alpha`.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

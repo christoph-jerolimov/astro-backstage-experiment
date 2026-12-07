@@ -1,6 +1,6 @@
 ---
-title: 'Conditional extensions: if, and feature flags'
-description: An extension can have a condition. The app only creates it when the condition is true for the viewer, for example when a feature flag is on.
+title: 'Conditional extensions: enable extensions per viewer with if and feature flags'
+description: Give an extension an if condition and the app only creates it when the condition holds for the current viewer, for example when a feature flag is on. With pitfalls and defaults.
 pubDate: 2026-12-14T09:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -13,32 +13,34 @@ import appSource from '../../backstage/conditional/ConditionalExtensionsApp.tsx?
 import reportsSource from '../../backstage/conditional/reportsPlugin.tsx?raw';
 import flagsSource from '../../backstage/conditional/flagsPlugin.tsx?raw';
 
-The config of an app [turns extensions on and off](../app-extensions-config/) for everybody.
-The option **`if`** of an extension does it for one viewer: the extension has a condition,
-and the app only creates it when the condition is true. The first use for it are **feature
-flags**, names that a plugin declares and that a viewer turns on in the browser.
+The app's config [turns extensions on and off](../app-extensions-config/) for everyone. The
+**`if`** option does it per viewer: you give an extension a condition, and the app only
+creates it when the condition is true. The main use case is **feature flags**, names that a
+plugin declares and that each viewer can turn on in their browser.
 
-The reports plugin of this app has two flags and four extensions with a condition:
+The reports plugin in this app declares two flags and has four extensions with conditions:
 
 <AppFrame>
   <ConditionalExtensionsApp />
 </AppFrame>
 
-- At the start, no flag is on. The app has the page **Reports** with a list.
-- Open **Feature flags** and turn on `reports-charts`. Nothing changes yet. After **Start
-  the app again**, the reports are bars: another extension is the page at the same path.
-- Turn on `reports-export` and start again: the navigation has the page **Export**, and the
-  header of the reports has the action **Export the charts**, which needs both flags.
-- The flags stay on when you reload this post. They are in the local storage of the browser.
+- At first no flag is on, and the app has a **Reports** page with a list.
+- Open **Feature flags** and turn on `reports-charts`. Nothing changes yet. After **Start the
+  app again**, the reports are bar charts: a different extension now provides the page at
+  the same path.
+- Turn on `reports-export` and start again. The navigation gains an **Export** page, and the
+  reports header gets an **Export the charts** action, which needs both flags.
+- The flags survive a reload of this post because they're stored in the browser's local
+  storage.
 
-## The plugin with the conditions
+## Add conditions to extensions
 
 <Code code={reportsSource} lang="tsx" themes={codeThemes} />
 
-## The page with the switches
+## Toggle flags with the feature flags API
 
-Backstage has a list like this in the user settings plugin. This app has a small one of its
-own, to show the API behind it:
+Backstage ships a list like this in the user settings plugin. This app has a small one of its
+own to show the API behind it:
 
 <Code code={flagsSource} lang="tsx" themes={codeThemes} />
 
@@ -48,26 +50,25 @@ own, to show the API behind it:
 
 ## Things to know
 
-- A condition is a filter predicate, the same format that the catalog uses for entities. The
-  app checks it against two lists: `featureFlags`, the flags that are on, and `permissions`,
-  for the next post. `$contains` asks for a name in a list. `$all`, `$any` and `$not`
-  combine conditions.
-- The app checks the conditions once, when it starts. That is why a change of a flag needs a
-  reload. A component that asks `isActive` of the feature flags API when it renders is the
-  other way to use a flag, without a new extension.
-- An extension with a condition that is not true is not created, and neither is anything
-  that is attached to it. This is the same as for an extension that is turned off.
-- `createFrontendPlugin` and `createFrontendModule` take `if` too. It applies to all their
-  extensions, together with the condition of each one.
-- An override can set `if`, and replaces the condition of the extension with it. The config
-  of the app can't: `app.extensions` has no key for it.
-- Declare a flag in `featureFlags` of the plugin or module that uses it. A condition also
-  works with a name that nobody declared, but then no page lists the flag.
-- The name of a flag has three or more characters: lowercase letters, numbers and hyphens,
-  with a letter first.
-- A condition needs the viewer. Extensions that the app needs before it knows the viewer,
-  like the sign-in page or a wrapper of the app root, ignore `if`, and the console has a
-  warning about it.
+- A condition is a filter predicate, the same format the catalog uses to filter entities. The
+  app evaluates it against two lists: `featureFlags`, the active flags, and `permissions`,
+  covered in [the next post](../permissions/). `$contains` checks for a name in a list;
+  `$all`, `$any` and `$not` combine conditions.
+- The app evaluates conditions once, at startup, which is why a flag change needs a reload.
+  To react to a flag without a separate extension, call `isActive` on the feature flags API
+  (`coreApis.featureFlags`) when a component renders.
+- An extension whose condition is false is not created, and neither is anything attached to
+  it, just like a disabled extension.
+- `createFrontendPlugin` and `createFrontendModule` accept `if` too. It applies to all their
+  extensions, combined with each extension's own condition.
+- An override can set `if` and replaces the extension's condition. App config can't:
+  `app.extensions` has no key for it.
+- Declare each flag in the `featureFlags` of the plugin or module that uses it. A condition
+  also works with an undeclared name, but then no settings page lists the flag.
+- Flag names must be at least three characters long, start with a lowercase letter, and
+  contain only lowercase letters, digits and hyphens.
+- A condition needs to know the viewer. Extensions the app needs before sign-in, like the
+  sign-in page or an app root wrapper, ignore `if` and log a console warning about it.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

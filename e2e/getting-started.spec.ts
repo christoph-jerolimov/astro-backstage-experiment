@@ -943,8 +943,13 @@ test.describe('TechDocs', () => {
 
   test('the search of the reader finds a section of the documentation', async ({ page }) => {
     const app = await open(page);
+    // The popover of the results closes when the page scrolls. The field is at the bottom of
+    // the window, so it is scrolled into view before the search, and not by `fill`.
+    const field = app.getByPlaceholder('Search docs');
+    await field.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise(requestAnimationFrame));
 
-    await app.getByPlaceholder('Search docs').fill('rollback');
+    await field.fill('rollback');
     const result = page.getByRole('option', { name: /^Rollbacks/ });
     await expect(result).toContainText('Deploy the previous tag again.');
     await result.click();

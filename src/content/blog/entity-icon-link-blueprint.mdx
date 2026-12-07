@@ -1,6 +1,6 @@
 ---
-title: 'EntityIconLinkBlueprint: links in the about card'
-description: A plugin that adds links with an icon to the about card of an entity, and an app that renames one.
+title: 'EntityIconLinkBlueprint: add links to the about card'
+description: Add icon links to the catalog's about card with EntityIconLinkBlueprint, show them only for matching entities, and rename them from the app config.
 pubDate: 2026-12-06T11:30:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -12,47 +12,47 @@ import EntityIconLinksApp from '../../backstage/entity-icon-links/EntityIconLink
 import appSource from '../../backstage/entity-icon-links/EntityIconLinksApp.tsx?raw';
 import pluginSource from '../../backstage/entity-icon-links/monitoringPlugin.tsx?raw';
 
-The about card of the catalog plugin has a row of links at its top: to the source code, to
-the documentation. The row is an extension point. `EntityIconLinkBlueprint` from
-`@backstage/plugin-catalog-react/alpha` adds a link for a tool that knows the entity:
+The catalog plugin's about card has a row of links at the top, for example to the source code
+or the docs. That row is an extension point: `EntityIconLinkBlueprint` from
+`@backstage/plugin-catalog-react/alpha` adds a link to any tool that knows about the entity:
 
 <AppFrame>
   <EntityIconLinksApp />
 </AppFrame>
 
-**Metrics** and **Chat** are links of a `monitoring` plugin. Follow the link to the Shop
-API, and from there to the invoice worker: it has no chat channel, and only one link.
+**Metrics** and **Chat** come from a `monitoring` plugin. Follow the link to the Shop API, and
+from there to the invoice worker: it has no chat channel, so it only gets one link.
 
-## The links
+## Create the links
 
 Like a [context menu item](../entity-context-menu-item-blueprint/), an icon link is a hook
 that returns props:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The hook returns a **`label`**, an **`icon`** and a **`href`**. It can also return a
-`title` for the tooltip, an `onClick` function, and `disabled`.
+The hook returns a **`label`**, an **`icon`** and an **`href`**. It can also return a `title`
+for the tooltip, an `onClick` handler and `disabled`.
 
-## The app
+## Rename a link in the app
 
-The first link is called **Dashboard** in the plugin and **Metrics** in the app. The label
-and the title of an icon link are config:
+The first link is called **Dashboard** in the plugin and **Metrics** in the app. An icon
+link's label and title are configurable:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-The link of the catalog plugin to the source code is turned off, the entities of this
-catalog have no source location.
+The app also turns off the catalog plugin's link to the source code, since the entities in
+this catalog have no source location.
 
 ## Things to know
 
-- The extensions attach to the `iconLinks` input of `entity-card:catalog/about`, a card
-  that is itself an [extension](../entity-card-blueprint/). Their IDs are
+- The extensions attach to the `iconLinks` input of `entity-card:catalog/about`, which is
+  itself an [entity card extension](../entity-card-blueprint/). Their IDs are
   `entity-icon-link:monitoring/dashboard` and `entity-icon-link:monitoring/chat`.
-- The `filter` is a predicate or a function. The config of a link can replace it with
-  another predicate.
-- Without any link for an entity the about card has no row of links.
-- The links belong to the about card. An app that replaces or turns off that card has no
-  icon links.
+- The `filter` is a predicate or a function. A link's config can replace it with another
+  predicate.
+- If no link applies to an entity, the about card shows no row of links.
+- The links belong to the about card. If an app replaces or turns off that card, the icon
+  links go with it.
 
-This post is part of a series about
+This post is part of a series on
 [the extension blueprints of the new frontend system](../extension-blueprints/).

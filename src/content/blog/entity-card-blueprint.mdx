@@ -1,6 +1,6 @@
 ---
-title: 'EntityCardBlueprint: cards on the pages of the catalog'
-description: A plugin that adds two cards to the overview of an entity, for the entities that have something to show.
+title: 'EntityCardBlueprint: add cards to entity pages'
+description: Add cards to the catalog's entity overview with EntityCardBlueprint, show them only for matching entities with a filter, and choose their column with the card type.
 pubDate: 2026-12-06T14:00:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -13,60 +13,60 @@ import appSource from '../../backstage/entity-cards/EntityCardsApp.tsx?raw';
 import pluginSource from '../../backstage/entity-cards/uptimePlugin.tsx?raw';
 import catalogModuleSource from '../../backstage/catalog/inMemoryCatalogModule.ts?raw';
 
-The catalog is the plugin that most other plugins extend. It has a page for every entity, and
-the overview of that page is made of cards. `EntityCardBlueprint` from
-`@backstage/plugin-catalog-react/alpha` adds a card. In this app, **Uptime** and **Chat** are
-cards of an `uptime` plugin, all other cards are from the catalog plugin:
+The catalog is the plugin that most other plugins extend. Every entity has a page, and that
+page's overview is made of cards. `EntityCardBlueprint` from
+`@backstage/plugin-catalog-react/alpha` adds a card. In this app, **Uptime** and **Chat** come
+from an `uptime` plugin; all other cards come from the catalog plugin:
 
 <AppFrame>
   <EntityCardsApp />
 </AppFrame>
 
 Follow the link to the **Shop API**, and from there to the **Invoice worker**. The invoice
-worker has neither of the two cards.
+worker shows neither card.
 
-## The cards
+## Create the cards
 
-A card is a component that is loaded when it is shown. It gets no props. It asks for the
-entity of the page with `useEntity`:
+The loader returns the card's element and runs only when the card is shown. The card gets no
+props; it reads the page's entity with `useEntity`:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The **`filter`** decides for which entities a card is shown. It is a predicate, an object
-with paths into the entity and the values that are expected there, or a function. The
-invoice worker has none of the two annotations.
+The **`filter`** decides which entities show the card. It's either an entity predicate (an
+object mapping paths in the entity to the expected values) or a function. The invoice worker
+has neither annotation, so both cards stay hidden.
 
-The **`type`** is a hint for the layout. Cards of the type `info` are small and end up in
-the column on the right, all other cards are `content`.
+The **`type`** is a layout hint. `info` cards are compact and go in the right-hand column;
+cards without a type are treated as `content`.
 
-## The app
+## Set up the app
 
-The app of this post has the catalog plugin itself, the same plugin that a regular
-Backstage app installs. The catalog plugin asks the catalog backend for the entities. This
-blog has no backend, a module replaces the catalog API of the plugin with one that has a
-list of entities in memory:
+This post's app uses the real catalog plugin, the same one a regular Backstage app installs.
+That plugin normally fetches entities from the catalog backend. This blog has no backend, so
+a module replaces the plugin's catalog API with one that serves an in-memory list of
+entities:
 
 <Code code={catalogModuleSource} lang="ts" themes={codeThemes} />
 
-The app turns off some cards and filters of the catalog plugin that would be empty with
-these few entities, and starts on the page of an entity:
+The app turns off a few catalog cards and filters that would be empty with so few entities,
+and starts on an entity page:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-The apps of the other posts about the catalog are built the same way.
+The apps in the other catalog posts are built the same way.
 
 ## Things to know
 
 - The extensions attach to the `cards` input of `entity-content:catalog/overview`, the
-  overview of the catalog plugin. Their IDs are `entity-card:uptime` and
+  catalog plugin's overview tab. Their IDs are `entity-card:uptime` and
   `entity-card:uptime/chat`.
-- The config of a card can replace its `filter` and its `type`. An app can move a card to
-  the other column or show it for other entities without a change to the plugin.
-- Filters written as a string, as in `kind:component`, still work and log a deprecation
-  warning. Use a predicate.
-- A card without a filter is shown for all entities, also for users and groups.
-- How the cards are arranged is up to the layout of the overview, see the
+- A card's config can override its `filter` and `type`. An app can move a card to the other
+  column, or show it for other entities, without changing the plugin.
+- String filters such as `kind:component` still work but log a deprecation warning. Use a
+  predicate instead.
+- A card without a filter shows up for every entity, including users and groups.
+- How the cards are arranged is up to the overview's layout; see
   [EntityContentLayoutBlueprint](../entity-content-layout-blueprint/).
 
-This post is part of a series about
+This post is part of a series on
 [the extension blueprints of the new frontend system](../extension-blueprints/).

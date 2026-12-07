@@ -1,6 +1,6 @@
 ---
-title: 'HomePageLayoutBlueprint: another layout for the home page'
-description: A module that replaces the grid of the home page with a layout that nobody can change.
+title: 'HomePageLayoutBlueprint: a fixed home page for everyone'
+description: Replace the customizable home page grid with your own layout using HomePageLayoutBlueprint, and learn what a layout receives and is responsible for.
 pubDate: 2026-12-07T09:30:00Z
 tags: [backstage, home, developers]
 ---
@@ -12,56 +12,55 @@ import HomeLayoutsApp from '../../backstage/home-layouts/HomeLayoutsApp.astro';
 import appSource from '../../backstage/home-layouts/HomeLayoutsApp.tsx?raw';
 import moduleSource from '../../backstage/home-layouts/fixedLayoutModule.tsx?raw';
 
-The home page shows the [widgets](../home-page-widget-blueprint/) of all plugins. The home
-plugin puts them into a grid that every user can rearrange. Not every organization wants
-that, some want one home page that is the same for everybody. `HomePageLayoutBlueprint`
-from `@backstage/plugin-home-react/alpha` replaces the grid:
+The home page shows [widgets](../home-page-widget-blueprint/) from all plugins, and the home
+plugin puts them in a grid that every user can rearrange. Not every organization wants that;
+some want one home page that looks the same for everybody. `HomePageLayoutBlueprint` from
+`@backstage/plugin-home-react/alpha` replaces the grid with your own layout:
 
 <AppFrame>
   <HomeLayoutsApp />
 </AppFrame>
 
-The widgets are the ones of the post about the widgets, and they work as they do there:
-select **Pick the next host**. The page has a title now, and no **Edit** button.
+The widgets are the same as in the widgets post and work the same way: select **Pick the next
+host**. The page now has a title, and no **Edit** button.
 
-## The layout
+## Write the layout
 
-A layout is a component. It gets all widgets of the app, and the `defaultConfig` of the
-home page:
+A layout is a component. It receives all the app's widgets and the home page's
+`defaultConfig`:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-Every widget comes with its **`component`**, the element to render: the complete card with
-the title, the content and the actions of the widget. The **`name`** is what the config
-refers to. A widget also has its `title`, its `description`, its `layout` and its
-`settings`, the parameters of its extension.
+Each widget comes with its **`component`**, the element to render: the complete card with the
+widget's title, content and actions. The **`name`** is what the config refers to. A widget also
+carries the params of its extension: `title`, `description`, `layout` and `settings`.
 
-This layout reads the config the same way as the grid of the home plugin, as columns and
-rows. The cells are placed with CSS, and a row grows with its content.
+This layout reads the config the same way as the home plugin's grid, as columns and rows. The
+cells are placed with CSS grid, and a row grows with its content.
 
-## The app
+## Install the layout
 
-The app has the home plugin, the plugin with the widgets and the module with the layout.
-Nothing else is needed, the layout replaces the grid as soon as it is installed:
+The app has the home plugin, the widgets plugin and the layout module. Nothing else is needed:
+the layout replaces the grid as soon as it's installed:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-The layout always has 12 columns, the config of this app is written for them.
+The layout always has 12 columns, and the app's config is written for them.
 
 ## Things to know
 
 - The extension attaches to the `layout` input of `page:home`. Its ID is
   `home-page-layout:home`.
-- The input takes one layout, and only from the home plugin. A layout in another plugin is
-  ignored, the app logs a warning and shows the grid.
-- Without a layout the home page uses the grid of the home plugin, there is no extension
-  for it that could be turned off.
-- A layout is responsible for the whole page. The home page has no header, the title is a
-  part of the layout. This one has no edit mode and stores nothing.
-- The form for the `settings` of a widget is a part of the grid. In this layout nobody can
-  change the settings of the welcome widget, it keeps its `componentProps`.
-- A widget that the config doesn't name is not shown by this layout. What a layout does
-  with the config, and with widgets that are not in it, is up to the layout.
+- The input is internal and takes a single layout, so it must come from a module for the home
+  plugin. A layout in another plugin is ignored; the app logs a warning and shows the grid.
+- Without a layout, the home page falls back to the home plugin's grid. The grid isn't an
+  extension, so you can't turn it off.
+- A layout owns the whole page. The home page has no header, so the title is part of the
+  layout. This one has no edit mode and stores nothing.
+- The settings form for a widget's `settings` belongs to the grid. With this layout nobody can
+  change the welcome widget's settings, so it keeps its `componentProps`.
+- This layout doesn't show widgets the config doesn't name. What a layout does with the config,
+  and with widgets missing from it, is up to the layout.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

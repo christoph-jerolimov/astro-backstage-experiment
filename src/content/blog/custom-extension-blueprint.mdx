@@ -1,6 +1,6 @@
 ---
-title: 'Your own extension blueprint'
-description: A dashboard with an extension point and a blueprint for its widgets, and plugins that extend it.
+title: 'createExtensionBlueprint: let other plugins extend yours'
+description: Build a dashboard plugin with its own extension point and widget blueprint, so other plugins can add cards and apps can configure them in app-config.yaml.
 pubDate: 2026-12-05T19:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -14,63 +14,62 @@ import blueprintSource from '../../backstage/dashboard/DashboardWidgetBlueprint.
 import dashboardSource from '../../backstage/dashboard/dashboardPlugin.tsx?raw';
 import widgetsSource from '../../backstage/dashboard/widgetPlugins.tsx?raw';
 
-The blueprints of Backstage are not special. `PageBlueprint` and all the others are created
-with `createExtensionBlueprint`, a function that every plugin can use. A plugin that wants to
-be extended by other plugins does the same as the framework: it defines an extension point,
-and a blueprint for the extensions that attach to it.
+Backstage's own blueprints aren't special. `PageBlueprint` and the rest are built with
+`createExtensionBlueprint` from `@backstage/frontend-plugin-api`, and any plugin can call it.
+To let other plugins extend yours, do what the framework does: define an extension point (an
+input on one of your extensions) and a blueprint for the extensions that attach to it.
 
-This app has a dashboard plugin. The cards on its page are extensions, two of them from
-other plugins:
+This app has a dashboard plugin. Every card on its page is an extension, and two of them come
+from other plugins:
 
 <AppFrame>
   <DashboardApp />
 </AppFrame>
 
-## The blueprint
+## Define the blueprint
 
-A blueprint is a template for extensions. It defines everything that all widgets have in
-common, and leaves the rest to its parameters:
+A blueprint is a template for extensions. It fixes everything all widgets share and leaves the
+rest to its parameters:
 
 <Code code={blueprintSource} lang="tsx" themes={codeThemes} />
 
-The parts of the blueprint:
+What each option does:
 
-- **`kind`** is the first part of the ID of all extensions that are made with it.
-- **`attachTo`** is the parent of these extensions, and the input of the parent they attach
-  to.
-- **`output`** is the data of an extension, described with data refs. The parent can only read
-  what is listed here. `coreExtensionData.reactElement` is a data ref of the framework, the
-  data ref for the title and the width is defined above the blueprint.
-- **`configSchema`** describes the config of the extensions, with a schema for each key.
-- **`factory`** creates the output from the parameters and the config.
+- **`kind`** is the first part of the ID of every extension made from the blueprint.
+- **`attachTo`** names the parent extension and the input the extensions attach to.
+- **`output`** lists the data an extension provides, as data refs. The parent can only read
+  what's listed here. `coreExtensionData.reactElement` comes from the framework; the ref for the
+  title and width is defined above the blueprint.
+- **`configSchema`** declares the config keys, with a schema for each.
+- **`dataRefs`** exposes the blueprint's data refs so the parent can read them.
+- **`factory`** turns the parameters and the config into the output.
 
-## The extension point
+## Add the extension point
 
-The other half is the parent. The page of the dashboard is made with `PageBlueprint`, and
-`makeWithOverrides` gives it what a regular page doesn't have, an input for widgets:
+The other half is the parent. The dashboard page is built with `PageBlueprint`, and
+`makeWithOverrides` adds what a regular page doesn't have: an input for widgets.
 
 <Code code={dashboardSource} lang="tsx" themes={codeThemes} />
 
-The page gets the widgets as a list. It doesn't know which plugins they are from, and there is
-no registry and no context. The app resolves the extensions and their inputs before it
-renders anything.
+The page receives the widgets as a list. It doesn't know which plugins they come from, and
+there's no registry or React context involved: the app resolves all extensions and their inputs
+before it renders anything.
 
-## Plugins that extend the dashboard
+## Extend the dashboard from other plugins
 
-For the other plugins, the dashboard is one more blueprint:
+For other plugins, the dashboard is just one more blueprint:
 
 <Code code={widgetsSource} lang="tsx" themes={codeThemes} />
 
-A widget is an extension of the plugin that provides it. The deployments widget uses the
-utility API of the deployments plugin, and an error in it is reported for that plugin. The
-dashboard plugin has a list of deployments on its page without a dependency on the
-deployments plugin. It works in the other direction as well: remove the on-call plugin from
-the app, and its card is gone.
+A widget belongs to the plugin that provides it. The deployments widget uses the deployments
+plugin's utility API, and errors in it are attributed to that plugin. The dashboard shows
+deployments without depending on the deployments plugin. It works the other way, too: remove the
+on-call plugin from the app and its card disappears.
 
-## The app can configure it
+## Configure the widgets in the app
 
-Because the widgets are extensions, an app can change them in its config. This is the same
-app with these lines in its `app-config.yaml`:
+Because widgets are extensions, an app can change them in its config. This is the same app with
+these lines in its `app-config.yaml`:
 
 ```yaml
 app:
@@ -86,19 +85,19 @@ app:
   <ConfiguredDashboardApp />
 </AppFrame>
 
-The on-call widget has a new title and fills the row, both from the `configSchema` of the
-blueprint. It is also the first widget now, because extensions with config are sorted before
-the others. The welcome widget is turned off.
+The on-call widget has a new title and spans the full row, both through the blueprint's
+`configSchema`. It's also first now: extensions listed under `app.extensions` are ordered before
+all others, in the order of the list. The welcome widget is turned off.
 
 ## Things to know
 
-- A blueprint is part of the API of a plugin. Plugins usually export it from a separate
-  library package, like `@backstage/plugin-catalog-react` for the catalog, so that other
-  plugins don't depend on the plugin itself.
-- The data refs are the contract between the extensions and their parent. `dataRefs` makes the
-  ones of a blueprint available to the parent, as in `DashboardWidgetBlueprint.dataRefs.widget`.
-- Without a blueprint, an extension is created with `createExtension`. It takes the same
-  options, and a factory without parameters.
+- A blueprint is part of a plugin's public API. Plugins usually export it from a separate
+  library package, like `@backstage/plugin-catalog-react` for the catalog, so other plugins
+  don't have to depend on the plugin itself.
+- Data refs are the contract between the extensions and their parent. The parent reads them
+  through the blueprint, as in `DashboardWidgetBlueprint.dataRefs.widget`.
+- For a one-off extension without a blueprint, use `createExtension`. It takes the same options,
+  and its factory has no parameters.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

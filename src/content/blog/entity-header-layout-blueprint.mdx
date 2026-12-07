@@ -1,6 +1,6 @@
 ---
-title: 'EntityHeaderLayoutBlueprint: your own header for entities'
-description: A header for the pages of experimental entities, with the tabs of the catalog plugin.
+title: 'EntityHeaderLayoutBlueprint: a custom header for entity pages'
+description: Replace the header of entity pages with EntityHeaderLayoutBlueprint, for all entities or only matching ones, and render the tabs the catalog plugin hands you.
 pubDate: 2026-12-06T12:30:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -11,42 +11,40 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import EntityHeaderLayoutsApp from '../../backstage/entity-header-layouts/EntityHeaderLayoutsApp.astro';
 import moduleSource from '../../backstage/entity-header-layouts/experimentalHeaderModule.tsx?raw';
 
-The page of an entity starts with a header: the kind and the title of the entity, its owner,
-a star, a menu, and the tabs for its contents. `EntityHeaderLayoutBlueprint` from
-`@backstage/plugin-catalog-react/alpha` replaces the header, for all entities or for some of
-them:
+An entity page starts with a header: the entity's kind and title, its owner, a star, a menu,
+and the tabs for its contents. `EntityHeaderLayoutBlueprint` from
+`@backstage/plugin-catalog-react/alpha` replaces that header, for all entities or only some:
 
 <AppFrame>
   <EntityHeaderLayoutsApp />
 </AppFrame>
 
-The **Invoice worker** is experimental. Its header says so, twice. Open the catalog and go to
-one of the other components: they have the header of the catalog plugin.
+The **Invoice worker** is experimental, and its header says so twice. Open the catalog and go
+to one of the other components: they keep the catalog plugin's header.
 
-## The header
+## Write the header
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The component gets the **`tabs`** of the page and the ID of the active one. The catalog
-plugin has already collected the [contents](../entity-content-blueprint/) of the entity,
-filtered and grouped them, and resolved their links. The props have the shape that the
-`Header` of `@backstage/ui` expects. A header that renders tabs in another way gets a label
-and a link for each, and for a group its items.
+The component receives the page's **`tabs`** and the ID of the active tab. By then the catalog
+plugin has already collected the entity's [contents](../entity-content-blueprint/), filtered
+and grouped them, and resolved their links. The props match what the `Header` from
+`@backstage/ui` expects. If you render tabs differently, you get a label and a link for each
+tab, plus the items of each group.
 
-Everything else is up to the component. It reads the entity with `useEntity`.
+Everything else is up to you. The component reads the entity with `useEntity`.
 
 ## Things to know
 
-- The extensions attach to the `headerLayouts` input of `page:catalog/entity`. The ID of
-  this one is `entity-header-layout:catalog/experimental`.
-- Layouts with a filter are asked first, then the ones without. The first that matches the
-  entity is used. A layout without a filter is the header of all entities that have no
-  header of their own.
+- The extensions attach to the `headerLayouts` input of `page:catalog/entity`. This one's ID
+  is `entity-header-layout:catalog/experimental`.
+- Layouts with a filter are checked first, then those without; the first match wins. So a
+  layout without a filter becomes the header for every entity that has no more specific one.
 - The header is replaced as a whole. The star and the menu with the
-  [context menu items](../entity-context-menu-item-blueprint/) are parts of the header of
-  the catalog plugin, this header has neither.
-- [EntityHeaderBlueprint](../entity-header-blueprint/) is the older blueprint for the same
-  place. It takes an element and is deprecated.
+  [context menu items](../entity-context-menu-item-blueprint/) belong to the catalog plugin's
+  header, so this header has neither.
+- [EntityHeaderBlueprint](../entity-header-blueprint/) is the older, deprecated blueprint for
+  the same slot. It takes an element instead of a component.
 
-This post is part of a series about
+This post is part of a series on
 [the extension blueprints of the new frontend system](../extension-blueprints/).

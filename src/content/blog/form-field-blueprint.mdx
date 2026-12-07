@@ -1,6 +1,6 @@
 ---
-title: 'FormFieldBlueprint: fields for the forms of templates'
-description: A module that adds a field with its own validation to the forms of the scaffolder, and a template that uses it.
+title: 'FormFieldBlueprint: custom fields for scaffolder templates'
+description: Add a custom field with its own validation to scaffolder forms using FormFieldBlueprint and createFormField, and use it from a template.
 pubDate: 2026-12-08T11:00:00Z
 tags: [backstage, scaffolder, developers]
 ---
@@ -14,75 +14,72 @@ import moduleSource from '../../backstage/form-fields/serviceNameFieldModule.tsx
 import templatesSource from '../../backstage/form-fields/templates.ts?raw';
 import scaffolderSource from '../../backstage/scaffolder/inMemoryScaffolder.ts?raw';
 
-The scaffolder creates new software from templates. A template describes a form, and the
-scaffolder renders that form from a JSON schema. Text, numbers and lists work out of the
-box. For everything else a template names a field, and `FormFieldBlueprint` from
-`@backstage/plugin-scaffolder-react/alpha` adds such a field. In this app, **Name** is a
-field of a module:
+The scaffolder renders a template's form from a JSON schema. Text, numbers and lists work out of
+the box; for anything else, a template names a custom field. `FormFieldBlueprint` from
+`@backstage/plugin-scaffolder-react/alpha` adds such a field. In this app, **Name** is a custom
+field from a module:
 
 <AppFrame>
   <FormFieldsApp />
 </AppFrame>
 
-Type `Orders API` as the name and select **Review**: the field rejects the name. Change it
-to `shop-orders`, select **Review** and then **Create**. The scaffolder runs the template
-and shows its log and its output.
+Type `Orders API` as the name and select **Review**: the field rejects the name. Change it to
+`shop-orders`, select **Review** and then **Create**. The scaffolder runs the template and shows
+its log and output.
 
-## The field
+## Create the field
 
-A field is a component, with a name and optionally a validation and a schema:
+A field is a component with a name, plus an optional validation and schema:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The **component** renders the property of the form. It gets the current value as
-`formData` and reports a new value with `onChange`. The rest of its props describe the
-property: the `schema` with the title and the description, and the `uiSchema` with the
-options.
+The **component** renders the form property. It gets the current value as `formData` and
+reports changes with `onChange`. Its other props describe the property: `schema` holds the
+title and description, `uiSchema` the options.
 
-The **validation** is called when the user wants to leave the step of the form. It can be
-asynchronous, and it gets the utility APIs of the app to ask a backend.
+The **validation** runs when the user tries to leave the form step. It can be async, and it
+receives the app's utility APIs so it can call a backend.
 
-The **schema** has the type of the value and of the options. The props of the component
-are derived from it.
+The **schema** defines the types of the value and the options. The component's props are
+derived from it.
 
-## The template
+## Use the field in a template
 
-A template selects a field with `ui:field`, and passes options with `ui:options`:
+A template selects the field with `ui:field` and passes options with `ui:options`:
 
 <Code code={templatesSource} lang="ts" themes={codeThemes} />
 
-## The app
+## Run the scaffolder without a backend
 
-The app has the scaffolder plugin itself, the same plugin that a regular Backstage app
-installs. The plugin needs two backends. This blog has none, two modules replace the APIs
-that talk to them:
+The app installs the scaffolder plugin itself, the same plugin a regular Backstage app uses.
+The plugin needs two backends. This blog has none, so two modules replace the APIs that talk to
+them:
 
 <Code code={scaffolderSource} lang="ts" themes={codeThemes} />
 
-The scaffolder API of this blog doesn't create anything. A task is done as soon as it
-starts, and its log has the input that every step of the template would have got.
+This scaffolder API doesn't create anything. A task finishes as soon as it starts, and its log
+shows the input each step of the template would have received.
 
-The app turns off the pages of the scaffolder that have nothing to show without a backend,
-and starts with the form of the template:
+The app turns off the scaffolder pages that have nothing to show without a backend, and opens
+on the template's form:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-The apps of the other posts about the scaffolder are built the same way.
+The apps in the other scaffolder posts are built the same way.
 
 ## Things to know
 
-- The extension attaches to the `formFields` input of `api:scaffolder/form-fields`. Its ID
-  is `scaffolder-form-field:scaffolder/service-name`.
-- The fields of the scaffolder plugin itself, like `EntityPicker` and `RepoUrlPicker`, are
+- The extension attaches to the `formFields` input of `api:scaffolder/form-fields`. Its ID is
+  `scaffolder-form-field:scaffolder/service-name`.
+- The scaffolder plugin's built-in fields, like `EntityPicker` and `RepoUrlPicker`, are
   extensions of the same kind.
-- A field is loaded with a function. The code of a field, and of the libraries it needs, can
-  stay out of the app until a form is shown.
-- The forms of this app are rendered with Backstage UI, the config of
-  `sub-page:scaffolder/templates` turns that on with `enableBackstageUi`. By default the
-  forms use Material UI. A field can ask `useScaffolderTheme` which of the two it is.
-- A field with Backstage UI should not mark its input as invalid: the browser then blocks
-  the form, and the validation never runs again. The form shows the errors of a field
-  itself.
+- A field is loaded by a function, so its code and the libraries it needs can stay out of the
+  main bundle until a form is shown.
+- The forms in this app use Backstage UI, enabled with `enableBackstageUi` in the config of
+  `sub-page:scaffolder/templates`. By default, forms use Material UI. A field can call
+  `useScaffolderTheme` to find out which one is active.
+- A Backstage UI field shouldn't mark its input as invalid: the browser then blocks the form
+  submission and the validation never runs again. The form shows the field's errors itself.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

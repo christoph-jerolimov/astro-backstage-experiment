@@ -1,6 +1,6 @@
 ---
 title: What is Backstage?
-description: Backstage is a framework for developer portals. A small portal in this post shows its main parts, a catalog, templates, a search and a home page.
+description: Backstage is an open source framework for building developer portals. Explore a live portal with a catalog, templates, search and a home page, and see whether it fits your company.
 pubDate: 2026-12-17T10:00:00Z
 tags: [backstage, getting-started, users]
 ---
@@ -11,92 +11,93 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import PortalApp from '../../backstage/portal/PortalApp.astro';
 import catalogInfo from '../../backstage/portal/catalog/shop-frontend.yaml?raw';
 
-[Backstage](https://backstage.io) is an open source framework for **developer portals**. A
-developer portal is one website for everything about the software of a company: which
-services exist, who owns them, where their documentation is, and how to start a new one.
+In most companies, the answers to "which services do we have, who owns them, and where are
+their docs?" are scattered across wikis, spreadsheets and chat threads.
+[Backstage](https://backstage.io) is an open source framework for building a **developer
+portal**: one website for everything about your company's software. This post shows its main
+parts in a small, live portal and helps you decide whether it fits your company.
 
-Spotify built it for its own teams and made it open source in 2020. Today it is a project of
-the [Cloud Native Computing Foundation](https://www.cncf.io/projects/backstage/), with an
-Apache 2.0 license.
+Spotify built Backstage for its own teams and open-sourced it in 2020. It is now a
+[Cloud Native Computing Foundation](https://www.cncf.io/projects/backstage/) project, licensed
+under Apache 2.0.
 
-This is a small portal. It is a real Backstage app that runs in this post, with a shop as
-its example:
+Below is a small portal for an example online shop. It's a real Backstage app, running in
+your browser:
 
 <AppFrame>
   <PortalApp />
 </AppFrame>
 
-## A tour
+## Take a quick tour
 
-- **Catalog** lists the software. Open **Shop API**: the page shows its owner, the system
-  that it is a part of, and what it depends on. Every name is a link to the next page.
-- Press the star next to the name, and go back to **Home**: the entity is in the list of
-  your starred entities.
+- **Catalog** lists the software. Open **Shop API**: its page shows the owner, the system it
+  belongs to, and what it depends on. Every name links to another page.
+- Click the star next to the name, then go back to **Home**: the entity now appears in your
+  starred entities.
 - **Create** has a template for a new service. Choose it, fill in the form and create the
-  service. The steps of the template run, and the page shows their log. Nothing is created
-  in this post, a real template would make a repository.
-- **Search** finds entities of the catalog. Search for `invoice`.
+  service. The template's steps run and the page shows their log. Nothing is actually created
+  here; a real template would create a repository.
+- **Search** finds catalog entities. Try searching for `invoice`.
 
-## The questions that a portal answers
+## The questions a portal answers
 
 | Question                                       | Part of Backstage  |
 | :--------------------------------------------- | :----------------- |
 | Which services do we have, and who owns them?  | Software Catalog   |
 | What breaks when this database is down?        | Software Catalog   |
 | How do I start a new service the right way?    | Software Templates |
-| Where is the documentation of this service?    | TechDocs           |
+| Where are the docs for this service?           | TechDocs           |
 | Where was that page about invoices?            | Search             |
 | What are the pipelines, alerts and costs here? | Plugins            |
 
-Without a portal, the answers are in wikis, spreadsheets, chat channels and the heads of
-colleagues.
+Without a portal, the answers live in wikis, spreadsheets, chat channels and colleagues'
+heads.
 
 ## The main parts
 
-- The **Software Catalog** is the center. It knows every piece of software as an _entity_:
-  components, APIs, resources and systems, and the teams and people that own them. The
-  entities come from small YAML files that live next to the code.
-- **Software Templates** create new software. A template is a form and a list of steps, for
+- The **Software Catalog** is the core. It tracks every piece of software as an _entity_:
+  components, APIs, resources and systems, plus the teams and people who own them. Entities
+  are defined in small YAML files that live next to the code.
+- **Software Templates** create new software. A template is a form plus a list of steps, for
   example: copy a skeleton, create a repository, register the result in the catalog. The
-  plugin behind them is called the scaffolder.
-- **TechDocs** shows documentation that is written in Markdown and kept next to the code.
-  There is a post about [its reader page](../techdocs-reader-page/).
-- The **Search** has one index for the catalog, the documentation and what other plugins
-  add to it.
-- **Plugins** add everything else. A page for the pipelines of a service, a tab with its
-  Kubernetes pods, a card with the on-call person: each is a plugin. There are hundreds of
-  [open source plugins](https://backstage.io/plugins), and a company writes its own for its
-  own tools.
+  plugin that runs them is called the _scaffolder_.
+- **TechDocs** renders documentation written in Markdown and kept next to the code. There's a
+  post about [its reader page](../techdocs-reader-page/).
+- **Search** has one index covering the catalog, the docs, and anything other plugins add.
+- **Plugins** add everything else. A page with a service's pipelines, a tab with its
+  Kubernetes pods, a card showing who's on call: each is a plugin. There are hundreds of
+  [open source plugins](https://backstage.io/plugins), and companies write their own for
+  in-house tools.
 
-## One file for an entity
+## One file per entity
 
-This is all that the catalog needs to know the shop frontend. The file is in the repository
-of the website:
+This is all the catalog needs to know about the shop frontend. The file, usually named
+`catalog-info.yaml`, lives in the website's repository:
 
 <Code code={catalogInfo} lang="yaml" themes={codeThemes} />
 
-The team that owns the code owns this file too. That is why a catalog in Backstage stays
-correct: the data is changed with the code, by the people who know it.
+The team that owns the code owns this file too. That's why a Backstage catalog stays
+accurate: the data changes along with the code, by the people who know it best.
 
-## A framework, and not a product
+## A framework, not a product
 
-Nobody downloads Backstage and starts it. A company creates its own app with
-`npx @backstage/create-app`, chooses plugins, and runs the result. Two portals of two
-companies can look very different.
+You don't download Backstage and run it. A company creates its own app with
+`npx @backstage/create-app`, picks plugins, and deploys the result. Two companies' portals can
+look very different.
 
-That is work. It is also the reason why Backstage fits to companies with very different
-tools: a portal shows the tools that a company already has, and does not replace them.
+That takes work. It's also why Backstage suits companies with very different toolchains: the
+portal shows the tools a company already uses instead of replacing them.
 
-- Backstage is **not** a CI system, a monitoring tool or a place where code runs. It shows
-  their data, and links to them.
-- Backstage is **not** only for large companies, but its value grows with the number of
-  teams and services.
+- Backstage is **not** a CI system, a monitoring tool, or a place where your code runs. It
+  shows data from those tools and links to them.
+- Backstage is **not** only for large companies, but its value grows with the number of teams
+  and services.
 
-## What is real in this post
+## What's real in this post
 
-The app above is made of the real plugins of Backstage: home, catalog, scaffolder and
-search. A real portal also has a backend with a database. Here, small modules answer the
-requests of the plugins in the browser, from six YAML files with twelve entities.
+The app above uses the real Backstage plugins: home, catalog, scaffolder and search. A real
+portal also has a backend with a database. Here, small modules in the browser answer the
+plugins' requests, using six YAML files that define twelve entities.
 
 ## The series
 
@@ -104,23 +105,23 @@ This post starts a series for people who are new to Backstage:
 
 - [How Backstage works](../how-backstage-works/): an app, a backend and plugins
 - [The Software Catalog](../software-catalog/): entities, YAML files and relations
-- [The search](../backstage-search/): one index for the whole portal
-- [The home page](../home-page/): a start page that every user arranges
+- [Search](../backstage-search/): one index for the whole portal
+- [The home page](../home-page/): a start page each user arranges
 - [Software Templates](../software-templates/): a new service from a form
 - [Notifications and signals](../notifications-and-signals/): the portal tells you what
   happened
 - [TechDocs](../techdocs/): documentation next to the code
 - [Sign-in and identity](../sign-in-and-identity/): who you are in the portal
-- [Permissions](../permissions-for-users/): who may do what in the portal
-- [The app-config.yaml](../app-config/): a portal that is configured, not programmed
-- [Feature flags](../feature-flags/): try a new feature before everybody gets it
-- [API docs](../api-docs/): every API of the company in one list
-- [Kubernetes](../kubernetes/): the pods of your service, in the portal
-- [User settings](../user-settings/): your theme, your language, your accounts
+- [Permissions](../permissions-for-users/): who can do what in the portal
+- [app-config.yaml](../app-config/): a portal you configure instead of program
+- [Feature flags](../feature-flags/): try a feature before everyone gets it
+- [API docs](../api-docs/): all of your company's APIs in one list
+- [Kubernetes](../kubernetes/): your service's pods, in the portal
+- [User settings](../user-settings/): your theme, language and accounts
 - [Teams and people](../teams-and-people/): who is in a team, and what it owns
 - [Registering your service](../registering-a-service/): how a `catalog-info.yaml` gets
   into the catalog
-- [The catalog graph](../catalog-graph/): the relations of a system as a picture
+- [The catalog graph](../catalog-graph/): a system's relations as a picture
 
-The series is for the people who use a portal. If you write code for one, start with
+This series is for people who use a portal. If you write code for one, start with
 [Developing plugins for Backstage](../developing-plugins/).

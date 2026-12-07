@@ -1,8 +1,8 @@
 ---
-title: 'page:catalog/entity: groups for the tabs of an entity'
-description: The page of an entity is one extension of the catalog plugin. Its config names the groups of the tabs, their order, and where the contents of other groups go.
+title: 'page:catalog/entity: group the tabs of your entity pages'
+description: Configure the catalog entity page in app-config.yaml to define your own tab groups, their order, and where content from other plugins' groups ends up.
 pubDate: 2026-12-12T09:30:00Z
-tags: [backstage, catalog, users]
+tags: [backstage, catalog, developers]
 ---
 
 import { Code } from 'astro:components';
@@ -12,27 +12,26 @@ import EntityPageApp from '../../backstage/entity-page/EntityPageApp.astro';
 import appSource from '../../backstage/entity-page/EntityPageApp.tsx?raw';
 import pluginSource from '../../backstage/entity-page/pipelinesPlugin.tsx?raw';
 
-`page:catalog/entity` is the page of an entity. The catalog plugin creates it once, from the
-[PageBlueprint](../page-blueprint/). The headers, the tabs and the menu items of other
-plugins attach to it. The page itself only has a config, and that is about the tabs: plugins
-choose a group for their contents, the app decides which groups there are.
+`page:catalog/entity` is the entity page. The catalog plugin creates it once, from
+[PageBlueprint](../page-blueprint/), and other plugins attach their headers, tabs and menu items
+to it. The page's own config is all about tabs: plugins pick a group for their content, and your
+app decides which groups exist.
 
-This app has the plugins of the post about the
-[EntityContentBlueprint](../entity-content-blueprint/), and one more. The config of the page
-has two groups of its own:
+This app has the plugins from the [EntityContentBlueprint](../entity-content-blueprint/) post plus
+one more. The page config defines its own groups:
 
 <AppFrame>
   <EntityPageApp />
 </AppFrame>
 
-Open **Delivery**: it has the deployments and the pipelines, two contents of two plugins.
-Open **Guides**: the runbook comes first, as in the code of its plugin.
+Open **Delivery**: it holds the deployments and the pipelines, content from two different
+plugins. Open **Guides**: the runbook comes first, in the order its plugin defines.
 
-## The config
+## Configure the groups
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-In an `app-config.yaml` the config of the page looks like this:
+In `app-config.yaml`, the page config looks like this:
 
 ```yaml
 app:
@@ -54,32 +53,31 @@ app:
           group: delivery
 ```
 
-## A plugin with a group of the catalog
+## Map a plugin's group with an alias
 
-The new plugin uses `deployment`, one of the groups that the catalog plugin defines. This
-app has no group with that ID. The alias of `delivery` takes its contents:
+The new plugin uses `deployment`, one of the catalog's default groups. This app has no group
+with that ID, so the `delivery` alias picks up its content:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
 ## Things to know
 
-- The ID is `page:catalog/entity`: the extension with the name `entity` of the catalog
-  plugin.
-- `groups` replaces the groups of the catalog plugin: `overview`, `documentation`,
-  `development`, `deployment`, `operation` and `observability`. A list without `overview`
-  has no such group.
-- The tabs of the groups come first, in the order of the list. Contents without a group, or
-  with a group that the app does not know, come after them, each with its own tab.
-- A group with a single content is a regular tab, with the title of the content.
-- The contents of a group are sorted by their title. `contentOrder: natural` keeps the
-  order of the extensions for one group, `defaultContentOrder: natural` for all groups.
-- The config of a content can set its `group`. With `false` the content leaves its group.
-- The key `showNavItemIcons` is only read by the older layout of the page. The post about
-  the [EntityHeaderBlueprint](../entity-header-blueprint/) shows when the catalog uses that
+- The ID is `page:catalog/entity`: the catalog plugin's extension named `entity`.
+- `groups` replaces the catalog's default groups: `overview`, `documentation`, `development`,
+  `deployment`, `operation` and `observability`. If your list leaves out `overview`, there's no
+  such group.
+- Group tabs come first, in the order of the list. Content without a group, or with a group the
+  app doesn't know, comes after them, each in its own tab.
+- A group with a single piece of content is a regular tab, titled after that content.
+- Content within a group is sorted by title. `contentOrder: natural` keeps the extension order
+  for one group, `defaultContentOrder: natural` for all groups.
+- A content extension's own config can set its `group`. `group: false` takes it out of its group.
+- `showNavItemIcons` is only read by the page's older layout. The
+  [EntityHeaderBlueprint](../entity-header-blueprint/) post shows when the catalog uses that
   layout.
-- The inputs of the page are `contents` for the `EntityContentBlueprint`, `headerLayouts`
-  for the [EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/), `headers` for
-  the `EntityHeaderBlueprint` and `contextMenuItems` for the
+- The page's inputs are `contents` for `EntityContentBlueprint`, `headerLayouts` for
+  [EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/), `headers` for
+  `EntityHeaderBlueprint` and `contextMenuItems` for
   [EntityContextMenuItemBlueprint](../entity-context-menu-item-blueprint/).
 
 This post is part of a series about

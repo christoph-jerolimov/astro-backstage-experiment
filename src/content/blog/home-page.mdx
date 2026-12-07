@@ -1,6 +1,6 @@
 ---
-title: 'The home page: a start page that every user arranges'
-description: The home plugin of Backstage gives a portal a start page. It is made of widgets, the config has a default layout, and every user can change it.
+title: 'The home page: a start page each user arranges for their work'
+description: The Backstage home plugin gives your portal a start page built from widgets. Set a default layout in config, let each user rearrange it, and track recently visited pages.
 pubDate: 2026-12-17T08:00:00Z
 tags: [backstage, getting-started, home, users]
 ---
@@ -9,45 +9,47 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import HomeIntroApp from '../../backstage/home-intro/HomeIntroApp.astro';
 import HomeLayoutsApp from '../../backstage/home-intro/HomeLayoutsApp.astro';
 
-[The catalog](../software-catalog/) has everything, and [the search](../backstage-search/)
-finds everything. The home page is for the few things that one person needs every day: the
-links of the team, the components they work on, the pages they were on yesterday.
+[The catalog](../software-catalog/) has everything, and [search](../backstage-search/) finds
+everything. But most people need the same few things every day: their team's links, the
+components they work on, the pages they had open yesterday. The home page puts those in one
+place. This post shows how it's built from widgets, how you set a default layout for
+everyone, and how each user can change it.
 
-The home plugin builds this page from **widgets**. The portal team chooses a layout for
-everyone, and every user can change it for themselves.
+The home plugin builds the page from **widgets**. The portal team picks a layout for
+everyone, and each user can adjust it for themselves.
 
 <AppFrame>
   <HomeIntroApp />
 </AppFrame>
 
-- Open **Catalog**, then a component, then **Home** again. **Recently Visited** and
-  **Most Visited** have both pages now.
-- On the page of a component, click the star next to its name. The home page lists it under
+- Open **Catalog**, then a component, then **Home** again. **Recently Visited** and **Most
+  Visited** now list both pages.
+- On a component's page, click the star next to its name. The home page lists it under
   **Your Starred Entities**.
-- Type `invoice` into the search field and press Enter. The search page opens with the
-  results.
-- Click **Edit**. Drag a widget to another place, change its size at the corner, delete it
-  with the bin, or get a new one with **Add widget**. **Save** keeps the page.
-- The panel below the app shows what the app stores for you. After **Save**, the layout is
-  there. **Empty the storage** brings the page of the config back.
+- Type `invoice` in the search field and press Enter. The search page opens with the results.
+- Click **Edit**. Drag a widget somewhere else, resize it from its corner, delete it with the
+  trash icon, or add one with **Add widget**. **Save** keeps your changes.
+- The panel below the app shows what the app stores for you. After **Save**, your layout
+  appears there. **Empty the storage** brings back the layout from the config.
 
 ## Widgets
 
-A widget is a card with one job. These are in the app above:
+A widget is a card that does one job. The app above has these:
 
-| Widget                | From              | What it shows                               |
-| :-------------------- | :---------------- | :------------------------------------------ |
-| Search                | The search plugin | A field that leads to the search page       |
-| Toolkit               | The home plugin   | Links, from the config                      |
-| Your Starred Entities | The home plugin   | The entities that you starred in a catalog  |
-| Recently Visited      | The home plugin   | The last pages you opened, the newest first |
-| Most Visited          | The home plugin   | The pages you opened most often             |
+| Widget                | From              | What it shows                           |
+| :-------------------- | :---------------- | :-------------------------------------- |
+| Search                | The search plugin | A field that opens the search page      |
+| Toolkit               | The home plugin   | Links from the config                   |
+| Your Starred Entities | The home plugin   | The catalog entities you starred        |
+| Recently Visited      | The home plugin   | The pages you opened last, newest first |
+| Most Visited          | The home plugin   | The pages you open most often           |
 
-The home plugin has two more, a clock for several time zones and a random joke. They are
-turned off in this post.
+The home plugin has two more, a world clock and a random joke, which are turned off in this
+post.
 
-A widget is an extension, so the config of the app can turn it off or change it. These are
-the links of the toolkit:
+A widget is an _extension_, a piece a plugin adds to the app, so you can turn it off or
+configure it in the app's config. Here, the first entry turns off the joke widget and the
+second sets the toolkit's links:
 
 ```yaml
 app:
@@ -62,14 +64,14 @@ app:
               url: https://ci.example.com
 ```
 
-Any plugin can bring a widget, as the search plugin does. Your own plugin can too: a widget
-for the open pull requests of a team, or for the person who is on call. The post about the
-[HomePageWidgetBlueprint](../home-page-widget-blueprint/) shows how.
+Any plugin can provide a widget, as the search plugin does. Your own plugin can too: say, a
+widget with a team's open pull requests, or with who's on call. The
+[HomePageWidgetBlueprint](../home-page-widget-blueprint/) post shows how.
 
-## The layout for everyone
+## Set the default layout
 
-What a user sees before they change anything is in the config of the page. This is the
-layout of the app above:
+What users see before they change anything comes from the page's config. This is the layout
+of the app above:
 
 ```yaml
 app:
@@ -84,40 +86,39 @@ app:
             - { component: HomePageMostVisited, column: 6, row: 5, width: 6, height: 4 }
 ```
 
-- The page is a grid with twelve columns. `column` and `width` count columns, `row` and
-  `height` count rows.
-- `component` is the name of a widget. It is not the ID of its extension: the widget
-  `home-page-widget:home/toolkit` has the name `HomePageToolkit`.
-- `movable`, `resizable` and `deletable` can be `false`. The widget then stays as it is in
-  the edit mode.
+- The page is a 12-column grid. `column` and `width` count columns; `row` and `height` count
+  rows.
+- `component` is the widget's name, not its extension ID: the
+  `home-page-widget:home/toolkit` widget is named `HomePageToolkit`.
+- Set `movable`, `resizable` or `deletable` to `false` to lock a widget in edit mode.
 
-The next app has the same plugins and three configs:
+The next app has the same plugins and three different configs:
 
 <AppFrame>
   <HomeLayoutsApp />
 </AppFrame>
 
-With **A search that stays**, click **Edit**: the search field has no bin and no corner to
-drag. With **No default**, the page starts in the edit mode and waits for the first widget.
+With **A search that stays**, click **Edit**: the search field has no trash icon and no
+corner to drag. With **No default**, the page starts in edit mode and waits for the first
+widget.
 
-## The layout of one user
+## Where each user's layout is stored
 
-**Save** writes the layout to the storage of the app. The panel below the first app shows
-it: a list of widgets, each with its place and size.
+**Save** writes the layout to the app's storage. The panel below the first app shows it: a
+list of widgets, each with its position and size.
 
-By default, the storage of a Backstage app is the `localStorage` of the browser. So the
-layout belongs to one browser: on another computer, the same user sees the default again.
-With the backend plugin for user settings, `@backstage/plugin-user-settings-backend`, and
-the storage API that belongs to it, the values are in the database of the backend, and the
-page follows the user.
+By default, a Backstage app stores this in the browser's `localStorage`, so the layout belongs
+to one browser. On another computer, the same user sees the default again. With the user
+settings backend plugin, `@backstage/plugin-user-settings-backend`, and its matching storage
+API, the values live in the backend's database and follow the user everywhere.
 
-A user with a layout of their own does not get changes of the default. **Restore defaults**
-in the edit mode fetches the current one.
+Once users save their own layout, they no longer get changes to the default. **Restore
+defaults** in edit mode brings back the current default.
 
-## Visited pages
+## Track visited pages
 
-The two widgets for visits need someone who remembers the pages. The home plugin has both
-parts, and both are turned off by default:
+The two visit widgets need something that records the pages you open. The home plugin has
+both parts, and both are off by default:
 
 ```yaml
 app:
@@ -126,41 +127,43 @@ app:
     - app-root-element:home/visit-listener: true
 ```
 
-- The **listener** sits at the root of the app and tells the API about every page that
-  opens.
-- The **API** keeps the visits, with a count and a time, in the storage of the app. The
-  panel below the first app shows them as **The visited pages**.
+- The **listener** sits at the root of the app and reports every page that opens to the API.
+- The **API** stores each visit, with a count and a timestamp, in the app's storage. The panel
+  below the first app shows them as **The visited pages**.
 
-For the page of an entity, the name of the visit comes from the entity. For other pages it
-is the path, when it has one part like `/catalog`, or else the title of the browser tab.
+For an entity page, the visit is named after the entity. For other pages, it's the path if
+the path has a single segment like `/catalog`, and the browser tab title otherwise.
 
 ## Things to know
 
-- The page is at `/home`. The config can move it: with `path: /` in the config of
-  `page:home`, it is the first page of the portal.
-- In a narrow window the grid has fewer columns, and widgets that are next to each other
-  move below each other.
-- Without a `defaultConfig`, the page is empty, and every user has to build their own.
-- The starred entities are in the storage of the app too. The catalog writes them, and the
-  widget of the home page only reads them.
-- The home page itself is a visit like every other page. The visits API has an option
-  `canSave` to leave pages out, and `transformPathname` to count several paths as one page.
-- The grid is the default of the page. A plugin module can replace it with a layout of its
-  own, for example one that nobody can edit. The post about the
-  [HomePageLayoutBlueprint](../home-page-layout-blueprint/) has one.
+- The page lives at `/home`. To make it the portal's start page, set `path: /` in the
+  `page:home` config.
+- In a narrow window, the grid has fewer columns, and side-by-side widgets stack.
+- Without a `defaultConfig`, the page starts empty and every user has to build their own.
+- Starred entities are also kept in the app's storage. The catalog writes them; the home page
+  widget only reads them.
+- The home page itself counts as a visit like any other page. The visits API has a `canSave`
+  option to leave pages out, and `transformPathname` to count several paths as one page.
+- The grid is the page's default layout. A plugin module can replace it with its own, for
+  example one that nobody can edit. The
+  [HomePageLayoutBlueprint](../home-page-layout-blueprint/) post has an example.
 
-## What is real in this post
+## What's real in this post
 
-The apps have the home plugin, the catalog plugin and the search plugin, and the page, the
-widgets and the edit mode are theirs. Three things are different from a portal:
+The apps use the home, catalog and search plugins; the page, the widgets and the edit mode
+are theirs. Three things differ from a real portal:
 
-- The storage is in memory, one for each app. A reload of this post starts again, and the
-  apps do not share their values.
-- The frame of an app in this post is narrower than a browser window, and the default grid
-  would put all widgets below each other. The apps have a layout module that renders the
-  same grid with twelve columns at this width.
-- The visits API is the one of the home plugin with `canSave`, so the home page is not in
+- Storage is in memory, separate for each app. Reloading this post resets it, and the apps
+  don't share values.
+- The app frames in this post are narrower than a browser window, so the default grid would
+  stack every widget. The apps use a layout module that renders the same 12-column grid at
+  this width.
+- The visits API is the home plugin's, with `canSave` set so the home page doesn't appear in
   its own lists.
 
-The catalog and the search are the ones of the other posts of this series, without a
-backend.
+The catalog and search are the same as in the other posts of this series, without a backend.
+
+## What next
+
+Next, see how [Software Templates](../software-templates/) let teams create a new service
+from a form.
