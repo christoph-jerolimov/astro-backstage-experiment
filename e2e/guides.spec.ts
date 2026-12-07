@@ -124,6 +124,7 @@ test.describe('developing plugins', () => {
       'Config in a plugin',
       'Errors and messages in a plugin',
       'Six ways to change a plugin that is not yours',
+      'Making a plugin extensible',
       'Migrating a plugin from the old frontend system',
     ]);
     for (const link of await path.getByRole('link').all()) {
@@ -965,5 +966,123 @@ test.describe('errors and messages in a plugin', () => {
     await expect(noError(page)).toHaveText('No error so far.');
     await expect(services(app)).toHaveCount(3);
     await expect(app.getByRole('alertdialog')).toHaveCount(0);
+  });
+});
+
+test.describe('making a plugin extensible', () => {
+  const title = 'Services portal';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/extensible-plugin/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(table(app)).toBeVisible();
+    return app;
+  }
+
+  const table = (app: Locator) => app.getByRole('table', { name: 'Services' });
+  const headers = (app: Locator) => table(app).getByRole('columnheader');
+  const summary = (app: Locator) => app.getByRole('note', { name: 'Summary' });
+  const plugin = (page: Page, name: string) =>
+    page.getByRole('checkbox', { name: new RegExp(`^${name} plugin`) });
+  const config = (page: Page) => page.getByRole('checkbox', { name: /^Config of the app/ });
+  /** The extensions that the panel below the app lists for an input of the page. */
+  const attached = (page: Page, input: string) =>
+    page.getByRole('list', { name: input, exact: true }).getByRole('listitem');
+
+  test('a plugin without a page adds a column to the table', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(headers(app)).toHaveText(['Service', 'Owner', 'On call']);
+    await expect(table(app).getByRole('row').nth(2).getByRole('cell')).toHaveText([
+      'Shop frontend',
+      'Team Storefront',
+      'Ada Lovelace',
+    ]);
+    await expect(summary(app)).toHaveText('3 services.');
+    await expect(attached(page, 'columns')).toHaveText(['service-column:on-call (plugin on-call)']);
+    await expect(attached(page, 'summary')).toHaveText([
+      'Nothing is attached. The page shows its own summary.',
+    ]);
+  });
+
+  test('the summary of a plugin replaces the one of the page', async ({ page }) => {
+    const app = await open(page);
+
+    await plugin(page, 'Costs').check();
+
+    await expect(headers(app)).toHaveText(['Service', 'Owner', 'On call', 'Cost per month']);
+    await expect(summary(app)).toHaveText('3 services cost 695 € per month.');
+    await expect(attached(page, 'summary')).toHaveText(['service-summary:costs (plugin costs)']);
+  });
+
+  test('the columns are in the order of the plugins of the app', async ({ page }) => {
+    const app = await open(page);
+
+    await plugin(page, 'Quality').check();
+    await plugin(page, 'On-call').uncheck();
+    await plugin(page, 'On-call').check();
+
+    // The order of the clicks does not matter. The app has its plugins in a fixed order.
+    await expect(headers(app)).toHaveText(['Service', 'Owner', 'On call', 'Tests']);
+    await expect(summary(app)).toHaveText('2 of 3 services have green tests.');
+  });
+
+  test('two summaries for an input that takes one stop the app', async ({ page }) => {
+    const app = await open(page);
+
+    await plugin(page, 'Costs').check();
+    await plugin(page, 'Quality').check();
+
+    await expect(app.getByRole('heading', { name: 'App startup failed' })).toBeVisible();
+    await expect(app).toContainText(
+      "EXTENSION_ATTACHMENT_CONFLICT: expected at most one 'summary' input but received multiple: 'service-summary:costs', 'service-summary:quality'",
+    );
+    await expect(table(app)).toHaveCount(0);
+    // The tree of extensions is there without the page.
+    await expect(attached(page, 'summary')).toHaveText([
+      'service-summary:costs (plugin costs)',
+      'service-summary:quality (plugin quality)',
+    ]);
+  });
+
+  test('the config of the app turns one summary off, and the app starts', async ({ page }) => {
+    const app = await open(page);
+    await plugin(page, 'Costs').check();
+    await plugin(page, 'Quality').check();
+    await expect(app.getByRole('heading', { name: 'App startup failed' })).toBeVisible();
+
+    await config(page).check();
+
+    await expect(page.getByLabel('app-config.yaml')).toHaveText(
+      /app:\s+extensions:\s+- service-summary:quality: false/,
+    );
+    await expect(headers(app)).toHaveText([
+      'Service',
+      'Owner',
+      'On call',
+      'Cost per month',
+      'Tests',
+    ]);
+    await expect(summary(app)).toHaveText('3 services cost 695 € per month.');
+    await expect(attached(page, 'summary')).toHaveText([
+      'service-summary:quality (plugin quality, turned off)',
+      'service-summary:costs (plugin costs)',
+    ]);
+
+    // Without the config, the conflict is back.
+    await config(page).uncheck();
+    await expect(app.getByRole('heading', { name: 'App startup failed' })).toBeVisible();
+  });
+
+  test('the page works without any other plugin', async ({ page }) => {
+    const app = await open(page);
+
+    await plugin(page, 'On-call').uncheck();
+
+    await expect(headers(app)).toHaveText(['Service', 'Owner']);
+    await expect(summary(app)).toHaveText('3 services.');
+    await expect(attached(page, 'columns')).toHaveText([
+      'Nothing is attached. The table has the columns of the plugin.',
+    ]);
   });
 });
