@@ -1011,7 +1011,9 @@ test.describe('AddonBlueprint', () => {
 
     // The reader of TechDocs scrolls the window to the top for a new page.
     await page.evaluate(() => window.scrollTo({ top: 400 }));
-    await app.getByRole('link', { name: 'Deployments' }).click();
+    // Not `click()`: when its first try fails, Playwright scrolls the link to another place
+    // of the window for the next one, and that is not a scroll of the reader.
+    await app.getByRole('link', { name: 'Deployments' }).dispatchEvent('click');
     await expect(article.getByRole('heading', { level: 1 })).toHaveText('Deployments');
     await expect(app.getByRole('status')).toHaveText('34 words, about 1 min to read');
     // It scrolls a moment after the page is there.

@@ -10,7 +10,8 @@ import { backstageAppsLoaded, pages } from './helpers';
 const screenshotStyles = readFileSync('e2e/screenshots.css', 'utf8');
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test.describe(`${colorScheme} theme`, () => {
+  // The tag is for the CI workflow: these tests are the slowest, and run in jobs of their own.
+  test.describe(`${colorScheme} theme`, { tag: '@screenshot' }, () => {
     test.use({ colorScheme });
 
     for (const { name, path } of pages) {

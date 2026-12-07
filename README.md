@@ -42,9 +42,9 @@ follows a change of this key: from another tab, or from the settings page of an 
 The end-to-end tests take a full-page screenshot of the home page, of the pages `/blog/` and
 `/tutorials/` and of every post, in both themes, and compare them with the images in
 `e2e/screenshots`. A layout change makes
-the tests (and with them the CI workflow) fail. The workflow then uploads a
-`playwright-report` artifact, its HTML report shows the expected and the actual screenshot
-and their difference.
+the tests (and with them the CI workflow) fail. The job of the failed tests then uploads an
+artifact, for example `playwright-report-screenshots-1`. Its HTML report shows the expected
+and the actual screenshot and their difference.
 
 After an intended change, and for every new post, update the screenshots and commit them:
 
@@ -508,6 +508,13 @@ the last step is the plugin of `your-first-plugin`.
 
 ## CI and publishing
 
-- `.github/workflows/ci.yml` checks the formatting, type-checks, tests (unit and end-to-end) and builds every pull request and the `main` branch. The end-to-end tests run in parallel, with a worker for every core.
+- `.github/workflows/ci.yml` checks the formatting, type-checks, tests (unit and end-to-end) and builds every pull request and the `main` branch. Its jobs run at the same time:
+  - `checks`: formatting, types and unit tests, without a browser.
+  - `e2e (apps-1)` to `e2e (apps-3)`: the end-to-end tests of the apps, in three parts.
+  - `e2e (screenshots-1)` and `e2e (screenshots-2)`: the screenshot tests, in two parts. They have the tag `@screenshot`.
+  - `build-and-test`: passes if all jobs above passed. It is the one check to look at, or to require for a merge.
+
+  Every `e2e` job builds the site and runs its part with a worker for every core. More tests need no change of the workflow: Playwright splits them over the parts (`--shard`).
+
 - `.github/workflows/publish.yml` publishes the `main` branch to GitHub Pages. This
   requires **Settings → Pages → Source** to be set to **GitHub Actions**.
