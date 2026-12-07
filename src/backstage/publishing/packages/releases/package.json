@@ -1,0 +1,61 @@
+{
+  "name": "@acme/backstage-plugin-releases",
+  "version": "1.4.0",
+  "description": "The releases of a service, and who made them",
+  "backstage": {
+    "role": "frontend-plugin",
+    "pluginId": "releases",
+    "pluginPackages": [
+      "@acme/backstage-plugin-releases"
+    ]
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "homepage": "https://acme.example/backstage/releases",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/acme/backstage-plugins",
+    "directory": "plugins/releases"
+  },
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "package.json": [
+        "package.json"
+      ]
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "start": "backstage-cli package start",
+    "build": "backstage-cli package build",
+    "lint": "backstage-cli package lint",
+    "test": "backstage-cli package test",
+    "clean": "backstage-cli package clean",
+    "prepack": "backstage-cli package prepack",
+    "postpack": "backstage-cli package postpack"
+  },
+  "dependencies": {
+    "@backstage/frontend-plugin-api": "^1.0.0",
+    "@backstage/ui": "^0.20.0"
+  },
+  "peerDependencies": {
+    "react": "^16.13.1 || ^17.0.0 || ^18.0.0"
+  },
+  "devDependencies": {
+    "@backstage/cli": "^0.36.8",
+    "@backstage/frontend-dev-utils": "^1.0.0",
+    "@backstage/frontend-test-utils": "^1.0.0",
+    "react": "^18.0.2"
+  }
+}

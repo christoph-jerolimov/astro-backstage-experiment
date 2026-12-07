@@ -1,0 +1,11 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: backstage-plugin-on-call
+  links:
+    - title: Runbook
+      url: https://acme.example/runbooks/on-call-plugin
+spec:
+  type: backstage-frontend-plugin
+  lifecycle: production
+  owner: team-checkout

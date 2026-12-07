@@ -30,6 +30,11 @@ export interface EmbeddedBackstageAppProps {
    */
   config?: JsonObject;
   /**
+   * More keys for `app` in the config, like `packages` and `pluginOverrides`. The keys that
+   * this component sets win. Keep the object stable between renders.
+   */
+  appConfig?: JsonObject;
+  /**
    * The name of the app in the page, for tests and styles. It is the title by default. An
    * app whose title changes gives a name that stays.
    */
@@ -54,6 +59,7 @@ export default function EmbeddedBackstageApp({
   routeBindings,
   initialPath,
   config,
+  appConfig,
   name,
 }: EmbeddedBackstageAppProps) {
   const [root, setRoot] = useState<JSX.Element>();
@@ -69,6 +75,7 @@ export default function EmbeddedBackstageApp({
             {
               ...config,
               app: {
+                ...appConfig,
                 title,
                 baseUrl: window.location.origin,
                 // Without a sign-in page everybody is a guest. Later entries win, an app can
@@ -93,7 +100,7 @@ export default function EmbeddedBackstageApp({
         {app.createRoot()}
       </SWRConfig>,
     );
-  }, [title, features, extensions, routeBindings, initialPath, config]);
+  }, [title, features, extensions, routeBindings, initialPath, config, appConfig]);
 
   // `isolation` keeps the z-indexes that are used in the app from leaking into the page.
   return (
