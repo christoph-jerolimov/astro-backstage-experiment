@@ -495,24 +495,26 @@ what a team owns needs such a filter.
 These posts are about a task of a plugin developer, not about one blueprint. Their tests are
 in `e2e/guides.spec.ts`.
 
-| Post                 | Apps            | What they show                                               |
-| :------------------- | :-------------- | :----------------------------------------------------------- |
-| `developing-plugins` | PluginPartsApp  | The start page for developers: a plugin with five extensions |
-|                      |                 | and a panel that turns them off with `app.extensions`        |
-| `user-identity`      | IdentityDevApp  | A plugin that asks the identity API for the user, lists the  |
-|                      |                 | owned components, and calls its backend with the fetch API   |
-| `changing-a-plugin`  | OverridesApp    | A plugin and six ways to change it from outside: config, a   |
-|                      |                 | translation, a component, an API and two kinds of overrides  |
-| `your-first-plugin`  | FirstPluginApp  | A plugin in three steps: a page, an API that asks a backend, |
-|                      |                 | and a card on the pages of components in the catalog         |
-| `testing-a-plugin`   | TestCasesApp    | The cases of the unit test of a card, rendered in an app     |
-|                      |                 | with the fake API of each case and a check for its text      |
-| `migrating-a-plugin` | MigrationApp    | A plugin of the old frontend system at three steps of its    |
-|                      |                 | migration: converted, with blueprints, and migrated          |
-| `plugin-config`      | PluginConfigApp | A plugin that reads its keys with the config API, for six    |
-|                      |                 | `app-config.yaml` files, with and without a config schema    |
-| `plugin-errors`      | PluginErrorsApp | A plugin whose backend can go down: an error in the page,    |
-|                      |                 | toasts, the error API, and the error boundary of a tab       |
+| Post                 | Apps                | What they show                                               |
+| :------------------- | :------------------ | :----------------------------------------------------------- |
+| `developing-plugins` | PluginPartsApp      | The start page for developers: a plugin with five extensions |
+|                      |                     | and a panel that turns them off with `app.extensions`        |
+| `user-identity`      | IdentityDevApp      | A plugin that asks the identity API for the user, lists the  |
+|                      |                     | owned components, and calls its backend with the fetch API   |
+| `changing-a-plugin`  | OverridesApp        | A plugin and six ways to change it from outside: config, a   |
+|                      |                     | translation, a component, an API and two kinds of overrides  |
+| `your-first-plugin`  | FirstPluginApp      | A plugin in three steps: a page, an API that asks a backend, |
+|                      |                     | and a card on the pages of components in the catalog         |
+| `testing-a-plugin`   | TestCasesApp        | The cases of the unit test of a card, rendered in an app     |
+|                      |                     | with the fake API of each case and a check for its text      |
+| `migrating-a-plugin` | MigrationApp        | A plugin of the old frontend system at three steps of its    |
+|                      |                     | migration: converted, with blueprints, and migrated          |
+| `plugin-config`      | PluginConfigApp     | A plugin that reads its keys with the config API, for six    |
+|                      |                     | `app-config.yaml` files, with and without a config schema    |
+| `plugin-errors`      | PluginErrorsApp     | A plugin whose backend can go down: an error in the page,    |
+|                      |                     | toasts, the error API, and the error boundary of a tab       |
+| `extensible-plugin`  | ExtensiblePluginApp | A plugin with two inputs, and three plugins that attach      |
+|                      |                     | columns and a summary to them: one input takes one extension |
 
 The app of `user-identity` has the sign-in page of `sign-in-and-identity`, with a token for
 the session. `src/backstage/identity/backendFetchModule.ts` replaces the fetch API of the app
@@ -556,6 +558,14 @@ The plugin of `plugin-errors` is `src/backstage/plugin-errors/deployPlugin.tsx`.
 below the app lists what it got. `deployPage.test.tsx` tests the page with `mockApis.toast()` and
 `mockApis.error()`. One button of the page has no handler for a failed promise on purpose: the
 browser tests of this post cause an unhandled rejection, and expect the toast of the app for it.
+
+The plugin of `extensible-plugin` is `src/backstage/extensible-plugin/servicesPlugin.tsx`, and
+`servicesReact.tsx` has its two blueprints, as the library package of a real plugin has them.
+`otherPlugins.tsx` has the three plugins that use the blueprints. With the costs plugin and the
+quality plugin, the app has two extensions for an input that takes one: it shows the error page
+of `createApp`, and the browser tests expect that page. `inputReporterModule.tsx` reads the tree
+of extensions with `coreApis.appTree` for the panel below the app. `extensionPoints.test.tsx`
+starts apps with `renderTestApp`, and has a test for every claim of the post about inputs.
 
 The plugin of `developing-plugins` is `src/backstage/plugin-parts/releasesPlugin.tsx`, with one
 extension of five blueprints. Every part that it draws shows the ID of its extension. `parts.ts`

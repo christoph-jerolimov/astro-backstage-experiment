@@ -1,0 +1,266 @@
+---
+title: 'Making a plugin extensible: inputs and blueprints of your own'
+description: Other plugins add columns to the table of your plugin, and one of them replaces its summary. The post shows the decisions behind an extension point, and what happens when two plugins want the same place.
+pubDate: 2026-12-16T16:00:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ExtensiblePluginApp from '../../backstage/extensible-plugin/ExtensiblePluginApp.astro';
+import librarySource from '../../backstage/extensible-plugin/servicesReact.tsx?raw';
+import pluginSource from '../../backstage/extensible-plugin/servicesPlugin.tsx?raw';
+import othersSource from '../../backstage/extensible-plugin/otherPlugins.tsx?raw';
+
+Your plugin has a table of services. Then the questions come: can it show who is on call?
+What a service costs? You can add these columns yourself, and your plugin then depends on
+the on-call system and on the billing of your company. Or you open the plugin: other
+plugins add what they know, and your code does not change.
+
+[Your own extension blueprint](../custom-extension-blueprint/) shows how that works, with
+a dashboard and its widgets. This guide is about the decisions: how many extensions a
+place takes, what they give to your plugin, and what you promise to their authors.
+
+The services plugin of this app has two places for other plugins: the columns of the
+table, and the summary below it.
+
+<AppFrame>
+  <ExtensiblePluginApp />
+</AppFrame>
+
+- The on-call plugin is installed. It has no page, only a column. The panel below the app
+  shows its extension at the input `columns`.
+- Turn the **Costs plugin** on. It adds a column, and its summary replaces the one of the
+  page.
+- Turn the **Quality plugin** on too. The app does not start: two plugins have a summary,
+  and the page takes one. The panel shows both at the input `summary`.
+- Turn **Config of the app** on. The app turns one of the summaries off, and starts again.
+  The column of the quality plugin stays, and the panel says which extension is off.
+- Turn all three plugins off. The page works alone, with its own columns and its own
+  summary.
+
+## Three questions for every extension point
+
+An extension point is an **input** of an extension. Before you add one, answer this:
+
+1. **How many?** Any number of extensions, exactly one, or at most one.
+2. **What do they give?** A finished element, a component, or data.
+3. **Who?** Every plugin, or only your own.
+
+## The library
+
+The types and the blueprints are what other plugins import. Think of this file as the
+package `plugin-services-react`:
+
+<Code code={librarySource} lang="tsx" themes={codeThemes} />
+
+## The plugin
+
+The page is the other side. `makeWithOverrides` gives it the two inputs:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## The plugins that extend it
+
+<Code code={othersSource} lang="tsx" themes={codeThemes} />
+
+## How many: the options of an input
+
+| Options of `createExtensionInput` | The input takes | In the factory       | With no extension   | With two extensions |
+| :-------------------------------- | :-------------- | :------------------- | :------------------ | :------------------ |
+| None                              | Any number      | A list               | An empty list       | Both                |
+| `singleton: true`                 | Exactly one     | One value            | An error of the app | An error of the app |
+| `singleton: true, optional: true` | At most one     | A value or undefined | `undefined`         | An error of the app |
+
+An input for many is the safe choice. No plugin can get in the way of another one.
+
+An input for one is a place that two plugins can want. The app above shows what happens
+then: the page is not created, and an app from `createApp` shows **App startup failed**
+with the message of the conflict:
+
+```text
+EXTENSION_ATTACHMENT_CONFLICT: expected at most one 'summary' input but received multiple:
+'service-summary:costs', 'service-summary:quality'
+```
+
+The people who run the app solve it. They turn one of the extensions off:
+
+```yaml
+app:
+  extensions:
+    - service-summary:quality: false
+```
+
+So take a single input only where two extensions make no sense. Ask first if a list would
+work too: two summaries below each other are no problem for a page.
+
+The page of this post has its default in its code: without a summary from a plugin, it
+draws its own. The other way is a default that is an extension of your own plugin. Then
+the app has to turn your default off before another plugin can bring its summary.
+
+## What they give: the data of an extension
+
+An extension gives data to its parent, and a data ref names each piece. There are three
+kinds of data, and they give you more or less control over your page:
+
+| The extension gives | Your page                       | Good for                                 | In this post |
+| :------------------ | :------------------------------ | :--------------------------------------- | :----------- |
+| A React element     | Puts it somewhere               | Cards and widgets that draw everything   | Not used     |
+| A component         | Renders it, with your props     | Parts that need something from your page | The summary  |
+| Data and functions  | Uses them in its own components | Columns, menu items, filters             | A column     |
+
+- **The less an extension draws, the more the page stays one page.** The columns of three
+  plugins look the same here, because the table draws every cell.
+- **A component gets props, and the props are part of the contract.** The summary gets the
+  list of services. A finished element can't get anything from the page.
+- **A boundary for everything that renders.** `ExtensionBoundary.lazyComponent` and
+  `ExtensionBoundary.lazy` put an error boundary around the component of an extension. An
+  error in a summary shows "Error in costs" in the place of the summary, and the table
+  stays.
+- **A function has no boundary.** `cell` runs in the code of the table. When it throws, the
+  whole page is replaced by "Error in services": the error of another plugin, with the
+  name of yours. Keep such functions simple, or catch their errors in the page.
+
+## Who: an internal input
+
+```ts
+columns: createExtensionInput([ServiceColumnBlueprint.dataRefs.column], {
+  internal: true,
+}),
+```
+
+An internal input takes extensions of its own plugin only. That includes the modules that
+an app writes for the plugin. An extension of another plugin is ignored, with a warning in
+the console of the browser.
+
+This is for a plugin that builds its page from extensions for its own reasons: the app can
+turn parts off and order them, and no other plugin depends on the input. It is also a way
+to start. An input can be opened later. To close an open one breaks the plugins that use
+it.
+
+## The blueprint is for the others
+
+A plugin can attach to an input without a blueprint, with `createExtension`. Its author
+then has to know the ID of your page, the name of the input, and the data refs. The
+blueprint knows all that, and asks for the rest:
+
+- **Params are what the author of an extension writes.** A title and a function for a
+  column. Keep them small, and add optional ones later.
+- **The config schema is for the people who run the app.** The title of a column can
+  change in the `app-config.yaml`, without code:
+
+  ```yaml
+  app:
+    extensions:
+      - service-column:on-call:
+          config:
+            title: Who to call
+  ```
+
+- **`attachTo` is not a param.** Nobody can attach a column to the wrong place.
+- **`dataRefs` gives the data refs to your page**, and to tests.
+
+## Where the code lives
+
+A plugin with extension points is two packages:
+
+| Package                 | What is in it                            | Who imports it                 |
+| :---------------------- | :--------------------------------------- | :----------------------------- |
+| `plugin-services`       | The plugin, with the page and its inputs | The app                        |
+| `plugin-services-react` | The blueprints, the data refs, the types | Your plugin, and other plugins |
+
+The blueprint names the page with a string, `page:services`, and does not import it. So
+the on-call plugin depends on the small library, and not on your plugin. It also works in
+an app that does not have the services plugin: its column has no parent there, and the app
+leaves it out, without an error.
+
+## What you promise
+
+From the day another plugin uses it, an extension point is an API:
+
+| Change                                        | For the plugins that use the input              |
+| :-------------------------------------------- | :---------------------------------------------- |
+| A new optional param or config key            | Nothing changes                                 |
+| New data in the input, with `.optional()`     | Nothing changes                                 |
+| New data in the input, required               | Their extensions are not attached: an app error |
+| Another name for the input, or for the page   | Their extensions are left out, without an error |
+| Another name, with `replaces` for the old one | Nothing changes                                 |
+| From many to one                              | Apps with two extensions do not start           |
+
+`replaces` is an option of the input for a move or a new name. The app sends the
+extensions of the old place to the new one:
+
+```ts
+tableColumns: createExtensionInput([ServiceColumnBlueprint.dataRefs.column], {
+  replaces: [{ id: 'page:services', input: 'columns' }],
+}),
+```
+
+## Test it
+
+The blueprints attach to `page:services`, so the test needs the real plugin with the real
+ID. `renderTestApp` of `@backstage/frontend-test-utils` starts an app with plugins:
+
+```tsx
+it('shows the summary of a plugin in the place of its own', async () => {
+  renderTestApp({
+    features: [servicesPlugin, costsPlugin],
+    initialRouteEntries: ['/services'],
+  });
+
+  expect(await screen.findByText('3 services cost 695 € per month.')).toBeTruthy();
+  expect(screen.queryByText('3 services.')).toBeNull();
+});
+```
+
+An error of the start fails such a test. A test for the conflict says that it expects it:
+
+```tsx
+renderTestApp({
+  features: [servicesPlugin, costsPlugin, qualityPlugin],
+  isExpectedError: (error) => error.code === 'EXTENSION_ATTACHMENT_CONFLICT',
+});
+```
+
+`createExtensionTester(servicesPage)` is not the tool here: it gives its subject the ID
+`page:test`, and the columns do not find it. See [Testing a plugin](../testing-a-plugin/)
+for what it is good for.
+
+## Things to know
+
+- **Every extension can have inputs.** A page, a card, a tab, an item of a menu. The
+  catalog is made this way: [the page of an entity](../catalog-entity-page/) has an input
+  for its tabs, and the overview tab has one for its cards.
+- **The order is the order of the app.** The page gets the extensions in the order in
+  which the app has its plugins, and extensions with an entry in the config come first.
+  If your page needs another order, put a value for it into the data and sort.
+- **One parent for an extension.** A list of several places in `attachTo` is deprecated.
+  To share something between places, use a utility API.
+- **Not everything is an input.** Other data for your page is an API that the app
+  replaces. Another look for one part is a swappable component. See
+  [Six ways to change a plugin](../changing-a-plugin/) for the view of the app.
+- **Write the points down.** The ID of the page, the names of the inputs and the
+  blueprints belong in the README of the plugin. In a running app,
+  [the app visualizer](../app-visualizer/) shows the inputs.
+- **Open what somebody asked for.** Every input is a promise. A page with ten inputs that
+  nobody uses is hard to change.
+
+## What is real in this post
+
+- The plugins, the inputs and the blueprints are real, and so is the error of the app
+  with two summaries.
+- The panel below the app reads the tree of extensions of the app, with
+  `coreApis.appTree`. The tree is there before the page is created, so the panel has it
+  for the app with the conflict too.
+- The two packages are two files, and the data of all plugins are constants.
+
+## More
+
+- [Your own extension blueprint](../custom-extension-blueprint/) has the dashboard with
+  widgets: extensions that give a finished element.
+- [Errors and messages in a plugin](../plugin-errors/) is the guide before this one, with
+  the error boundary of an extension.
+- [App extensions and their config](../app-extensions-config/) is how an app turns
+  extensions off and orders them.
+- [Developing plugins for Backstage](../developing-plugins/) lists all guides.
