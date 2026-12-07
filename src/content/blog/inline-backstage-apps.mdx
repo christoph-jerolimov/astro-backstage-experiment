@@ -1,6 +1,6 @@
 ---
 title: Two Backstage apps in one blog post
-description: A tiny Backstage app as a React component, rendered twice between the paragraphs of an MDX post.
+description: A complete Backstage app as a React component, rendered twice in an MDX post. In-memory routing, a contained sidebar and scoped styles make it fit into a small box.
 pubDate: 2026-12-05
 tags: [backstage, frontend-system, developers]
 ---
@@ -10,17 +10,20 @@ import { codeThemes } from '../../code-themes.ts';
 import BackstageApp from '../../components/BackstageApp.tsx';
 import source from '../../components/backstage/TinyBackstageApp.tsx?raw';
 
-[Backstage](https://backstage.io) is a framework for building developer portals. A
-Backstage app usually owns the whole page: it reads and writes the URL, pins a sidebar to
-the edge of the window and styles the `body`. This post shows that an app also fits into
-a small box between two paragraphs.
+A [Backstage](https://backstage.io) app usually owns the whole page: it reads and writes the
+URL, pins its sidebar to the edge of the window and styles the `body`. This post shows that
+an app of the new frontend system also fits into a small box between two paragraphs, twice.
+It takes four small changes, and you get live demos in docs, blog posts or a design system
+without a separate deployment. New to how a portal is put together? Start with
+[How Backstage works](../how-backstage-works/).
 
 <div class="my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <BackstageApp title="First app" client:visible />
 </div>
 
-This is a real app, built with the Backstage frontend system: a plugin with two pages,
-the default app shell with its sidebar, and components from Backstage UI. Use the sidebar
+This is a real app, created with `createApp` from `@backstage/frontend-defaults`. It has one
+plugin with two pages made with [`PageBlueprint`](../page-blueprint/), the default app shell
+with its sidebar, and components from [Backstage UI](../backstage-ui-layout/). Use the sidebar
 or the button to navigate, and watch the address bar of your browser: it does not change.
 
 ## A second app
@@ -32,7 +35,9 @@ completely independent of the first app. Navigating in one app does not affect t
   <BackstageApp title="Second app" initialPath="/components" client:visible />
 </div>
 
-Both apps are embedded like any other component of this blog:
+Both apps are embedded like any other React component of this blog (see
+[An interactive counter](../interactive-counter/)). `client:visible` tells Astro to load the
+component in the browser once it scrolls into view:
 
 ```mdx
 <BackstageApp title="First app" client:visible />
@@ -42,20 +47,38 @@ Both apps are embedded like any other component of this blog:
 
 ## How it works
 
-- **Loaded in the browser only.** Backstage cannot be rendered on the server. The
-  `BackstageApp` component renders a placeholder first and loads the app once it is
-  mounted in the browser.
-- **In-memory routing.** Every app gets its own history that lives in memory, instead of
-  the default one that is bound to the URL of the browser.
-- **Contained layout.** The sidebar of Backstage uses `position: fixed`. The box around
-  the app uses CSS containment, so the sidebar is positioned relative to the box instead
-  of the window.
-- **Scoped page styles.** The Backstage UI stylesheet sets the font and colors of the
-  `body`. A few lines of CSS hand the page back to the blog and apply these styles to the
-  embedded apps instead.
+- **Loaded in the browser only.** A Backstage app cannot be rendered on the server. The
+  `BackstageApp` component renders a placeholder of the same size first, and imports the app
+  once it is mounted in the browser.
+- **In-memory routing.** The default app history is bound to the URL of the browser. A
+  frontend module for the `app` plugin replaces it: an [`ApiBlueprint`](../api-blueprint/)
+  provides `coreApis.appHistory` with a history that lives in memory. Every app gets its own,
+  and `initialPath` sets where it starts.
+- **Contained layout.** The sidebar of Backstage uses `position: fixed`. The box around the
+  app uses CSS containment (`contain: strict`), so the sidebar is positioned relative to the
+  box instead of the window. An inner element scrolls the content of the app.
+- **Scoped page styles.** The Backstage UI stylesheet sets the font and colors of the `body`.
+  A few lines of CSS hand the page back to the blog, and apply these styles to the embedded
+  apps (`[data-backstage-app]`) instead.
+
+Two more details make the app run without the Backstage CLI and without a backend:
+
+- **Config from code.** The default config loader expects the config that the Backstage CLI
+  injects at build time. The app passes its own `configLoader` in the `advanced` options of
+  `createApp`, with a `ConfigReader` for `app.title` and the base URLs.
+- **No sign-in page.** The config disables the `sign-in-page:app` extension in
+  [`app.extensions`](../app-extensions-config/), so everyone is a guest.
 
 ## Source code
 
 This is the complete definition of the app:
 
 <Code code={source} lang="tsx" themes={codeThemes} />
+
+## Related posts
+
+- [Two tiny Backstage apps](../backstage-apps/): two more embedded apps, with a utility API
+  and their own extension trees.
+- [ApiBlueprint](../api-blueprint/): utility APIs, and how a module replaces one.
+- [The app skeleton](../app-skeleton/): the extensions behind the layout and the sidebar.
+- [app.extensions](../app-extensions-config/): turn extensions on and off in the config.

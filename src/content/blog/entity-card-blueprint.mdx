@@ -1,6 +1,6 @@
 ---
-title: 'EntityCardBlueprint: cards on the pages of the catalog'
-description: A plugin that adds two cards to the overview of an entity, for the entities that have something to show.
+title: 'EntityCardBlueprint: cards on the overview of an entity'
+description: A plugin adds two cards to the overview tab of the catalog entity page, with a filter so that they only show up for entities that have something to show.
 pubDate: 2026-12-06T14:00:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -13,10 +13,14 @@ import appSource from '../../backstage/entity-cards/EntityCardsApp.tsx?raw';
 import pluginSource from '../../backstage/entity-cards/uptimePlugin.tsx?raw';
 import catalogModuleSource from '../../backstage/catalog/inMemoryCatalogModule.ts?raw';
 
-The catalog is the plugin that most other plugins extend. It has a page for every entity, and
-the overview of that page is made of cards. `EntityCardBlueprint` from
-`@backstage/plugin-catalog-react/alpha` adds a card. In this app, **Uptime** and **Chat** are
-cards of an `uptime` plugin, all other cards are from the catalog plugin:
+`EntityCardBlueprint` from `@backstage/plugin-catalog-react/alpha` adds a card to the overview
+tab of an entity page. It is the most common way for a plugin to show its data in the
+[catalog](../software-catalog/): no page of its own, just a card next to the entity it belongs
+to. This post shows a plugin with two cards, a filter that hides them where they would be
+empty, and the `type` that picks the column.
+
+In the app below, **Uptime** and **Chat** are cards of an `uptime` plugin. All other cards come
+from the catalog plugin:
 
 <AppFrame>
   <EntityCardsApp />
@@ -27,46 +31,65 @@ worker has neither of the two cards.
 
 ## The cards
 
-A card is a component that is loaded when it is shown. It gets no props. It asks for the
-entity of the page with `useEntity`:
-
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The **`filter`** decides for which entities a card is shown. It is a predicate, an object
-with paths into the entity and the values that are expected there, or a function. The
-invoice worker has none of the two annotations.
-
-The **`type`** is a hint for the layout. Cards of the type `info` are small and end up in
-the column on the right, all other cards are `content`.
+- **`loader`** returns the element of the card. It is loaded lazily, the first time the card is
+  shown. The component gets no props: it reads the entity of the page with `useEntity`.
+- **`filter`** decides for which entities the card is shown. It is either a filter predicate,
+  an object that maps paths in the entity to the expected values (`$exists` and friends), or a
+  function that gets the entity. Both cards only show up for entities with their annotation,
+  so the components can rely on it. The invoice worker has neither annotation.
+- **`type`** is a hint for the layout: `info` or `content`. With the default layout, `info`
+  cards go to the narrow column on the right. Cards without a type, like Uptime, are treated
+  as `content`.
 
 ## The app
 
-The app of this post has the catalog plugin itself, the same plugin that a regular
-Backstage app installs. The catalog plugin asks the catalog backend for the entities. This
-blog has no backend, a module replaces the catalog API of the plugin with one that has a
-list of entities in memory:
+The app installs the regular catalog plugin, the same one a Backstage app installs. That plugin
+asks the catalog backend for entities. This blog has no backend, so a module replaces the
+catalog API of the plugin (see [ApiBlueprint](../api-blueprint/)) with one that keeps a list of
+entities in memory:
 
 <Code code={catalogModuleSource} lang="ts" themes={codeThemes} />
 
-The app turns off some cards and filters of the catalog plugin that would be empty with
-these few entities, and starts on the page of an entity:
+The app turns off some cards and filters of the catalog plugin that would be empty with so few
+entities, and starts on the page of the Shop frontend:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-The apps of the other posts about the catalog are built the same way.
+The apps of the other catalog posts are built the same way.
 
 ## Things to know
 
-- The extensions attach to the `cards` input of `entity-content:catalog/overview`, the
-  overview of the catalog plugin. Their IDs are `entity-card:uptime` and
-  `entity-card:uptime/chat`.
-- The config of a card can replace its `filter` and its `type`. An app can move a card to
-  the other column or show it for other entities without a change to the plugin.
-- Filters written as a string, as in `kind:component`, still work and log a deprecation
-  warning. Use a predicate.
-- A card without a filter is shown for all entities, also for users and groups.
-- How the cards are arranged is up to the layout of the overview, see the
+- The cards attach to the `cards` input of `entity-content:catalog/overview`, the overview tab
+  of the catalog plugin. Their IDs are `entity-card:uptime` and `entity-card:uptime/chat`.
+- The config of a card can replace its `filter` and its `type`, in
+  [`app.extensions`](../app-extensions-config/) of the [app-config.yaml](../app-config/). An app
+  can move a card to the other column, or show it for other entities, without a change to the
+  plugin:
+
+  ```yaml
+  app:
+    extensions:
+      - entity-card:uptime/chat:
+          config:
+            type: content
+  ```
+
+- A filter in config must be a predicate, a function only works in code. Filters written as a
+  string, such as `kind:component`, still work but log a deprecation warning. Use a predicate.
+- A card without a filter is shown for every entity, users and groups included.
+- How the cards are arranged is up to the layout of the overview, see
   [EntityContentLayoutBlueprint](../entity-content-layout-blueprint/).
+
+## Related posts
+
+- [EntityContentBlueprint](../entity-content-blueprint/): a whole tab instead of a card.
+- [EntityContentLayoutBlueprint](../entity-content-layout-blueprint/): where the cards go.
+- [Your first plugin](../your-first-plugin/): a plugin from scratch that ends with a card in
+  the catalog.
+- [The Software Catalog](../software-catalog/): entities, annotations and YAML files, for
+  readers who need the basics.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

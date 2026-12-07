@@ -1,6 +1,6 @@
 ---
 title: 'AppRootElementBlueprint: elements outside of the layout'
-description: A banner that is rendered once for the whole app, next to its layout and on every page.
+description: A plugin adds a banner that the app renders once, next to its layout, on every page. How root elements, utility APIs and the app/root extension work together.
 pubDate: 2026-12-05T16:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -11,41 +11,59 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import RootElementApp from '../../backstage/root-elements/RootElementApp.astro';
 import pluginSource from '../../backstage/root-elements/announcementsPlugin.tsx?raw';
 
-Some parts of a plugin don't belong to a page: a dialog that can be opened from everywhere, a
-listener for keyboard shortcuts, a banner. `AppRootElementBlueprint` from
-`@backstage/frontend-plugin-api` renders an element at the root of the app, outside of its
-layout:
+Some parts of a plugin don't belong to a page: a dialog that can open from anywhere, a listener
+for keyboard shortcuts, a banner. `AppRootElementBlueprint` from `@backstage/frontend-plugin-api`
+is for them. It renders an element once, at the root of the app and outside of its layout, so
+it is there on every page.
 
 <AppFrame>
   <RootElementApp />
 </AppFrame>
 
-The banner is above the header of the app, not in a page. Navigate to the archive page, it
-stays. Dismiss it and publish a new announcement.
+The banner is above the header of the app, not in a page. Go to the archive page: the banner
+stays. Dismiss it, then publish a new announcement on the first page.
 
-## One element for the app
+## One element for the whole app
 
-The blueprint has one parameter, the `element`. The app renders it once, as a sibling of its
+The blueprint has one parameter, `element`. Its kind is `app-root-element`, so the banner of
+this plugin has the ID `app-root-element:announcements/banner`. It attaches to the `elements`
+input of [app/root](../app-root-extension/), and `app/root` renders it as a sibling of the
 layout:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The element gets no props and has no children. What it shows comes from a utility API, the
-same one the publish page writes to. This is the usual split: a
-[utility API](../api-blueprint/) is the part of the feature that plugins talk to, the root
+The element is created once and gets no props. What it shows comes from a utility API, the
+same one the publish page writes to. This is the usual split: the
+[utility API](../api-blueprint/) is the part of the feature that plugins talk to, and the root
 element is the part that is rendered.
 
-Backstage itself works this way. The toasts and the dialogs of an app are root elements of the
-`app` plugin, plugins open them with the toast API and the dialog API.
+Backstage itself works this way. The `app` plugin has three root elements:
+`app-root-element:app/alert-display` shows the toasts, `app-root-element:app/dialog-display`
+the dialogs, and `app-root-element:app/oauth-request-dialog` the login requests of auth
+providers. Plugins never render them. They call the toast API or the dialog API instead.
 
 ## Things to know
 
-- A root element is not a wrapper. For a provider around the app there is the
-  [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/).
-- The element is inside of the router and the API provider of the app, it can use `useApi`
+- A root element is not a wrapper. It has no children and wraps nothing. For a provider around
+  the app, use the [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/).
+- The element is inside of the router and the API providers of the app. It can call `useApi`
   and navigate.
-- Any plugin can provide root elements. An error in one of them is reported to the error API
-  of the app, the app itself keeps running.
+- Elements are rendered before the sign-in, next to the sign-in page. An element can't count on
+  a signed-in user.
+- Any plugin can provide root elements. Each one has its own error boundary: an error is
+  reported to the error API, and the rest of the app keeps running.
+- Like every extension, a root element can be turned off in the config, for example
+  `- app-root-element:announcements/banner: false` under
+  [app.extensions](../app-extensions-config/).
+
+## Related posts
+
+- [app/root](../app-root-extension/): the extension that renders the elements, with its other
+  inputs.
+- [The app skeleton](../app-skeleton/): where `app/root` sits between `app` and `app/layout`.
+- [ApiBlueprint](../api-blueprint/): utility APIs, the state behind a root element.
+- [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/): a provider around the app instead
+  of an element next to it.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

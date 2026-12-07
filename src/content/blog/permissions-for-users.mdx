@@ -1,6 +1,6 @@
 ---
 title: 'Permissions: who may do what in the portal'
-description: A policy in the backend decides what a user may see and do. Four policies show what changes in the catalog and for the templates.
+description: In Backstage, one policy in the backend decides what each user may see and do. Try four policies on a live portal and see what changes in the catalog and for the templates.
 pubDate: 2026-12-17T05:30:00Z
 tags: [backstage, getting-started, permission, users]
 ---
@@ -11,18 +11,27 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import PermissionsIntroApp from '../../backstage/permissions-intro/PermissionsIntroApp.astro';
 import policiesSource from '../../backstage/permissions-intro/policies.ts?raw';
 
+This post shows how a Backstage portal decides who may see and change what. You switch
+between four rules on a live portal and see what each one hides or blocks. That helps you
+decide how open your own portal should be, and what it takes to close parts of it.
+
+## Everything is allowed at first
+
 [The sign-in](../sign-in-and-identity/) answers who you are. It does not say what you may
-do. In a new Backstage app the answer is short: everything. Every signed-in user sees
-every entity, runs every template, and can remove the component of another team from the
-catalog.
+do. In a new Backstage app the answer is short: everything. Every signed-in user sees every
+**entity** (an entry of [the catalog](../software-catalog/), like a service, an API or a
+team), runs every [template](../software-templates/), and can remove the component of another
+team from the catalog.
 
-For a small company this is fine, and it is the idea of a portal that people can look
-around. When it is not fine, Backstage has the **permission framework**:
+For a small company this is fine. A portal is a place where people look around. When it is
+not fine, Backstage has the **permission framework**:
 
-- A plugin names what somebody can do with it. These names are the **permissions**, like
-  `catalog.entity.delete`.
+- A **plugin** (a part of the portal, like the catalog or the templates) names what somebody
+  can do with it. These names are the **permissions**, like `catalog.entity.delete`.
 - One **policy** for the whole portal decides. It gets the permission and the user, and
   answers with allow, deny, or "only for some".
+
+## Try four policies
 
 This portal has three people from two teams. The buttons above it choose the policy:
 
@@ -36,16 +45,16 @@ This portal has three people from two teams. The buttons above it choose the pol
   was asked.
 - Select **Owners change** and sign in as Ada again. Now the same menu item is disabled for
   Shop API. For **Shop frontend**, which her team owns, it is not.
-- Select **Owners see**. Ada's catalog has one component. Open the system **Shop** from
-  its row: the page says that it has relations to entities which can't be found. Sign in
-  as **Grace**, and the catalog has the other two.
+- Select **Owners see**. Ada's catalog has one component. Open the system **Shop** from its
+  row: the page says that it has relations to entities which can't be found. Sign in as
+  **Grace**, and the catalog has the other two.
 - Select **One team creates** and sign in as Ada. The **Create** button of the catalog is
   gone, and the template on the **Create** page has no **Choose** button. Grace and Linus
   have both.
 
 ## A permission is a name
 
-Every plugin defines its permissions. These are the ones of this post:
+Every plugin defines its own permissions. These are the ones in this post:
 
 | Permission               | What it is for                                    |
 | :----------------------- | :------------------------------------------------ |
@@ -55,9 +64,10 @@ Every plugin defines its permissions. These are the ones of this post:
 | `catalog.entity.refresh` | Ask the catalog to read the file of an entity now |
 | `scaffolder.task.create` | Run a template                                    |
 
-Other plugins have their own, like `scaffolder.action.execute` or permissions of the
-Kubernetes plugin. A plugin without permissions is not protected by the framework: its
-data is there for every signed-in user.
+The **scaffolder** is the plugin that runs templates. Other plugins have their own
+permissions, like `scaffolder.action.execute`, or the permissions of the
+[Kubernetes plugin](../kubernetes/). A plugin without permissions is not protected by the
+framework: its data is there for every signed-in user.
 
 ## The three answers of a policy
 
@@ -67,32 +77,34 @@ data is there for every signed-in user.
   not know the entities. It gives the condition back to the plugin, and the catalog applies
   it: as a filter for a list, or as a check for one entity.
 
-The condition of "Owners change" is "the owner is one of these", with the user and the
-teams of the user. This is the [ownership](../sign-in-and-identity/) of the sign-in.
+The condition of "Owners change" is "the owner is one of these", with the user and the teams
+of the user. This is the [ownership](../sign-in-and-identity/) that the sign-in finds.
 
-The catalog has a handful of such conditions: the owner, the kind, a label, an annotation,
-a value in the metadata or in the spec. A policy combines them with "any of", "all of" and
+The catalog has a handful of such conditions: the owner, the kind, a label, an annotation, a
+value in the metadata or in the spec. A policy combines them with "any of", "all of" and
 "not".
 
 ## A policy is code
 
-The four policies of this post:
+These are the four policies of this post:
 
 <Code code={policiesSource} lang="ts" themes={codeThemes} />
 
-In a backend, `catalogConditions` and `createCatalogConditionalDecision` are from
-`@backstage/plugin-catalog-backend/alpha`, and the types of the policy are from
-`@backstage/plugin-permission-node`. Everything else is as it is here.
+In a real [backend](../how-backstage-works/), `catalogConditions` and
+`createCatalogConditionalDecision` come from `@backstage/plugin-catalog-backend/alpha`, and
+the types of the policy come from `@backstage/plugin-permission-node`. Everything else is the
+same as here.
 
-A policy is a class with one method, in a module of the permission backend. A new app has
-the module with the policy that allows everything:
+A policy is a class with one method, in a module of the permission backend. A new app has the
+module with the policy that allows everything:
 
 ```ts
 backend.add(import('@backstage/plugin-permission-backend'));
 backend.add(import('@backstage/plugin-permission-backend-module-allow-all-policy'));
 ```
 
-And the framework has a switch in the config. Without it, nobody asks the policy:
+The framework also has a switch in [the app-config.yaml](../app-config/), the config file of
+the portal. Without it, nobody asks the policy and everything is allowed:
 
 ```yaml
 permission:
@@ -102,43 +114,48 @@ permission:
 ## Roles without code
 
 Many companies do not want to write a class for "admins may do everything, the others may
-read". The community plugin **RBAC** is a policy that is configured: it has roles, users
-and groups get roles, and roles get permissions. An admin edits them on a page of the
+read". The community plugin **RBAC** is a policy that you configure instead: it has roles,
+users and groups get roles, and roles get permissions. An admin edits them on a page of the
 portal, or in a file. It is not a part of Backstage itself, but many portals use it.
 
 ## Things to know
 
 - **The backend decides, the app follows.** A disabled menu item is the app being polite.
   The catalog backend checks the permission again when the request arrives.
-- **What you may not read does not exist for you.** It is not in a list, not in the
-  search, and its page finds nothing. Other entities still point to it, as the system
-  of the app shows. The counts of a filter are counts of what you may see.
-- **A policy without a rule for a permission must still answer.** A new plugin brings new
-  permissions. A policy that ends with "allow" opens them, one that ends with "deny" closes
+- **What you may not read does not exist for you.** It is not in a list, not in
+  [the search](../backstage-search/), and its page finds nothing. Other entities still point
+  to it, as the system in the app shows. The counts of a filter are counts of what you may
+  see.
+- **A policy must answer even without a rule for a permission.** A new plugin brings new
+  permissions. A policy that ends with "allow" opens them. One that ends with "deny" closes
   them until somebody adds a rule.
-- **The teams are from the sign-in.** The policy sees the user and the ownership of the
+- **The teams come from the sign-in.** The policy sees the user and the ownership in the
   token. A new member of a team gets the rights of the team with the next token.
 - **Permissions are not secrets management.** They decide about the data and actions of
   plugins. What a template may do in GitHub is decided by the token of the scaffolder, not
   by the user.
-- **Hide little.** A catalog that shows everybody everything is the reason why people
-  find the owner of a service. Rules for changes are usually enough.
+- **Hide little.** A catalog that shows everybody everything is how people find the owner of
+  a service. Rules for changes are usually enough.
 
 ## What is real in this post
 
 The app has the catalog, the org plugin and the scaffolder, and their pages ask the
 permission API as in a real portal. The disabled menu item, the missing buttons and the
-warning about relations are theirs.
+warning about relations come from them.
 
-- There is no permission backend. An object in the browser asks the policy, and it is
-  the catalog client too: it leaves out what the user may not read.
+- There is no permission backend. An object in the browser asks the policy, and it is the
+  catalog client too: it leaves out what the user may not read.
 - It has two of the conditions of the catalog, the owner and the kind.
 - An entity that somebody unregistered is back after the next sign-in.
 - The sign-in is the one of [the post before](../sign-in-and-identity/).
 
-## The series
+## Next steps
 
-This post belongs to the series for people who are new to Backstage. It starts with
-[What is Backstage?](../what-is-backstage/). The next post is about
-[the app-config.yaml](../app-config/). For plugin developers, the post about
-[permissions in a plugin](../permissions/) shows how a plugin asks.
+This post belongs to the series for people who are new to Backstage.
+
+- [What is Backstage?](../what-is-backstage/) is the start of the series.
+- [The app-config.yaml](../app-config/) is the next post: the file that configures a portal.
+- [The Software Catalog](../software-catalog/) explains entities, owners and relations, which
+  most rules of a policy are about.
+- For plugin developers, [permissions in a plugin](../permissions/) shows how a plugin asks
+  the permission API.

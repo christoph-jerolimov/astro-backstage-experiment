@@ -1,6 +1,6 @@
 ---
 title: 'Translated titles: pages, sub-pages and entity tabs in the language of the reader'
-description: The title of a page, a sub-page or an entity content can be a message of a translation ref. The app then shows it in the language of the reader, and changes it with the language.
+description: The title of a page, a sub-page or an entity tab can be a message of a translation ref. The app then shows it in the language of the reader, in the header, the navigation and the tabs, and changes it with the language.
 pubDate: 2026-12-15T09:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -13,15 +13,20 @@ import pluginSource from '../../backstage/titles/notesPlugin.tsx?raw';
 import moduleSource from '../../backstage/titles/notesTranslationsModule.ts?raw';
 import appSource from '../../backstage/titles/TitlesApp.tsx?raw';
 
-A component gets its texts from `useTranslationRef`, as the post about the
-[TranslationBlueprint](../translation-blueprint/) shows. A title is not in a component: it
-is a parameter of a blueprint, and the app shows it in places that the plugin does not
-render, like the navigation and the tabs. For these, the
-[PageBlueprint](../page-blueprint/), the [SubPageBlueprint](../sub-page-blueprint/) and the
-[EntityContentBlueprint](../entity-content-blueprint/) take a message instead of a text.
+Titles of pages, sub-pages and entity tabs can follow the language of the reader. Instead of
+a text, give the blueprint a message of your translation ref: the header, the navigation and the
+tabs then show it in the current language, and change it when the reader switches.
 
-The plugin of this app has a page with two sub-pages, and a tab for the entities of the
-catalog. Its messages are in English and in German:
+Texts inside a component come from `useTranslationRef`, as the post about the
+[TranslationBlueprint](../translation-blueprint/) shows. A title is different: it is a parameter
+of a blueprint, and the app shows it in places that the plugin does not render. That is why the
+[PageBlueprint](../page-blueprint/), the [SubPageBlueprint](../sub-page-blueprint/) and the
+[EntityContentBlueprint](../entity-content-blueprint/) accept a message as `title`.
+
+## The demo
+
+The plugin of this app has a page with two sub-pages, and a tab on the entity pages of the
+[catalog](../software-catalog/). Its messages are in English and in German:
 
 <AppFrame>
   <TitlesApp />
@@ -33,22 +38,23 @@ catalog. Its messages are in English and in German:
 - The titles of the catalog plugin stay in English. This app has no German messages for
   them.
 
-## The plugin
+## The plugin: a message as title
 
 The titles are in the translation ref of the plugin, next to all other messages. A
-translation ref is also a function: with the key of a message, it returns a reference to
-that message. That reference is the `title`.
+translation ref is also a function: called with the key of a message, it returns a reference
+to that message. That reference is the `title`.
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-## The other languages
+## The other languages: a module for the `app` plugin
 
-The plugin only has the English messages. Other languages are extensions of the `app`
-plugin, so a module adds them:
+The plugin only ships the English messages. Other languages are `TranslationBlueprint`
+extensions of the `app` plugin, so a module with `pluginId: 'app'` adds them:
 
 <Code code={moduleSource} lang="ts" themes={codeThemes} />
 
-The app says which languages a reader can choose:
+The app config of `api:app/app-language` sets which languages a reader can choose. Without
+`availableLanguages`, the app only has English:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
@@ -62,24 +68,34 @@ The app says which languages a reader can choose:
 
 Each of these places asks the translation API for the message and listens to the language
 of the app. That is why a title changes with the language, although the extensions of an
-app are only made once, when it starts.
+app are only created once, when it starts.
 
 ## Things to know
 
 - Only a message without values can be a title. TypeScript does not accept a message like
   `You have {{count}} notes.`, and it does not accept a key that the ref does not have.
 - The keys of nested messages are joined with dots: `notesTranslationRef('page.title')`.
-- A text as title is still possible, and right for a name that is the same in all
-  languages.
+- A plain text as title still works. It is the right choice for a name that is the same in
+  all languages.
 - The `title` in the config of an extension is a text. It replaces a title that is a text.
   With the versions of this blog, it does not replace a title that is a message: the app
-  goes on to show the message.
-- To rename a translated title, an app replaces the message, with a `TranslationBlueprint`
+  keeps showing the message.
+- To rename a translated title, an app replaces the message with a `TranslationBlueprint`
   and `createTranslationMessages` with `full: false`. The post about the
   [TranslationBlueprint](../translation-blueprint/) has an example.
 - The `title` of `createFrontendPlugin` is only a text. A page without a title of its own
   shows it, so give the page a title to have it translated.
-- A language without the message shows the message of the translation ref.
+- If a language has no translation for a message, the app shows the default message of the
+  translation ref.
+
+## Related posts
+
+- [TranslationBlueprint](../translation-blueprint/): languages, and replacing messages.
+- [Routes and sub-routes](../routes-and-sub-routes/): how pages and sub-pages navigate.
+- [Routes in a tab of the catalog](../entity-content-routes/): entity contents and their
+  sub-routes.
+- [User settings](../user-settings/): where readers choose their language.
+- [app.extensions](../app-extensions-config/): the config of extensions, `title` included.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

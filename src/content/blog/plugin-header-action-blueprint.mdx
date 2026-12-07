@@ -1,6 +1,6 @@
 ---
 title: 'PluginHeaderActionBlueprint: actions in the header of a plugin'
-description: Buttons in the header of every page of a plugin, one of them added by a module.
+description: 'Buttons in the header of every page of a plugin: from the plugin, from a module, and off in the config.'
 pubDate: 2026-12-05T18:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -11,34 +11,42 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import HeaderActionsApp from '../../backstage/header-actions/HeaderActionsApp.astro';
 import pluginSource from '../../backstage/header-actions/buildsPlugin.tsx?raw';
 
-The header of a page has room for actions on its right side. An action that is created with
-`PluginHeaderActionBlueprint` from `@backstage/frontend-plugin-api` is not added to one page,
-but to all pages of its plugin:
+`PluginHeaderActionBlueprint` from `@backstage/frontend-plugin-api` puts a button, or any other
+element, on the right side of the page header. You write it once, and it shows up on every page
+of its plugin. A module can add one more to a plugin that you don't own.
 
 <AppFrame>
   <HeaderActionsApp />
 </AppFrame>
 
-Trigger a build and switch to the statistics page: the buttons are there as well, and both
-pages show the new build.
+Trigger a build and switch to the statistics page: the buttons are there too, and both pages
+show the new build.
 
 ## An action is an extension
 
-The blueprint has a single parameter, a `loader` that returns a React element. The element can
-be anything, and it can use the utility APIs of the app. The two buttons and the two pages of
-this app all share the builds API:
+The blueprint has one parameter, `loader`. It returns a promise of a React element, and the
+element is loaded lazily, like the content of a page. The element can be anything, and it can
+use utility APIs with `useApi`. Here the two buttons and the two pages share the builds API of
+the plugin (see [ApiBlueprint](../api-blueprint/)):
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
+The extensions have the kind `plugin-header-action`, so the IDs are
+`plugin-header-action:builds/trigger` and `plugin-header-action:builds/cancel`. They don't attach
+to a page. They attach to the `actions` input of `api:app/plugin-header-actions`, the API
+extension of the app plugin behind `pluginHeaderActionsApiRef`. That API groups the actions by
+plugin ID. Every page made with [`PageBlueprint`](../page-blueprint/) asks it for the actions of
+its own plugin and renders them in its header.
+
 ## Actions from a module
 
-The plugin of an action is the plugin that provides its extension. This is why the second
-button is in a module for the builds plugin: an extension in a module becomes a part of that
-plugin, and its action shows up on the pages of that plugin.
+An action belongs to the plugin that provides its extension. This is why the cancel button is in
+a module with `pluginId: 'builds'`: an extension in a module becomes a part of that plugin, so
+its action shows up on the pages of the builds plugin. The plugin itself doesn't change.
 
-An app can use this to add its own actions to the pages of a plugin that it installs from npm,
-for example a link to an internal runbook. And like every extension, an action can be turned
-off in the app config:
+An app can use this to add its own actions to a plugin that it installs from npm, for example a
+link to an internal runbook. And like every extension, an action can be turned off in
+[`app-config.yaml`](../app-config/):
 
 ```yaml
 app:
@@ -46,12 +54,24 @@ app:
     - plugin-header-action:builds/cancel: false
 ```
 
+See [app.extensions](../app-extensions-config/) for the other things this list can do.
+
 ## Things to know
 
-- The actions are in the order of their extensions.
-- A page with `noHeader` has no header, and no actions.
-- An error in an action is reported to the error API of the app. The rest of the header stays
-  as it is.
+- Actions are rendered in the order of the extensions on the `actions` input.
+- The actions are per plugin, not per page. There is no parameter to show an action on only one
+  page of a plugin.
+- A page with `noHeader` has no header, so it has no actions either.
+- Each action is wrapped in its own extension boundary. An error in an action is reported to the
+  error API of the app, and the rest of the header stays as it is.
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the start of
+  this series, with a post for every blueprint.
+- [PageBlueprint](../page-blueprint/): the pages whose header shows the actions, and `noHeader`.
+- [SubPageBlueprint](../sub-page-blueprint/): tabs in the same header, one of them from another
+  plugin.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): modules, overrides and
+  config side by side.
+- [How Backstage works](../how-backstage-works/): the basics of apps and plugins.

@@ -1,6 +1,6 @@
 ---
 title: 'The app skeleton: five extensions that every app has'
-description: The extensions app, app/root, app/layout, app/nav and app/routes have no blueprint. What each of them does, how they are attached to each other, and where its own post is.
+description: Every app of the new frontend system has the extensions app, app/root, app/layout, app/nav and app/routes, and no blueprint makes them. What each one does, its inputs, and how to change it.
 pubDate: 2026-12-10T09:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,17 +12,21 @@ import AppSkeletonApp from '../../backstage/app-skeleton/AppSkeletonApp.astro';
 import appSource from '../../backstage/app-skeleton/AppSkeletonApp.tsx?raw';
 import pluginSource from '../../backstage/app-skeleton/skeletonPlugin.tsx?raw';
 
-Every extension is attached to an input of another extension. Follow these attachments
-upwards from any page, card or widget, and the way ends at the same five extensions. They
-belong to the `app` plugin, there is one of each, and no blueprint creates them. This app
-shows its own skeleton:
+Follow the attachments upwards from any page, card or widget, and you always end at the same
+five extensions: `app`, `app/root`, `app/layout`, `app/nav` and `app/routes`. They are the
+skeleton of every app. Know their inputs, and you know where each blueprint of the app lands
+and which extension to change when you want a different frame around your pages.
+
+All five belong to the `app` plugin, there is exactly one of each, and no blueprint creates
+them. This app shows its own skeleton:
 
 <AppFrame>
   <AppSkeletonApp />
 </AppFrame>
 
-Each box is one of the five extensions. The bold words are its inputs, below them are the
-extensions that are attached. The page reads all of this from the running app.
+Each box is one of the five extensions. The bold words are its inputs, and below each input
+are the extensions that are attached to it. The attachments come from the running app, the
+short descriptions are text in the plugin.
 
 ## What the five do
 
@@ -46,12 +50,14 @@ The blueprints of the app attach to these inputs:
   its `wrappers`, and a [SignInPageBlueprint](../sign-in-page-blueprint/) extension is its
   `signInPage`.
 
-This app has no wrapper and no sign-in page, so the page does not list these inputs.
+This app has no wrapper and no sign-in page, so the page does not list these inputs. An input
+only shows up when something is attached to it.
 
 ## The page
 
-The app tree API knows all extensions of the app. Every node has the extensions that are
-attached to it, by input:
+The page asks the app tree API (`coreApis.appTree`) for the tree, starts at the node `app`,
+and walks down. `node.edges.attachments` is a map from the name of an input to the nodes that
+are attached to it:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
@@ -65,18 +71,21 @@ The app only installs the plugin with the page. The five extensions come with `c
 
 An app has three ways to change one of the five, and the posts show each of them:
 
-- Config, under `app.extensions`. The post about [app/routes](../app-routes-extension/)
-  sets its redirects.
-- An override, in a module for the `app` plugin. It gets the original factory, and can keep
-  what that returns. The posts about [app](../app-extension/) and
+- Config, under [`app.extensions`](../app-extensions-config/). The post about
+  [app/routes](../app-routes-extension/) sets its redirects.
+- An override, in a module for the `app` plugin. It gets the original factory and can keep
+  what it returns. The posts about [app](../app-extension/) and
   [app/nav](../app-nav-extension/) render something next to the original element.
 - A new extension with the same name, in a module for the `app` plugin. The post about
   [app/layout](../app-layout-extension/) shows the layout that every app of this blog has.
 
+The same three ways work for other extensions without a blueprint, for example
+[the TechDocs empty state](../techdocs-empty-state/).
+
 ## Things to know
 
-- The IDs have no kind. `app/layout` is the extension with the name `layout` of the `app`
-  plugin, and `app` is its extension without a name.
+- The IDs have no kind. `app/layout` is the extension named `layout` of the `app` plugin, and
+  `app` is its extension without a name.
 - The `app` plugin is `@backstage/plugin-app`. `createApp` from
   `@backstage/frontend-defaults` installs it.
 - `app` attaches to `root`, an extension that is built into the framework. All extensions of
@@ -87,7 +96,16 @@ An app has three ways to change one of the five, and the posts show each of them
 - An extension that replaces a part of the skeleton needs inputs with the same names as the
   original. Without them, the extensions that attach to these inputs have no place.
 - Of two modules that have an extension with the same ID, the app uses the later one.
-- For a look at the whole tree of an app, install `@backstage/plugin-app-visualizer`.
+- For a look at the whole tree of an app, install
+  [`@backstage/plugin-app-visualizer`](../app-visualizer/).
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the start
+  of this series, with a post for every blueprint.
+- [app.extensions](../app-extensions-config/): turn extensions on and off, configure and move
+  them from the config.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): overrides and the
+  other options, on a plugin instead of the app.
+- [How Backstage works](../how-backstage-works/): the basics of apps and plugins, for readers
+  who are new to Backstage.

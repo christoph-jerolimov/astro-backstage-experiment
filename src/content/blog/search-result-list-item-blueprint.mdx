@@ -1,6 +1,6 @@
 ---
 title: 'SearchResultListItemBlueprint: how a search result looks'
-description: A plugin with questions and answers, and a module that renders them in the results of the search.
+description: A module renders FAQ questions in the search results with its own component. Predicate, props, defaults and analytics of the blueprint.
 pubDate: 2026-12-06T10:00:00Z
 tags: [backstage, search, developers]
 ---
@@ -13,39 +13,48 @@ import moduleSource from '../../backstage/search-result-items/faqResultItemModul
 import featuresSource from '../../backstage/search/searchFeatures.ts?raw';
 import searchModuleSource from '../../backstage/search/inMemorySearchModule.ts?raw';
 
-The search of Backstage finds documents of many plugins: entities of the catalog, pages of
-the documentation, and whatever else a backend puts into the index. The search page doesn't
-know how to render them all. Each plugin brings an item for its own results, with
-`SearchResultListItemBlueprint` from `@backstage/plugin-search-react/alpha`:
+With `SearchResultListItemBlueprint` from `@backstage/plugin-search-react/alpha`, a plugin decides
+how its own results look on the search page. This post adds an item for the questions of a FAQ
+plugin, shows which props it gets, and lists the defaults and gotchas of the blueprint.
+
+The [search](../backstage-search/) finds documents of many plugins: entities of the
+[catalog](../software-catalog/), pages of the documentation, and whatever else a backend puts into
+the index. The search page can't know how to render all of them, so each plugin brings an item for
+its own results:
 
 <AppFrame>
   <SearchResultItemsApp />
 </AppFrame>
 
-The first three results are entities, rendered by the item of the catalog plugin. The
-questions are rendered by the item of this post. Search for **invoice** to get one of each.
+The first three results are entities, rendered by the item of the catalog plugin. The two questions
+are rendered by the item of this post. Search for **invoice** to get one of each.
 
 ## The result item
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The **`predicate`** gets a result and decides if the item is for it. Results have a `type`,
-the name of the part of the index they are from.
+The **`predicate`** gets a search result and returns `true` if the item is for it. Every result has
+a `type`: the name of the part of the index it comes from, here `faq`.
 
-The **`component`** is loaded when it is needed. It gets the document as `result`, the
-`rank` of the result, and the `icon` of the extension. A document always has a `title`, a
-`text` and a `location`, the path of the page that it is about. Everything else depends on
-the type.
+The **`component`** is loaded lazily, when the first result for it is rendered. It gets:
+
+- `result`: the document. A document always has a `title`, a `text` and a `location`, the path of
+  the page it is about. Everything else depends on the type.
+- `rank`: the position of the result.
+- `icon`: the `icon` param of the extension.
+
+The module has `pluginId: 'faq'`, so the item belongs to the FAQ plugin, and an app can install it
+without a change to that plugin. A plugin can also list the item in its own `extensions`.
 
 ## The app
 
-The app has the search plugin and the catalog plugin, a plugin with a page for the FAQ, and
-two modules that stand in for the backends:
+The app has the search plugin, the catalog plugin, a plugin with a page for the FAQ, and two modules
+that stand in for the backends:
 
 <Code code={featuresSource} lang="ts" themes={codeThemes} />
 
-The search plugin sends its queries to the search API. The module replaces that API with
-one that searches a list of documents in the browser:
+The search plugin sends its queries to the search API. The module replaces that API, with an
+[ApiBlueprint](../api-blueprint/), by one that searches a list of documents in the browser:
 
 <Code code={searchModuleSource} lang="ts" themes={codeThemes} />
 
@@ -53,14 +62,22 @@ one that searches a list of documents in the browser:
 
 - The extensions attach to the `items` input of `page:search`. The ID of this one is
   `search-result-list-item:faq`.
-- The first item with a predicate that returns `true` renders the result. Results without
-  such an item are rendered by a default item, with the title and the text.
-- An item without a predicate is never used by the search page of this version, although
-  the predicate is optional. Always pass one.
-- Each item is wrapped in a list item that tracks a click on the result as an analytics
-  event. The `noTrack` config of the extension turns that off.
+- The first item whose predicate returns `true` renders the result. The order is the order of the
+  inputs. Results without a matching item get the `DefaultResultListItem`, with the title and the
+  text.
+- The predicate is optional in the types, but the search page of this version never uses an item
+  without one. Always pass a predicate.
+- Each item is wrapped in a list item that sends a `discover` [analytics](../analytics-implementation-blueprint/)
+  event when the result is clicked. The `noTrack` config of the item extension turns that off, set
+  in [`app.extensions`](../app-extensions-config/).
 - The catalog plugin has the extension `search-result-list-item:catalog` for the type
   `software-catalog`.
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The search](../backstage-search/): collators, the index and the search page, for the basics.
+- [SearchFilterResultTypeBlueprint](../search-filter-result-type-blueprint/): the FAQ as a result
+  type next to the results.
+- [SearchFilterBlueprint](../search-filter-blueprint/): a filter for the owner on the search page.
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the start of this series, with a post for
+  each blueprint.

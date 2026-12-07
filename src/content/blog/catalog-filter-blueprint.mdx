@@ -1,6 +1,6 @@
 ---
-title: 'CatalogFilterBlueprint: filters for the list of the catalog'
-description: A plugin that adds a checkbox to the filters of the catalog, and the query it sends.
+title: 'CatalogFilterBlueprint: your own filter for the catalog list'
+description: A plugin adds a checkbox to the filters of the catalog list with CatalogFilterBlueprint. How the filter joins the list state, and the catalog query it sends.
 pubDate: 2026-12-06T11:00:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -12,51 +12,76 @@ import CatalogFiltersApp from '../../backstage/catalog-filters/CatalogFiltersApp
 import pluginSource from '../../backstage/catalog-filters/chatFilterPlugin.tsx?raw';
 import configSource from '../../backstage/catalog/catalogConfig.ts?raw';
 
-The first page of the catalog is a list of entities with filters next to it: kind, type,
-owner, lifecycle, tags. Each of these filters is an extension. `CatalogFilterBlueprint` from
-`@backstage/plugin-catalog-react/alpha` adds another one:
+`CatalogFilterBlueprint` from `@backstage/plugin-catalog-react/alpha` lets any plugin add a filter
+to the list of the [catalog](../software-catalog/). This post builds one: a checkbox that keeps
+only entities with a chat channel, and sends its condition to the catalog backend as part of the
+query.
+
+The list page, [`page:catalog`](../catalog-page/), shows the entities with filters next to them:
+kind, type, owner, lifecycle, tags and more. Each of these filters is an extension, and yours sits
+right next to them:
 
 <AppFrame>
   <CatalogFiltersApp />
 </AppFrame>
 
-Select **With a chat channel**. The invoice worker has none and leaves the list.
+Select **With a chat channel**. The invoice worker has no chat channel annotation, so it leaves
+the list.
 
 ## The filter
 
-The blueprint only takes an element. What makes it a filter is that the element takes part
-in the state of the list:
+The blueprint only takes a `loader` that returns an element. What makes the element a filter is
+that it takes part in the state of the list:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-**`useEntityList`** has the filters of all filter components, by a key. A component adds
-its filter with `updateFilters` and removes it with `undefined`.
+**`useEntityList`** holds the filters of all filter components, each under its own key. A
+component sets its filter with `updateFilters` and removes it again by setting its key to
+`undefined`. The list and every other filter see the change.
 
-A filter is an object with up to two questions. **`getCatalogQuery`** returns a predicate
-that is sent to the catalog, combined with the predicates of all other filters.
-**`filterEntity`** is called in the browser for every entity that the catalog returned. With
-a paginated list, which is the default, only the first one gives correct pages.
+A filter is an object that implements `EntityFilter`, with up to two methods:
+
+- **`getCatalogQuery`** returns a predicate for the catalog backend. It is combined with the
+  predicates of all other filters into one query.
+- **`filterEntity`** runs in the browser, for every entity that the backend returned.
+
+Prefer `getCatalogQuery`. The list is paginated by default, and `filterEntity` only sees the
+entities of the current page. It removes entities after the page was cut, so pages come out
+short or empty. Only `getCatalogQuery` gives correct pages.
 
 ## The other filters
 
-The filters of the catalog plugin are extensions of the same kind. The app turns four of
-them off, with the config that all catalog apps of this series share:
+The filters of the catalog plugin are extensions of the same kind. The apps of this series turn
+four of them off with `app.extensions`, in a config that all of their catalog apps share: the
+user list (owned, starred, all), the owner (`catalog/mode`), the namespace and the processing
+status.
 
 <Code code={configSource} lang="ts" themes={codeThemes} />
+
+To learn more about turning extensions on and off, see
+[app.extensions in depth](../app-extensions-config/).
 
 ## Things to know
 
 - The extensions attach to the `filters` input of `page:catalog`. The ID of this one is
   `catalog-filter:chat/channel`.
-- The filters are rendered in the order of their extensions. The catalog plugin is the
-  first plugin of this app, its filters come first.
-- The extension has no config of its own. A filter that needs config gets it with
-  `makeWithOverrides`. The kind filter of the catalog plugin does that for the kind that is
-  selected first.
-- A filter can keep its value in the query of the location. The filters of the catalog
-  plugin do, a link to the catalog can select them.
-- The setup of the app is explained in the post about the
+- Filters are rendered in the order of their extensions. The catalog plugin is the first plugin
+  of this app, so its filters come first.
+- This extension has no config of its own. A filter that needs config gets it with
+  `makeWithOverrides`. The kind filter of the catalog plugin does that: its `initialFilter`
+  config sets the kind that is selected first.
+- A filter can keep its value in the query string of the URL. The filters of the catalog plugin
+  do, so a link to the catalog can preselect them.
+- How the app is set up is explained in the post about the
   [EntityCardBlueprint](../entity-card-blueprint/).
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the series
+  this post is part of.
+- [page:catalog](../catalog-page/): the list that these filters attach to, its pagination and
+  how to replace it.
+- [SearchFilterBlueprint](../search-filter-blueprint/): the same idea for the search page.
+- [User identity in a plugin](../user-identity/): filter the catalog by what the user owns.
+- [The Software Catalog](../software-catalog/): entities, annotations and relations, for readers
+  who need the basics.

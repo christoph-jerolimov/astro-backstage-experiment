@@ -1,6 +1,6 @@
 ---
-title: An interactive counter
-description: An MDX post that embeds a live React component written in TSX.
+title: 'An interactive counter: a React component in an MDX post'
+description: An MDX post that embeds a live React counter written in TSX, hydrated with client:load, with its props and its full source.
 pubDate: 2026-12-03
 tags: [astro, developers]
 ---
@@ -10,21 +10,33 @@ import { codeThemes } from '../../code-themes.ts';
 import Counter from '../../components/Counter.tsx';
 import source from '../../components/Counter.tsx?raw';
 
-MDX files can import components and use them between the paragraphs of a post. The
-counter below is a React component that is hydrated in the browser:
+An MDX post can import a React component and render it between its paragraphs, live in the
+browser. This post shows the smallest example, a counter, with the one line that embeds it and
+its full source. Every demo on this blog, the Backstage apps included, works the same way.
+
+## The demo
+
+Click `+`, `−` and Reset. This is a React component that Astro hydrates in the browser:
 
 <div class="not-prose my-6 rounded-lg border border-slate-200 p-6 dark:border-slate-800">
   <Counter client:load />
 </div>
 
-It is embedded with a single line. The `client:load` directive tells Astro to ship the
-JavaScript for this component:
+## One line to embed it
+
+The post imports the component at the top, then uses it like a tag:
 
 ```mdx
 <Counter client:load />
 ```
 
-Components accept props as usual, this one starts at 10 and counts in steps of 5:
+The `client:load` directive tells Astro to ship the JavaScript of this component and to hydrate
+it as soon as the page loads. Without a directive, Astro only renders the HTML at build time, and
+the buttons would do nothing.
+
+## Props
+
+Components take props as usual. This one starts at 10 and counts in steps of 5:
 
 <div class="not-prose my-6 rounded-lg border border-slate-200 p-6 dark:border-slate-800">
   <Counter initialCount={10} step={5} client:load />
@@ -34,9 +46,22 @@ Components accept props as usual, this one starts at 10 and counts in steps of 5
 <Counter initialCount={10} step={5} client:load />
 ```
 
+Each tag is its own island with its own state. The two counters on this page don't share a count,
+and Reset goes back to the `initialCount` of its own counter.
+
 ## Source code
 
-This is the complete source of the component, imported directly from
-`src/components/Counter.tsx`, so it can never get out of sync with the demo:
+This is the complete source of the component. The post imports it from
+`src/components/Counter.tsx` with `?raw`, so the code shown here can never get out of sync with
+the demo:
 
 <Code code={source} lang="tsx" themes={codeThemes} />
+
+## Related posts
+
+- [A temperature converter](../temperature-converter/): a second TSX demo, hydrated with
+  `client:visible` only when it scrolls into view.
+- [Formatted source code](../formatted-source-code/): code blocks highlighted at build time,
+  without JavaScript in the browser.
+- [Two Backstage apps in one blog post](../inline-backstage-apps/): the same technique with a
+  whole Backstage app as the component.

@@ -1,6 +1,6 @@
 ---
 title: 'EntityHeaderLayoutBlueprint: your own header for entities'
-description: A header for the pages of experimental entities, with the tabs of the catalog plugin.
+description: Replace the header of the entity page for some entities or for all, and keep the tabs that the catalog plugin collects. An example marks experimental components.
 pubDate: 2026-12-06T12:30:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -11,42 +11,65 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import EntityHeaderLayoutsApp from '../../backstage/entity-header-layouts/EntityHeaderLayoutsApp.astro';
 import moduleSource from '../../backstage/entity-header-layouts/experimentalHeaderModule.tsx?raw';
 
-The page of an entity starts with a header: the kind and the title of the entity, its owner,
-a star, a menu, and the tabs for its contents. `EntityHeaderLayoutBlueprint` from
-`@backstage/plugin-catalog-react/alpha` replaces the header, for all entities or for some of
-them:
+`EntityHeaderLayoutBlueprint` from `@backstage/plugin-catalog-react/alpha` replaces the header
+of the [entity page](../catalog-entity-page/), for all entities or only for those that match a
+filter. Your component renders the title, tags and anything else, and the catalog plugin still
+hands it the tabs. This post builds a header that marks experimental components.
+
+The default header shows the kind and title of the entity, its owner, a star, a menu, and the
+tabs for its contents. In the app below, the **Invoice worker** is experimental, and its header
+says so twice: in a tag and in an alert. Open the catalog and go to another component: it has
+the default header of the catalog plugin.
 
 <AppFrame>
   <EntityHeaderLayoutsApp />
 </AppFrame>
 
-The **Invoice worker** is experimental. Its header says so, twice. Open the catalog and go to
-one of the other components: they have the header of the catalog plugin.
-
-## The header
+## The module
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The component gets the **`tabs`** of the page and the ID of the active one. The catalog
-plugin has already collected the [contents](../entity-content-blueprint/) of the entity,
-filtered and grouped them, and resolved their links. The props have the shape that the
-`Header` of `@backstage/ui` expects. A header that renders tabs in another way gets a label
-and a link for each, and for a group its items.
+The module adds one extension to the `catalog` plugin. Its `filter` matches entities with
+`spec.lifecycle: experimental`, and its `loader` returns the header component.
 
-Everything else is up to the component. It reads the entity with `useEntity`.
+## The props: tabs and the active tab
+
+The component gets `EntityHeaderLayoutProps`: the **`tabs`** of the page and `activeTabId`. The
+catalog plugin has already collected the [contents](../entity-content-blueprint/) of the entity,
+filtered and grouped them, and resolved their links. A tab is either `{ id, label, href }` or a
+group `{ id, label, items }` whose items have the same `{ id, label, href }` shape.
+
+This is the shape that the `Header` of `@backstage/ui` expects, so the example passes `tabs` and
+`activeTabId` straight through. A header that renders tabs another way uses the label and the link of each tab, and the items of each group.
+
+Everything else is up to the component. It reads the entity with `useEntity` from
+`@backstage/plugin-catalog-react`.
 
 ## Things to know
 
-- The extensions attach to the `headerLayouts` input of `page:catalog/entity`. The ID of
-  this one is `entity-header-layout:catalog/experimental`.
-- Layouts with a filter are asked first, then the ones without. The first that matches the
-  entity is used. A layout without a filter is the header of all entities that have no
-  header of their own.
+- The extensions attach to the `headerLayouts` input of
+  [`page:catalog/entity`](../catalog-entity-page/). The ID of this one is
+  `entity-header-layout:catalog/experimental`.
+- Layouts with a filter are tried first, then the ones without. The first one that matches the
+  entity is used. A layout without a filter is the header of all entities that have no header
+  of their own.
+- `filter` is a filter predicate or a function of the entity. It is also config of the
+  extension, so an app can change it in [`app.extensions`](../app-extensions-config/).
 - The header is replaced as a whole. The star and the menu with the
-  [context menu items](../entity-context-menu-item-blueprint/) are parts of the header of
-  the catalog plugin, this header has neither.
-- [EntityHeaderBlueprint](../entity-header-blueprint/) is the older blueprint for the same
-  place. It takes an element and is deprecated.
+  [context menu items](../entity-context-menu-item-blueprint/) are part of the default header of
+  the catalog plugin. This header has neither.
+- [EntityHeaderBlueprint](../entity-header-blueprint/) is the older, deprecated blueprint for the
+  same place. It takes an element instead of a component. If a layout and an old header both
+  match an entity, the layout wins.
+
+## Related posts
+
+- [page:catalog/entity](../catalog-entity-page/): the page that renders the header, and the
+  groups of its tabs.
+- [EntityContentBlueprint](../entity-content-blueprint/): the tabs that the header gets.
+- [EntityHeaderBlueprint](../entity-header-blueprint/): the deprecated blueprint, and how to move
+  from it.
+- [The Software Catalog](../software-catalog/): entities, kinds and lifecycles, for the basics.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

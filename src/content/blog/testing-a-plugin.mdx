@@ -1,6 +1,6 @@
 ---
 title: 'Testing a plugin: the client, one extension and the whole plugin'
-description: Four kinds of tests for the plugin of the last guide, with the test utilities of the new frontend system. The tests of this post run in the CI of the blog.
+description: 'Four kinds of tests for a plugin of the new frontend system with @backstage/frontend-test-utils: the API client, one extension with createExtensionTester, an entity card, and the whole plugin with renderTestApp.'
 pubDate: 2026-12-16T18:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -15,17 +15,18 @@ import casesSource from '../../backstage/testing/cases.ts?raw';
 import cardTest from '../../backstage/testing/card.test.tsx?raw';
 import pluginTest from '../../backstage/testing/plugin.test.tsx?raw';
 
-The [last guide](../your-first-plugin/) wrote a plugin with a page, an API and a card. This
-one tests it. There are four kinds of tests here, from the smallest to the largest, and each
-one catches other mistakes.
+This post tests the on-call plugin of [the last guide](../your-first-plugin/), with its page,
+its API and its entity card. You get four kinds of tests, from the smallest to the largest,
+built with `@backstage/frontend-test-utils`. Each kind catches other mistakes, and the table
+at the end says which test to write for what.
 
-Every test of this post is a real test. They are in the repository of the blog, and its CI
-runs them with each change.
+Every test in this post is a real test. They are in the repository of the blog, and its CI
+runs them on each change.
 
-A test has no screen. So this app shows what the test of the card renders. It is an app
-and not a test, with the catalog around the card. But the fake API and the expected text of
-each case are the same objects that the test uses, and the line below the app looks for the
-text as the test does:
+A test has no screen, so the app below shows what the test of the card renders. It is an
+app and not a test: the catalog is around the card. But the fake API and the expected text
+of each case are the same objects that the test uses, and the line below the app looks for
+the text in the same way as the test:
 
 <AppFrame>
   <TestCasesApp />
@@ -39,14 +40,14 @@ The test utilities of the new frontend system are in one package:
 yarn add --dev @backstage/frontend-test-utils
 ```
 
-A plugin from `yarn new` has it already. It also has the script `test`, which runs
+A plugin from `yarn new` has it already. It also has a `test` script, which runs
 `backstage-cli package test`, and that is Jest.
 
 This blog is not a Backstage repository, and it runs its tests with Vitest. For the tests
-below that is no difference, but two things are good to know:
+below that makes no difference, but two things are good to know:
 
-- The imports of `describe`, `it` and `expect` at the top of each file are of Vitest. With
-  Jest they are globals, and the lines go away.
+- The files import `describe`, `it` and `expect` from Vitest. With Jest they are globals,
+  and these imports go away.
 - Every mock API has a `.mock()` variant, like `mockApis.identity.mock()`. It makes an API
   of `jest.fn()` functions, and needs Jest. This post uses the fake implementations, which
   work with every test runner.
@@ -58,18 +59,19 @@ The client is a class with no React in it. Its test needs no app, only a fetch A
 <Code code={clientTest} lang="ts" themes={codeThemes} />
 
 - **`mockApis.fetch`** is a fetch API on top of a function that you give. It can do what
-  the one of an app does: with `resolvePluginProtocol` it makes a URL of `plugin://on-call`,
-  and with `injectIdentityAuth` it adds a token.
-- **`mockApis.discovery`** knows the URL of the backend. The test checks the whole URL, so
-  a typo in the path of the client fails here.
-- **The answer is a real `Response`.** The client reads `ok`, `status` and `json()` as it
-  does in the browser.
+  the fetch API of an app does: with `resolvePluginProtocol` it resolves a
+  `plugin://on-call` URL, and with `injectIdentityAuth` it adds a token.
+- **`mockApis.discovery`** knows the base URL of the backend. The test checks the whole
+  URL, so a typo in the path of the client fails here.
+- **The answer is a real `Response`.** The client reads `ok`, `status` and `json()` just as
+  it does in the browser.
 
 ## 2. One extension: the page
 
-`createExtensionTester` takes one extension and builds it, without the plugin and without
-an app around it. `renderInTestApp` renders an element in a small app that has what
-components of Backstage expect: the APIs of the framework, a theme and routing.
+The page is made with [`PageBlueprint`](../page-blueprint/). `createExtensionTester` takes
+one extension and builds it, without the plugin and without an app around it.
+`renderInTestApp` renders an element in a small app that has what Backstage components
+expect: the APIs of the framework, a theme and routing.
 
 <Code code={pageTest} lang="tsx" themes={codeThemes} />
 
@@ -79,31 +81,35 @@ components of Backstage expect: the APIs of the framework, a theme and routing.
 - **`apis`** replaces APIs. An entry is a pair of a ref and an implementation. The fake
   here is an object with one function, and TypeScript checks it against `OnCallApi`.
 - **`mountedRoutes`** gives a route a path. The page links to an entity, and
-  `EntityRefLink` asks for the route of the entity page. That route is of the catalog
+  `EntityRefLink` asks for the route of the entity page. That route belongs to the catalog
   plugin, which is not in the test app. Without the entry, the test fails with
-  `No path for routeRef{type=absolute,id=catalog:entity}`.
+  `No path for routeRef{type=absolute,id=catalog:entity}`. See
+  [routes between plugins](../route-bindings/) for how a real app gives it a path.
 - **`findBy` waits.** The page loads the shifts after its first render. `findByRole` tries
   again until the list is there. `getBy` does not wait, and is for what is there already.
-- **`tester.get`** reads data of the extension. The path of a page is such data, and the
-  test for it renders nothing. The second argument of `createExtensionTester` has the
-  config that an app would give in its `app-config.yaml`.
+- **`tester.get`** reads the data that the extension outputs. The path of a page is such
+  data, and the test for it renders nothing. The second argument of `createExtensionTester`
+  takes the config that an app would give the extension in its
+  [`app-config.yaml`](../app-extensions-config/).
 
 ## 3. An extension that needs a context: the card
 
-The card is on the page of an entity, and asks for that entity. In a test, an
-`EntityProvider` stands in for the page. The cases are in a file of their own, because the
-app at the top of this post uses them too:
+The card is an [`EntityCardBlueprint`](../entity-card-blueprint/) extension. It sits on the
+page of an entity and asks for that entity. In a test, an `EntityProvider` stands in for the
+page. The cases are in a file of their own, because the app at the top of this post uses
+them too:
 
 <Code code={casesSource} lang="ts" themes={codeThemes} />
 
 <Code code={cardTest} lang="tsx" themes={codeThemes} />
 
 - **`it.each`** runs one test for each case. A new case is a new object in the list.
-- **The entity is a plain object.** The test needs no catalog. It needs the relation
-  `ownedBy`, because the card reads the owner from there.
-- **The filter is data too.** `filter: { kind: 'component' }` became a function. The test
-  calls it with two entities, as the catalog plugin does before it shows a card.
-- **`snapshot()`** returns the ID of the extension and the names of its outputs. It is a
+- **The entity is a plain object.** The test needs no [catalog](../software-catalog/). The
+  entity needs the relation `ownedBy`, because the card reads the owner from there.
+- **The filter is data too.** The blueprint turns `filter: { kind: 'component' }` into a
+  function. The test calls it with two entities, as the catalog plugin does before it shows
+  a card.
+- **`snapshot()`** returns the ID of the extension and the IDs of its outputs. It is a
   quick check that an extension still gives its parent what the parent takes. The ID ends
   with `test`: that is the plugin ID of an extension in the tester.
 
@@ -121,7 +127,7 @@ with its real client. The only fake is the network.
 - **The backend is the function of the last guide.** It lists the requests that arrived,
   and the test checks that the page asked once.
 - **The IDs are a contract.** Apps have `page:on-call` in their config. The second test
-  fails when somebody gives an extension a name and changes its ID with that.
+  fails when somebody gives an extension a name, and so changes its ID.
 
 ## Which test for what
 
@@ -130,12 +136,12 @@ with its real client. The only fake is the network.
 | The client alone               | A class and a fake `fetch`      | Wrong URLs, wrong handling of the answer    |
 | `createExtensionTester().get`  | The factory of one extension    | Wrong path, filter, type or config          |
 | `renderInTestApp` + the tester | One extension and its component | What a user sees for each answer of the API |
-| `renderTestApp` + the plugin   | All extensions of the plugin    | Parts that do not fit to each other         |
+| `renderTestApp` + the plugin   | All extensions of the plugin    | Parts that do not fit together              |
 
-Most tests of a plugin are of the third kind. One test of the fourth kind is enough for the
-way through the whole plugin. A click through the real app with the real backend is for an
-end-to-end test, with a tool like Playwright. The tests of the apps in this blog are such
-tests.
+Most tests of a plugin are of the third kind. One test of the fourth kind is enough to cover
+the way through the whole plugin. Clicking through the real app with the real backend is a
+job for an end-to-end test, with a tool like Playwright. The tests of the apps in this blog
+are such tests.
 
 ## The mock APIs
 
@@ -163,8 +169,8 @@ identity and the permissions of real plugins, see the guides about
   gets data that it does not take, the test app reports it and the test is red. The option
   `isExpectedError` lets a test say which errors it wants.
 - **Other elements are on the screen too.** The test app has a header and a navigation
-  around a page. A query like `getByRole('listitem')` can find more than one element. Ask
-  for your list by its name first, as the tests above do.
+  around a page. A query like `getByRole('listitem')` can find more than one element. Find
+  your list by its name first, as the tests above do.
 - **Clean up between tests.** Testing Library removes the rendered elements after each test
   when the test runner has a global `afterEach`. Jest has one. With Vitest and without
   `globals: true`, a setup file calls `cleanup()`.
@@ -174,13 +180,17 @@ identity and the permissions of real plugins, see the guides about
 - **Requests can be mocked on the network level too.** The template of `yarn new` uses
   `msw` with `registerMswTestHooks` for that. `mockApis.fetch` with a function is less
   setup when the client goes through the fetch API.
-- **Test the override of an app too.** An app that changes a plugin, as in
-  [six ways to change a plugin](../changing-a-plugin/), can render its module with
-  `renderTestApp({ features: [plugin, module] })`.
+- **Test the overrides of an app too.** An app that changes a plugin, as in
+  [six ways to change a plugin](../changing-a-plugin/), can render the plugin with its
+  module: `renderTestApp({ features: [plugin, module] })`.
 
-The next guide takes a plugin of the old frontend system to the new one:
-[migrating a plugin](../migrating-a-plugin/).
+## Related posts
 
-This post is part of the [guides for plugin developers](../developing-plugins/). The posts about the single
-blueprints start with
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+- [Your first plugin](../your-first-plugin/): the plugin that this post tests.
+- [Migrating a plugin](../migrating-a-plugin/): the next guide, from the old frontend system
+  to the new one.
+- [ApiBlueprint](../api-blueprint/): utility APIs, and how an app replaces them.
+- [The extension blueprints](../extension-blueprints/): the start of the posts about single
+  blueprints.
+- [Developing plugins for Backstage](../developing-plugins/): the start page of the guides for
+  plugin developers.

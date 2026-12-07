@@ -1,6 +1,6 @@
 ---
 title: 'The search: one index for the whole portal'
-description: The search of Backstage finds entities, documentation and what other plugins add. Collators fill an index in the backend, and the search page asks it.
+description: Backstage search finds entities of the catalog, pages of the documentation and what other plugins add, from one field. Collators fill an index in the backend, and the search page asks it.
 pubDate: 2026-12-17T08:30:00Z
 tags: [backstage, getting-started, search, users]
 ---
@@ -9,8 +9,17 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import SearchIntroApp from '../../backstage/search-intro/SearchIntroApp.astro';
 import SearchPipeline from '../../backstage/search-intro/SearchPipeline.astro';
 
-A portal has many places to look: [the catalog](../software-catalog/), the documentation,
-the pages of plugins. The search of Backstage has one field for all of them.
+A developer portal has many places to look: [the catalog](../software-catalog/), the
+documentation, the pages of other tools. The search of Backstage gives you one field for all
+of them, so you find a service, a doc page or an answer without knowing where it lives. This
+post shows the search in a small app, and then what happens behind it.
+
+New to Backstage? Start with [What is Backstage?](../what-is-backstage/). Two words come up
+often here. An **entity** is one item in the catalog, for example a service, an API or a
+team. A **plugin** is a part of the portal that adds a feature, like the catalog or the
+search itself.
+
+## Try the search
 
 This app searches three sources: the catalog of a shop, the documentation of its API, and
 the questions of an FAQ.
@@ -20,28 +29,30 @@ the questions of an FAQ.
 </AppFrame>
 
 - Type `invoice`. There is a result from the catalog and one from the FAQ.
-- Type `deploy`, or `token`. The search reads the text of the documentation, and not only
+- Type `deploy` or `token`. The search reads the text of the documentation, not only the
   titles.
-- **Result Type** shows one source. With **Software Catalog**, the filters **Kind** and
-  **Lifecycle** are for the fields of an entity.
-- A result leads to its page: the entity, the page of the documentation, the FAQ.
-- The three sources look different. The plugin that owns a source also brings the look of
-  its results.
+- **Result Type** limits the results to one source. With **Software Catalog**, the filters
+  **Kind** and **Lifecycle** filter by fields of an entity.
+- A result leads to its page: the entity, the page of the documentation, or the FAQ.
+- The three sources look different. The plugin that owns a source also decides how its
+  results look.
 
 ## How a document gets into the search
 
 <SearchPipeline />
 
-The search does not ask the catalog when you type. It asks its own index, and the index is
-filled before, by **collators**. The catalog plugin has one for entities, TechDocs has one
-for the pages of the documentation. A plugin of your company can bring its own.
+The search does not ask the catalog while you type. It asks its own **index**, a store of
+documents that is filled in advance by **collators**. A collator reads one source and turns
+it into documents. The catalog plugin has a collator for entities, and
+[TechDocs](../techdocs/), the documentation plugin, has one for the pages of the
+documentation. A plugin of your company can bring its own.
 
-The panel above the app is the backend of this post. Open **The index has 11 documents**
-to see what the search knows. Then turn the collator **TechDocs** off: the index has nine
-documents, the search page has no result for `token` any more, and the type
+The panel at the top of the app plays the backend of this post. Open **The index has 11
+documents** to see what the search knows. Then turn off the collator **TechDocs**: the
+index has nine documents, the search has no result for `token` any more, and the type
 **Documentation** finds nothing.
 
-## A document
+## What a document looks like
 
 Every document has three fields, whatever its source is:
 
@@ -55,12 +66,15 @@ Every document has three fields, whatever its source is:
 
 - `title` and `text` are what the search looks into.
 - `location` is where the result leads to.
-- A collator can add more fields. The collator of the catalog adds `kind`, `lifecycle` and
-  `owner`, and the filters of the search page use them.
+- A collator can add more fields. The collator of the catalog adds fields like `kind`,
+  `lifecycle` and `owner`, and the filters of the search page use them.
 
 ## The backend
 
-The search is a backend plugin, with a module for every collator and one for the engine:
+A Backstage portal has two halves: an app in the browser and a backend on a server
+([How Backstage works](../how-backstage-works/) explains both). The search is a backend
+plugin. Each collator and the search engine are added to it as **modules**, small packages
+that extend a plugin:
 
 ```ts
 backend.add(import('@backstage/plugin-search-backend'));
@@ -69,7 +83,9 @@ backend.add(import('@backstage/plugin-search-backend-module-techdocs'));
 backend.add(import('@backstage/plugin-search-backend-module-pg'));
 ```
 
-A collator runs on a schedule, and builds its part of the index new every time:
+A collator runs on a schedule, and builds its part of the index from scratch every time.
+The schedule is set in [`app-config.yaml`](../app-config/), the config file of the portal.
+These are the default values for the catalog:
 
 ```yaml
 search:
@@ -81,48 +97,61 @@ search:
         initialDelay: { seconds: 3 }
 ```
 
+The **engine** stores the index and answers the queries. There are three choices:
+
 | Engine                      | Where the index is       | Good for                        |
 | :-------------------------- | :----------------------- | :------------------------------ |
 | Lunr                        | In the memory of Node.js | A first try, on your computer   |
 | PostgreSQL                  | In the database          | Most portals                    |
 | Elasticsearch or OpenSearch | In a cluster of its own  | Large portals with many results |
 
-Lunr is what a backend uses without a module for an engine.
+Without a module for an engine, the backend uses Lunr.
 
 ## The app
 
-The search plugin of the app has the page at `/search`. In a regular app it also puts a
-search field into the sidebar, which opens the search in a dialog on every page.
+In the app, the search plugin adds the search page at `/search`. Most portals also have a
+search field in the sidebar that opens the search in a dialog, on every page.
 
-The page itself knows nothing about entities or documentation. Other plugins add to it:
+The search page itself knows nothing about entities or documentation. Other plugins add to
+it:
 
-- **How a result looks.** The catalog brings the item with the chips for the kind and the
-  owner. TechDocs brings the item with the name of the entity in the title.
+- **How a result looks.** The catalog brings a result item with chips for the kind and the
+  owner. TechDocs brings an item with the name of the entity in its title.
 - **The result types** in the list on the left.
 - **Filters**, like the ones for the kind and the lifecycle.
 
-Each of these is an extension, so a config can turn it off or change it. For people who
-write plugins, there are posts about
-[result items](../search-result-list-item-blueprint/),
-[result types](../search-filter-result-type-blueprint/) and
-[filters](../search-filter-blueprint/).
+Each of these is an **extension**, a piece of the app that a plugin adds. The config of the
+app can turn an extension off or change it, without code.
 
 ## Things to know
 
-- A new entity is not in the search at once. It is there after the next run of the
+- A new entity is not in the search at once. It shows up after the next run of the
   collator.
-- The index of Lunr is gone when the backend stops, and every copy of the backend has its
-  own. That is why a portal for a company uses another engine.
-- The search respects permissions. A collator can give its documents a permission, and the
-  backend then leaves out the results that a user is not allowed to see.
-- Which words match depends on the engine. The engines know that `deploy` and `deploys` are
-  the same word, and they put the best results first.
+- Lunr keeps the index in memory: it is gone when the backend stops, and every copy of the
+  backend has its own. That is why a company portal uses PostgreSQL or Elasticsearch.
+- The search respects [permissions](../permissions-for-users/). A collator can mark its
+  documents with a permission, and the backend then leaves out the results that a user is
+  not allowed to see.
+- Which words match depends on the engine. Real engines know that `deploy` and `deploys`
+  are the same word, and they put the best results first.
 - The search of this post is simpler than a real engine. It finds documents that have all
   words of the term somewhere in their title or text, in the order of the index.
 
 ## What is real in this post
 
-The app has the search plugin, the catalog plugin, the TechDocs plugin and a small FAQ
+The app has the real search plugin, the catalog plugin, the TechDocs plugin and a small FAQ
 plugin, and the page is the real search page with their extensions. There is no backend:
 the three collators are lists of documents, and a function in the browser answers the
 queries from them.
+
+## Next steps
+
+- [TechDocs](../techdocs/): where the documentation in the search comes from.
+- [The home page](../home-page/): the next post of the series, a start page that every
+  user arranges.
+- [The app-config.yaml](../app-config/): how one file configures the portal, the search
+  included.
+- Want to build for the search? These posts are for plugin developers:
+  [how a result looks](../search-result-list-item-blueprint/),
+  [result types](../search-filter-result-type-blueprint/) and
+  [filters](../search-filter-blueprint/).

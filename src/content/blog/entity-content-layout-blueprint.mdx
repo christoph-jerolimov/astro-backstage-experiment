@@ -1,6 +1,6 @@
 ---
 title: 'EntityContentLayoutBlueprint: where the cards of an entity go'
-description: A layout for the overview of services, with the info cards above the other cards.
+description: A custom layout for the overview tab of services, with the info cards in a row above the other cards, and the gotchas of replacing the default layout.
 pubDate: 2026-12-06T13:00:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -11,42 +11,65 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import EntityContentLayoutsApp from '../../backstage/entity-content-layouts/EntityContentLayoutsApp.astro';
 import moduleSource from '../../backstage/entity-content-layouts/serviceLayoutModule.tsx?raw';
 
-The overview of an entity shows the [cards](../entity-card-blueprint/) of all plugins. The
-catalog plugin arranges them in two columns: content on the left, info cards on the right.
-`EntityContentLayoutBlueprint` from `@backstage/plugin-catalog-react/alpha` replaces that
-arrangement, for all entities or for some of them:
+`EntityContentLayoutBlueprint` from `@backstage/plugin-catalog-react/alpha` decides where the
+[cards](../entity-card-blueprint/) on the overview tab of an entity go. By default the catalog
+plugin puts them in two columns: content cards on the left, info cards on the right. With a
+layout you can replace that arrangement for all entities or only for some, without touching
+the plugins that provide the cards.
 
 <AppFrame>
   <EntityContentLayoutsApp />
 </AppFrame>
 
-The **Shop API** is a service. Its overview has the info cards in a row under **Facts**, and
-all other cards under **Details**. Open the catalog and go to the **Shop frontend**, a
-website: it has the two columns of the catalog plugin.
+The **Shop API** is a service. Its overview shows the info cards in a row under **Facts**,
+and all other cards under **Details**. Open the catalog and go to the **Shop frontend**, a
+website: it still has the two columns of the catalog plugin.
 
 ## The layout
 
-A layout is a component. It gets the cards that are shown for the entity, and for each card
-its element and its type:
+A layout is a React component. It gets the cards that are shown for the entity, each with its
+`element` and its `type`. The blueprint takes a `loader` for that component and an optional
+`filter` for the entities it applies to:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The layout doesn't know which plugins the cards are from, and the cards don't know the
-layout. The type of a card, `info` or `content`, is all they agree on.
+The layout doesn't know which plugins the cards come from, and the cards don't know the
+layout. The card `type`, `info` or `content`, is all they agree on.
 
 ## Things to know
 
 - The extensions attach to the `layouts` input of `entity-content:catalog/overview`. The ID
-  of this one is `entity-content-layout:catalog/service`.
-- The first layout that matches the entity is used, and a layout without a filter matches
-  all entities. Without a match the overview uses the layout of the catalog plugin.
+  of this one is `entity-content-layout:catalog/service`. Install it with a module for the
+  `catalog` plugin, as above.
+- The first layout whose filter matches the entity is used. A layout without a filter matches
+  all entities. If no layout matches, the overview uses the default layout of the catalog
+  plugin.
+- The `filter` can also be set in the config of the extension, under
+  [`app.extensions`](../app-extensions-config/). A filter in the config replaces the one in
+  the code. Use a predicate object there: string filters still work but log a deprecation
+  warning.
 - The cards are filtered before the layout gets them. A layout never sees a card that is not
   for the entity.
-- The layout of the catalog plugin also shows warnings: for entities without a location, for
-  relations to entities that don't exist, and for errors of the processing. A layout that
-  replaces it has to show them itself, or go without.
-- A card with a type that the layout doesn't know should still be shown. This layout treats
-  all cards that are not `info` as content.
+- The `type` of a card is optional. The default layout treats cards without a type as
+  content, and this layout does the same: everything that is not `info` goes under
+  **Details**. Don't drop cards with a type that your layout doesn't know.
+- The default layout also shows warnings above the cards: for orphaned entities, for
+  relations to entities that don't exist, and for processing errors. A layout that replaces
+  it has to show them itself, or go without. `@backstage/plugin-catalog` exports the
+  components and conditions for this: `EntityOrphanWarning` with `isOrphan`,
+  `EntityRelationWarning` with `hasRelationWarnings`, and `EntityProcessingErrorsPanel` with
+  `hasCatalogProcessingErrors`.
+
+## Related posts
+
+- [EntityCardBlueprint](../entity-card-blueprint/): the cards that a layout arranges, and
+  their types.
+- [EntityContentBlueprint](../entity-content-blueprint/): the tabs of an entity page; the
+  overview is one of them.
+- [EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/): the same idea for the
+  header of an entity page.
+- [The Software Catalog](../software-catalog/): entities, kinds and types, for readers who
+  need the basics.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

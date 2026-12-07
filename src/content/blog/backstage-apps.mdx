@@ -1,6 +1,6 @@
 ---
-title: Two tiny Backstage apps
-description: Two independent Backstage apps, built with the new frontend system, inline in a post.
+title: 'Two tiny Backstage apps: independent, embedded in one post'
+description: Two independent Backstage apps built with createApp from the new frontend system, inline in an MDX post. One app module replaces the history, layout and navigation so they fit in a box.
 pubDate: 2026-12-05T12:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -12,53 +12,87 @@ import TodoApp from '../../backstage/todos/TodoApp.astro';
 import pluginSource from '../../backstage/greeter/greeterPlugin.tsx?raw';
 import moduleSource from '../../backstage/embedded/embeddedAppModule.tsx?raw';
 
-A [Backstage](https://backstage.io) app is usually a single-page application that owns the
-whole browser window. This post embeds two of them between its paragraphs. Both are complete
-apps, created with `createApp` from the new frontend system. They run only in the browser,
-without a backend and without a sign-in page.
+This post runs two complete [Backstage](https://backstage.io) apps between its paragraphs. Each
+one is created with `createApp` from the new frontend system and has its own extension tree,
+utility APIs and location. You see the plugin that builds the first app, and the one module for
+the `app` plugin that lets a Backstage app live in a box instead of owning the whole window.
 
-The first app has one plugin with two pages and a utility API that creates the greeting:
+Both apps run only in the browser, with no backend and no sign-in page.
+
+## The greeter app
+
+One plugin with two pages, and a utility API that creates the greeting:
 
 <div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <GreeterApp />
 </div>
 
-The second app knows nothing about the first one. It has its own extension tree, its own
-utility APIs and its own location. The todos are kept in a utility API and not in the state of
-a page, so they are still there when you come back from the summary page:
+## The todo app
+
+The second app knows nothing about the first one. Its todos live in a utility API, not in the
+state of a page. So they are still there when you come back from the summary page, and both
+pages show the same list:
 
 <div class="not-prose my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <TodoApp />
 </div>
 
-Navigate in both apps: each one remembers its own page, and the address bar still shows the
-URL of this post.
+Navigate in both apps. Each one remembers its own page, and the address bar still shows the URL
+of this post.
 
-## Extensions
+## Everything is an extension
 
-Everything in these apps is an extension. This is the plugin of the first app, with a utility
-API extension and two page extensions:
+The greeter plugin is three extensions: a utility API made with
+[`ApiBlueprint`](../api-blueprint/) and two pages made with [`PageBlueprint`](../page-blueprint/).
+Pages read the API with `useApi(greetingApiRef)`. Every page with a route ref and an icon shows
+up in the navigation of the app.
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The todo plugin has the same shape: one `ApiBlueprint` for the list, and two pages.
 
 ## Embedding an app
 
 A Backstage app expects to own the page. The apps in this post install a module for the `app`
-plugin that replaces three of its extensions:
+plugin (`pluginId: 'app'`), with three extensions:
 
-- The **app history API** keeps the location in memory instead of using the history of the
-  browser. This is what allows more than one app on a page.
-- The **layout** stays within its container. The default layout has a sidebar with a fixed
-  position that fills the height of the viewport.
-- The **navigation** is a row of links to the pages of the app.
+- **`api:app/app-history`** provides `coreApis.appHistory`. The location is kept in memory, not
+  in `window.history`. This is what allows more than one app on a page. The start path comes
+  from the config key `embedded.initialPath`.
+- **`app/layout`** has the ID of the [default layout](../app-layout-extension/), one of the
+  extensions of the [app skeleton](../app-skeleton/), and so replaces it. The default one has
+  a sidebar with a fixed position that fills the height of the viewport. This one stays inside
+  its container: a header row with the title, the navigation and the content below.
+- **`nav-content:app`** is a [`NavContentBlueprint`](../nav-content-blueprint/) extension. It
+  does not replace [`app/nav`](../app-nav-extension/): it fills its `content` input, and
+  `app/nav` renders it instead of the default sidebar items. Here it is a row of links to the
+  pages of the app.
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-A small React component creates the app from this module and the plugins of the app. In a post
-it is used like any other component:
+The sign-in page is turned off in config, not in the module: the app is created with
+`app.extensions: [{ 'sign-in-page:app': false }]`, so everybody is a guest.
+
+## Using the app in a post
+
+A small React component, `EmbeddedBackstageApp`, calls `createApp` with this module and the
+plugins of the app. Its config comes from a `configLoader`, because there is no
+[`app-config.yaml`](../app-config/) here. Each app wraps it in an Astro component with
+`client:only="react"`, since the Backstage packages can't load while the site is built. In a
+post it is used like any other component:
 
 ```mdx
 import GreeterApp from '../../backstage/greeter/GreeterApp.astro';
 
 <GreeterApp />
 ```
+
+## Related posts
+
+- [Two Backstage apps in one blog post](../inline-backstage-apps/): the first try, one app
+  rendered twice with the default sidebar.
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the start of
+  the series about blueprints.
+- [The app skeleton](../app-skeleton/): the five extensions that every app has, and how to
+  replace them.
+- [How Backstage works](../how-backstage-works/): the basics of apps, backends and plugins.

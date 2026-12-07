@@ -1,6 +1,6 @@
 ---
-title: 'page:catalog: the list of the catalog, in pages or replaced'
-description: The catalog plugin has one extension for its list. Its config sets the pagination, and an override replaces the list and keeps the path and the route.
+title: 'page:catalog: pagination for the catalog list, or a list of your own'
+description: The list of the catalog is one extension, page:catalog. Its config sets the pagination, and an override replaces the list but keeps the path, the route and the entity pages.
 pubDate: 2026-12-12T10:00:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -14,15 +14,22 @@ import pagesAppSource from '../../backstage/catalog-page/CatalogPagesApp.tsx?raw
 import tilesAppSource from '../../backstage/catalog-page/CatalogTilesApp.tsx?raw';
 import moduleSource from '../../backstage/catalog-page/tilesCatalogModule.tsx?raw';
 
-A plugin creates most of its extensions from a blueprint, and many of them exist only once.
-`page:catalog` is such an extension: the catalog plugin makes it from the
-[PageBlueprint](../page-blueprint/), for the list of all entities. An app can't add a second
-one. But it can configure the one that is there, and it can override it.
+The list of all entities in the catalog is a single extension: `page:catalog`. This post shows
+the two ways to change it from an app: its config sets the pagination, and an override
+replaces the whole list while the path, the route ref and the entity pages stay as they are.
+For what the catalog is and what an entity is, see
+[the Software Catalog](../software-catalog/).
 
-## The config
+## One page, made from a blueprint
 
-The page loads the entities in pages. The config says how. In this app a page has two
-entities, and the app has three components:
+The catalog plugin (`@backstage/plugin-catalog/alpha`) makes `page:catalog` from the
+[PageBlueprint](../page-blueprint/). It exists only once, and an app can't add a second one.
+But an app can configure it, and it can override it.
+
+## The config: pagination
+
+The page loads the entities in pages, and the `pagination` key says how. In this app a page
+has two entities, and the catalog has three components:
 
 <AppFrame>
   <CatalogPagesApp />
@@ -32,46 +39,68 @@ The table shows "1-2 of 3". The arrows below it lead to the second page.
 
 <Code code={pagesAppSource} lang="tsx" themes={codeThemes} />
 
-## The override
+The `extensions` list in the code is the same as `app.extensions` in the
+[app-config.yaml](../app-config/). [app.extensions](../app-extensions-config/) explains that
+list in depth.
 
-The second app has its own list. The components are tiles, without a table and without
+## The override: a list of your own
+
+The second app replaces the list. The components are tiles, without a table and without
 filters:
 
 <AppFrame>
   <CatalogTilesApp />
 </AppFrame>
 
-The page is still at `/catalog`, and **Catalog** in the navigation opens it. Select a tile:
-it leads to the page of the entity, which is the one of the catalog plugin.
+The page is still at `/catalog`, and **Catalog** in the navigation still opens it. Select a
+tile: it leads to the page of the entity, and that page is still the one of the catalog
+plugin.
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
 The override calls the original factory with other parameters. `loader` is a parameter of
-the `PageBlueprint`. The parameters that the override does not name keep the values of the
-catalog plugin.
+the `PageBlueprint`. Every parameter that the override does not name keeps the value of the
+catalog plugin: the path, the title, the icon and the route ref. The links to the entities
+come from `entityRouteRef` of `@backstage/plugin-catalog-react`, so they work without a change.
+
+The app only adds the module to its features:
 
 <Code code={tilesAppSource} lang="tsx" themes={codeThemes} />
 
 ## Things to know
 
-- The ID is `page:catalog`: the kind of the `PageBlueprint`, and the ID of the plugin. The
-  extension has no name.
-- `pagination` is `true` by default: pages of 20 entities, with a cursor. `false` loads all
-  entities at once. An object sets the `mode`, `cursor` or `offset`, and the `limit`.
-- With `offset`, the table shows how many entities there are, and the offset is a part of
-  the URL.
-- The table offers pages of 5 to 100 rows. The limit of 2 in this post is only that small
-  because the catalog of the app is.
-- The other config key is `exportSettings`. The post about the
+- The ID is `page:catalog`: the kind `page` of the `PageBlueprint`, and the ID of the plugin,
+  `catalog`. The extension has no name.
+- `pagination` is `true` by default: cursor pagination with pages of 20 entities. `false`
+  loads all entities at once. An object sets the `mode` (`cursor` or `offset`) and the
+  `limit` (20 if not set).
+- The schema also accepts an `offset` in that object. In `@backstage/plugin-catalog` 2.1.0
+  the list does not read it: the offset comes from the URL.
+- The current page is part of the URL: the `cursor` in cursor mode, the `offset` in offset
+  mode, and the `limit` in both. A `limit` in the URL wins over the config.
+- With `offset`, the table shows how many entities there are and offers pages of 5 to 100
+  rows. With `cursor`, it only has arrows to the next and the previous page.
+- The limit of 2 in this post is only that small because the catalog of the app is.
+- The other config key is `exportSettings`. `enabled: true` shows the export button, and
+  `disableBuiltinExporters` hides the CSV and JSON exports. The post about the
   [CatalogExportConfigBlueprint](../catalog-export-config-blueprint/) uses it.
 - The page has two inputs: `filters` for the
-  [CatalogFilterBlueprint](../catalog-filter-blueprint/), and `exportConfig`. After the
-  override of this post the filters are still attached, but the new page does not render
-  them.
-- An override is an extension of a module for the plugin: `pluginId: 'catalog'`. The
-  post about [the TechDocs empty state](../techdocs-empty-state/) explains `getExtension`
-  and `override`.
+  [CatalogFilterBlueprint](../catalog-filter-blueprint/), and `exportConfig` for the
+  CatalogExportConfigBlueprint. After the override in this post the filters are still
+  attached, but the new list does not render them. The `pagination` and `exportSettings`
+  config is ignored too, because only the original `loader` reads it.
+- An override is an extension of a module for the plugin: `pluginId: 'catalog'`. The post
+  about [the TechDocs empty state](../techdocs-empty-state/) explains `getExtension` and
+  `override`.
 - Like every page, `page:catalog` also takes a `path` and a `title` from the config.
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [page:catalog/entity](../catalog-entity-page/): the other page of the catalog plugin, and
+  the groups of its tabs.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): config and
+  overrides next to the other options.
+- [CatalogFilterBlueprint](../catalog-filter-blueprint/): the filters that the default list
+  renders.
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the series
+  that this post is part of.

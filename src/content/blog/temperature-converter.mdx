@@ -1,6 +1,6 @@
 ---
-title: A temperature converter
-description: A second inline TSX demo with two inputs that are kept in sync.
+title: 'A temperature converter: two synced inputs, hydrated on scroll'
+description: 'Two inputs that stay in sync, hydrated with client:visible and tested with Vitest.'
 pubDate: 2026-12-04
 tags: [astro, developers]
 ---
@@ -10,23 +10,43 @@ import { codeThemes } from '../../code-themes.ts';
 import TemperatureConverter from '../../components/TemperatureConverter.tsx';
 import source from '../../components/TemperatureConverter.tsx?raw';
 
+This is the second React component inside a post, after the
+[interactive counter](../interactive-counter/). It shows two things the counter did not: a
+component that only loads its JavaScript when you scroll to it, and unit tests that run like
+the tests of any other component.
+
 Type a temperature into one of the fields and the other one follows:
 
 <div class="not-prose my-6 rounded-lg border border-slate-200 p-6 dark:border-slate-800">
   <TemperatureConverter initialCelsius={20} client:visible />
 </div>
 
-This demo uses `client:visible`, so the component is only hydrated once it scrolls into
-view:
+## Hydrated when it becomes visible
+
+The counter used `client:load`, which hydrates the component as soon as the page loads. This
+demo uses `client:visible` instead. Astro renders the HTML at build time, and the component
+only becomes interactive once it scrolls into view:
 
 ```mdx
 <TemperatureConverter initialCelsius={20} client:visible />
 ```
 
+The `initialCelsius` prop sets the starting value (default `20`). The Fahrenheit field is
+computed from it.
+
+## Two inputs, one rule
+
+Each input has its own state. When you type into one field, the component converts the value
+and writes it into the other field. Results are rounded to one decimal.
+
+If the text is empty or not a number, only the field you type in changes. The other field
+keeps its last value, so a half-typed `-` or a typo does not wipe it out.
+
 ## Tested like any other component
 
-The conversion functions and the component have unit tests next to the source file.
-A test looks like this:
+`celsiusToFahrenheit` and `fahrenheitToCelsius` are exported, and both they and the component
+have Vitest tests in `TemperatureConverter.test.tsx`, next to the source file. The tests find
+the inputs by their labels `°C` and `°F`. A test looks like this:
 
 ```tsx
 it('updates fahrenheit when celsius changes', () => {
@@ -38,4 +58,18 @@ it('updates fahrenheit when celsius changes', () => {
 
 ## Source code
 
+The complete source, imported with `?raw` from `src/components/TemperatureConverter.tsx`, so
+it always matches the demo above:
+
 <Code code={source} lang="tsx" themes={codeThemes} />
+
+## Related posts
+
+- [An interactive counter](../interactive-counter/): the first TSX demo, with `client:load`
+  and props.
+- [Formatted source code](../formatted-source-code/): how code blocks like the one above are
+  highlighted at build time.
+- [Two Backstage apps in one blog post](../inline-backstage-apps/): the same technique with a
+  whole Backstage app instead of a small component.
+- [Testing a plugin](../testing-a-plugin/): tests for a Backstage plugin, also run in the CI
+  of the blog.

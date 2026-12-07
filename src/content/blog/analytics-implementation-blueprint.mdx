@@ -1,6 +1,6 @@
 ---
 title: 'AnalyticsImplementationBlueprint: where the events go'
-description: A plugin that tracks events, and an analytics implementation that shows what it receives.
+description: A plugin that tracks events with useAnalytics, and an analytics implementation that receives them and shows them on a page.
 pubDate: 2026-12-05T12:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,48 +12,77 @@ import AnalyticsApp from '../../backstage/analytics/AnalyticsApp.astro';
 import shopSource from '../../backstage/analytics/shopPlugin.tsx?raw';
 import eventLogSource from '../../backstage/analytics/eventLogPlugin.tsx?raw';
 
-Backstage has an analytics API. The framework and the plugins report what users do, as events
-with an action and a subject: `navigate` to a path, `click` on a link. Where these events go
-is up to the app. Without an analytics implementation they go nowhere, with
-`AnalyticsImplementationBlueprint` from `@backstage/plugin-app-react` they go to a tool of
-your choice.
+Every Backstage app reports what its users do: which pages they open, which links they click,
+what a plugin chooses to track. `AnalyticsImplementationBlueprint` from
+`@backstage/plugin-app-react` decides where these events go. This post shows a plugin that
+tracks its own events, and an implementation that lists everything it receives.
 
-The implementation of this app doesn't send the events anywhere, it shows them. Buy a drink,
-and open the events page:
+## The demo
+
+The implementation in this app doesn't send the events anywhere, it shows them. Buy a drink, then
+open the events page:
 
 <AppFrame>
   <AnalyticsApp />
 </AppFrame>
 
 The list has more events than the two buttons could cause. The app tracks the navigation
-between pages, and the links of Backstage UI track their clicks.
+between pages with `navigate` events, and the links of [Backstage UI](../backstage-ui-layout/)
+track their clicks with `click` events.
+
+## How events flow
+
+- A component calls `captureEvent` of the analytics tracker. The event has an action (`buy`,
+  `navigate`, `click`), a subject (the drink, the path) and an optional value.
+- The tracker passes it to the analytics API, `api:app/analytics`.
+- That API forwards it to every extension of the blueprint. They attach to its input
+  `implementations`.
+- Without an implementation, the events go nowhere.
 
 ## Tracking an event
 
-A plugin tracks events with the `useAnalytics` hook:
+A plugin tracks events with the `useAnalytics` hook from `@backstage/frontend-plugin-api`:
 
 <Code code={shopSource} lang="tsx" themes={codeThemes} />
 
-The plugin only names the action, the subject and a value. The context of the event is added
-by the framework: the IDs of the plugin and the extension the component is rendered in, and
-the attributes of all `AnalyticsContext` components around it.
+The plugin only names the action, the subject and a value. The framework adds the context of
+the event: the IDs of the plugin and the extension the component is rendered in, and the
+attributes of all `AnalyticsContext` components around it. Here that is `category: 'drinks'`,
+which the events page shows after the extension ID.
+
+The plugin doesn't know whether the app tracks events, or where they go.
 
 ## Receiving the events
 
-An implementation is an object with a `captureEvent` method. The blueprint takes a factory
-for it, with dependencies on utility APIs:
+An implementation is an object with a `captureEvent(event)` method. The blueprint takes
+`deps` and a `factory` in `defineParams`, like an [ApiBlueprint](../api-blueprint/): the factory
+gets the utility APIs it depends on and returns the implementation.
 
 <Code code={eventLogSource} lang="tsx" themes={codeThemes} />
 
-A real implementation maps the events to the API of an analytics service in `captureEvent`,
-and typically depends on the config API and the identity API.
+The plugin `event-log` has three extensions: a utility API that keeps the events in memory, the
+analytics implementation that adds every event to it, and a [page](../page-blueprint/) that lists
+them.
+
+A real implementation maps the events to the API of an analytics service in `captureEvent`. It
+typically depends on the config API, for keys from the [app-config.yaml](../app-config/), and on
+the identity API, to know [who is signed in](../user-identity/).
 
 ## Things to know
 
-- An app can have several implementations, every event is sent to all of them.
-- An error in `captureEvent` is ignored. Analytics should never break the app.
-- The blueprint is not limited to the `app` plugin. The implementation of this post is part
-  of a regular plugin, together with the page that shows its events.
+- An app can have several implementations. Every event is sent to all of them.
+- The analytics API depends on the `deps` of all implementations and calls their factories
+  when it is created.
+- An error that `captureEvent` throws is caught and ignored, so analytics never breaks the app.
+  It also means that a broken implementation fails silently.
+- The blueprint is not limited to the `app` plugin. The implementation in this post is part of a
+  regular plugin, together with the page that shows its events.
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the series
+  this post is part of.
+- [ApiBlueprint](../api-blueprint/): utility APIs, their dependencies and how to replace them.
+- [app: the extension around everything](../app-extension/): where the utility APIs of the app
+  come from.
+- [User identity in a plugin](../user-identity/): the identity API that an implementation can use.

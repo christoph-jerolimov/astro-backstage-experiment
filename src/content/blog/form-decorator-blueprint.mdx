@@ -1,6 +1,6 @@
 ---
 title: 'FormDecoratorBlueprint: add values and secrets to a template'
-description: A module with a decorator that adds the user and a token to the values of a template, right before the scaffolder runs it.
+description: A form decorator adds the user and a token to a template right before the scaffolder runs it. A module with one decorator, the template that asks for it, and what to know.
 pubDate: 2026-12-08T10:30:00Z
 tags: [backstage, scaffolder, developers]
 ---
@@ -13,11 +13,11 @@ import appSource from '../../backstage/form-decorators/FormDecoratorsApp.tsx?raw
 import moduleSource from '../../backstage/form-decorators/requestedByDecoratorModule.ts?raw';
 import templatesSource from '../../backstage/form-decorators/templates.ts?raw';
 
-Not everything that a template needs is typed into its form. Who asked for the new
-service, or a token that allows the backend to act as that user: the frontend knows these,
-and nobody should have to enter them. `FormDecoratorBlueprint` from
-`@backstage/plugin-scaffolder-react/alpha` adds a decorator, a function that runs between
-the form and the backend:
+Some values of a [template](../software-templates/) should not be typed into its form: who
+asked for the new service, or a token that lets the backend act as that user. The frontend
+already knows them. `FormDecoratorBlueprint` from `@backstage/plugin-scaffolder-react/alpha`
+adds a form decorator: a function that runs after the form and before the values go to the
+backend, and adds values and secrets.
 
 <AppFrame>
   <FormDecoratorsApp />
@@ -28,29 +28,31 @@ task and its log know who requested the service, and the step got a token.
 
 ## The decorator
 
-A decorator has an ID, the utility APIs that it needs, and a function:
+`createScaffolderFormDecorator` takes an ID, a schema for the input, the utility APIs that
+the decorator needs, and the function. `FormDecoratorBlueprint` turns it into an extension:
 
 <Code code={moduleSource} lang="ts" themes={codeThemes} />
 
-**`setFormState`** changes the values of the form. The steps of the template read them as
-`parameters`, like the values that the user entered.
-
-**`setSecrets`** adds secrets. The scaffolder sends them along with the values, the steps
-read them as `secrets`. The backend doesn't store secrets with the task, and it masks them
-in the log.
-
-**`input`** is what the template passes to the decorator. Its schema is checked before the
-decorator runs.
+- **`setFormState`** changes the values of the form. The steps of the template read them
+  as `parameters`, like the values that the user entered.
+- **`setSecrets`** adds secrets. The scaffolder sends them along with the values, and the
+  steps read them as `secrets`. The backend doesn't store secrets with the task, and it
+  masks them in the log.
+- **`input`** is what the template passes to the decorator. It is checked against
+  `schema.input` before the decorator runs. If it doesn't match, the app shows an error and
+  the decorator doesn't run.
+- **`deps`** are resolved from the utility APIs of the app, here `coreApis.identity`. See
+  [user identity in a plugin](../user-identity/) for what the identity API returns.
 
 ## The template
 
-A decorator runs for the templates that ask for it:
+A decorator only runs for the templates that ask for it, by ID, in `formDecorators`:
 
 <Code code={templatesSource} lang="ts" themes={codeThemes} />
 
 ## The app
 
-The app has the scaffolder plugin without a backend, see the post about the
+The app has the scaffolder plugin without a backend, as in the post about
 [FormFieldBlueprint](../form-field-blueprint/). The scaffolder API of this blog writes the
 input of every step to the log, with the secrets masked as a backend does:
 
@@ -66,10 +68,20 @@ input of every step to the log, with the secrets masked as a backend does:
   changes of another one.
 - A template that asks for a decorator that is not installed still runs. The app shows an
   error, and the template has to deal with the missing values.
-- The usual decorator asks an auth API for a token of the user, for the code hosting where
+- If a utility API in `deps` is missing, the app shows an error and disables the decorator.
+- The typical decorator asks an auth API for a token of the user, for the code host where
   the template creates a repository.
-- Older templates list their decorators under `EXPERIMENTAL_formDecorators`, the scaffolder
-  still reads that.
+- Older templates list their decorators under `EXPERIMENTAL_formDecorators`. The scaffolder
+  still reads that key when `formDecorators` is not set.
+
+## Related posts
+
+- [Software Templates](../software-templates/): what a template, its form and its steps
+  are, for readers new to the scaffolder.
+- [FormFieldBlueprint](../form-field-blueprint/): custom fields for the form itself.
+- [scaffolderTemplateOutputsBlueprint](../scaffolder-template-outputs-blueprint/): what a
+  finished task shows.
+- [User identity in a plugin](../user-identity/): the identity API that this decorator uses.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

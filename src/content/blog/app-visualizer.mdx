@@ -1,8 +1,8 @@
 ---
 title: 'The app visualizer: every extension of a running app'
-description: The posts of this series are full of extension IDs and inputs. The app visualizer plugin shows the ones of your own app, as a text, a list and a graph.
+description: 'The app visualizer plugin shows the extension tree of your own Backstage app: every extension ID, every input and what is attached to it, as text, a list or a graph.'
 pubDate: 2026-12-13T10:00:00Z
-tags: [backstage, app-visualizer, users]
+tags: [backstage, app-visualizer, developers]
 ---
 
 import { Code } from 'astro:components';
@@ -11,31 +11,39 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import AppVisualizerApp from '../../backstage/app-visualizer/AppVisualizerApp.astro';
 import appSource from '../../backstage/app-visualizer/AppVisualizerApp.tsx?raw';
 
-To configure an extension, an app needs its ID. To attach something to it, it needs the name
-of an input. The posts of this series name them for their examples. For a real app there is
-a plugin that shows them all: the app visualizer. This app has it, next to the plugin of
-the post about the [PageBlueprint](../page-blueprint/):
+To configure, disable or move an extension in `app.extensions`, you need its ID, and often the
+name of an input. The posts of this series name them for their examples. For your own app, the
+app visualizer plugin shows all of them: the full extension tree of the running app, with every
+ID, every input and what is attached to it.
+
+The app below has the visualizer and the services plugin from the post about
+[PageBlueprint](../page-blueprint/):
 
 <AppFrame>
   <AppVisualizerApp />
 </AppFrame>
 
-The page starts with its **Text** tab, the tree of the app as a text. Find `app/routes` in
-it: the pages of both plugins are in its `routes` input.
+## The four views
 
-- **Show Outputs**, below the text, adds the data that each extension outputs.
-- **Detailed** is the same tree as a list. The dots are the outputs, the legend at the end
-  names them.
+The page opens on the **Text** tab: the tree as text. Find `app/routes` in it. The pages of
+both plugins are attached to its `routes` input.
+
+- **Show Outputs**, below the text, adds the IDs of the data that each extension outputs.
+- **Show Disabled** adds the disabled extensions, in gray. Without it, the text hides them.
+- **Detailed** is the same tree as a list. The dots are the outputs, and the legend at the
+  bottom names them.
 - **Tree** draws the tree as a graph.
-- **Copy as JSON** in the header copies the tree to the clipboard.
+- **Copy as JSON**, in the header, copies the whole tree to the clipboard: the ID and plugin
+  ID of each extension, its attachments, and `disabled: true` for disabled ones.
 
-## The app
+## Installing it
 
-The visualizer is a plugin like any other. It needs no config:
+The visualizer is a plugin like any other. Add it to the features of the app. It needs no
+config:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-## Reading the text
+## Reading the text view
 
 This is a part of the text for the app above:
 
@@ -56,25 +64,34 @@ This is a part of the text for the app above:
 </app/routes>
 ```
 
-A tag is an extension, with its ID. A name with brackets is an input, and what is inside of
-the brackets is attached to it. These are the two things that the config of an app refers
-to: the post about [app.extensions](../app-extensions-config/) uses an ID for every entry,
-and an ID with an input to move an extension.
+A tag is an extension, named by its ID. A name followed by brackets is an input, and the
+extensions inside the brackets are attached to it. These are the two things that the app config
+refers to. In [app.extensions](../app-extensions-config/), every entry starts with an ID, and
+`attachTo` takes an ID and an input to move an extension.
 
 ## Things to know
 
-- The package is `@backstage/plugin-app-visualizer`. The plugin is its default export.
-- The page is at `/visualizer`, and its ID is `page:app-visualizer`. An app that only wants
-  it during development turns it off in the config of production:
-  `- page:app-visualizer: false`.
-- The text sorts the extensions of an input by their ID. The order in the app can be
-  another one.
-- The visualizer reads the tree from the app tree API. The page in the post about
-  [the app skeleton](../app-skeleton/) uses the same API for its five boxes.
-- The plugin is an example for three blueprints of this series: a
-  [PageBlueprint](../page-blueprint/) for the page, the
-  [SubPageBlueprint](../sub-page-blueprint/) for its tabs, and a
+- The package is `@backstage/plugin-app-visualizer`. The plugin is its default export, with the
+  plugin ID `app-visualizer`.
+- The page is at `/visualizer`, and its ID is `page:app-visualizer`. To keep it for development
+  only, turn it off in the production config: `- page:app-visualizer: false`.
+- The text view sorts inputs by name and the extensions of an input by ID. The order in the
+  app can be different.
+- The copy button is not under `page:app-visualizer` in the tree. Like every header action, it
+  attaches to the `actions` input of `api:app/plugin-header-actions`.
+- The visualizer reads the tree from the app tree API (`appTreeApiRef`). The page in the post
+  about [the app skeleton](../app-skeleton/) uses the same API for its five boxes.
+- The plugin itself uses three blueprints of this series: a [PageBlueprint](../page-blueprint/)
+  for the page, a [SubPageBlueprint](../sub-page-blueprint/) for each tab, and a
   [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/) for the button.
+
+## Related posts
+
+- [app.extensions](../app-extensions-config/): what to do with the IDs and inputs you find here.
+- [The app skeleton](../app-skeleton/): the five extensions at the top of every tree.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): config and overrides
+  that need these IDs.
+- [The app-config.yaml](../app-config/): the basics of the config file, for readers new to it.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

@@ -1,8 +1,8 @@
 ---
 title: 'page:techdocs/reader: the reader without its header'
-description: The page that shows the documentation is one extension of the TechDocs plugin. Its config removes the header and the search, and the list of the documentation has a config too.
+description: The TechDocs reader and the docs index are two page extensions with their own config. Remove the header and the search of the reader, and open the index with all documentation.
 pubDate: 2026-12-12T08:30:00Z
-tags: [backstage, techdocs, users]
+tags: [backstage, techdocs, developers]
 ---
 
 import { Code } from 'astro:components';
@@ -11,28 +11,37 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import TechDocsReaderApp from '../../backstage/techdocs-reader/TechDocsReaderApp.astro';
 import appSource from '../../backstage/techdocs-reader/TechDocsReaderApp.tsx?raw';
 
-The TechDocs plugin has two pages: `page:techdocs` is the list of the documentation, and
-`page:techdocs/reader` shows the documentation of one entity. Both are created once, from
-the [PageBlueprint](../page-blueprint/), and both have a config. In this app the reader has
-no header and no search:
+The TechDocs plugin of the new frontend system has two pages, and both take config. This post
+shows the keys of `page:techdocs/reader` and `page:techdocs`, their defaults, and one gotcha: the
+search does not go away with the header. No override and no code in the plugin are needed. For
+what TechDocs is, see [TechDocs: documentation next to the code](../techdocs/).
+
+## Two pages, two extensions
+
+- `page:techdocs` is the index of the documentation, at `/docs`.
+- `page:techdocs/reader` shows the documentation of one entity, at
+  `/docs/:namespace/:kind/:name`.
+
+Both come from the [PageBlueprint](../page-blueprint/) via `makeWithOverrides`, so they also
+accept the `path` and `title` keys of the blueprint. In this app the reader has no header and no
+search:
 
 <AppFrame>
   <TechDocsReaderApp />
 </AppFrame>
 
-The reader starts with the line about the entity. The app of the post about the
-[AddonBlueprint](../addon-blueprint/) shows what is missing: the title of the documentation
-above that line, and next to it the field that searches in the documentation.
+The reader now starts with the entity card: the kind and name, the owner and the lifecycle. The
+app in the [AddonBlueprint](../addon-blueprint/) post has the default reader. There, the header
+above the card shows the title of the documentation and the search field.
 
-Select **Docs** in the navigation. The list shows the documentation of all entities.
-Without the config it starts with the documentation that the user owns, and a guest owns
-nothing.
+Select **Docs** in the navigation. The index shows the documentation of all entities. With the
+default filter it shows only the documentation that the user owns, and a guest owns nothing.
 
 ## The config
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-In an `app-config.yaml` the two entries look like this:
+In an [`app-config.yaml`](../app-config/) the same two entries go under `app.extensions`:
 
 ```yaml
 app:
@@ -46,20 +55,42 @@ app:
           initialFilter: all
 ```
 
+For the other things this list can do, see [app.extensions](../app-extensions-config/).
+
+## The keys
+
+| Extension                 | Key                   | Values                    | Default |
+| ------------------------- | --------------------- | ------------------------- | ------- |
+| `page:techdocs/reader`    | `withoutHeader`       | `true`, `false`           | `false` |
+| `page:techdocs/reader`    | `withoutSearch`       | `true`, `false`           | `false` |
+| `page:techdocs/reader`    | `withoutFeedbackLink` | `true`, `false`           | `false` |
+| `page:techdocs`           | `initialFilter`       | `owned`, `starred`, `all` | `owned` |
+| `entity-content:techdocs` | `withoutFeedbackLink` | `true`, `false`           | `false` |
+
 ## Things to know
 
-- The IDs are `page:techdocs/reader`, the extension with the name `reader`, and
-  `page:techdocs`, the extension without a name.
-- The reader has three keys, all `false` by default: `withoutHeader`, `withoutSearch` and
-  `withoutFeedbackLink`. The last one is for the link next to the title of a page that
-  opens an issue in the repository of the documentation.
-- `initialFilter` of the list is `owned`, `starred` or `all`. The default is `owned`.
-- The tab with the documentation on the page of an entity is another extension:
-  `entity-content:techdocs`. It has its own `withoutFeedbackLink`.
-- The reader has the input `addons`, for the [AddonBlueprint](../addon-blueprint/). The
-  addons of the app reach it through the addons API as well.
-- There is no key for the line about the entity. An app that does not want it overrides the
-  page, as the post about [page:catalog](../catalog-page/) does for the list of the catalog.
+- **The search moves, it does not go away.** With `withoutHeader: true` alone, the reader puts
+  the search field into the entity card. Set `withoutSearch: true` as well to remove it.
+- **The feedback link** is a copy of the "Edit this page" link of the documentation that opens
+  a new issue in the repository. TechDocs only adds it for GitHub and GitLab sources.
+- **The tab on the entity page is a separate extension.** `entity-content:techdocs` (from the
+  [EntityContentBlueprint](../entity-content-blueprint/)) has its own `withoutFeedbackLink`. The
+  reader config does not change it. Its empty state is the subject of
+  [another post](../techdocs-empty-state/).
+- **Addons reach the reader two ways.** The reader has an `addons` input of its own. The
+  [AddonBlueprint](../addon-blueprint/) attaches to `api:techdocs/addons` by default, and the
+  reader reads those addons from the API. It renders both lists.
+- **There is no key for the entity card.** To drop it, override the page, as the
+  [page:catalog](../catalog-page/) post does for the catalog index.
+
+## Related posts
+
+- [TechDocs: documentation next to the code](../techdocs/): the basics of TechDocs.
+- [AddonBlueprint](../addon-blueprint/): addons for the reader, and the reader with its header.
+- [The TechDocs empty state](../techdocs-empty-state/): replace an extension without a
+  blueprint.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): config is the first of
+  them.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

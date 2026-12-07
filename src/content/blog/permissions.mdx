@@ -1,6 +1,6 @@
 ---
 title: 'Permissions: parts of a plugin for some viewers'
-description: A plugin asks the permission API what a viewer may do. A page is only a part of the app with a permission, a button is disabled, and a section is hidden.
+description: Three ways to use permissions in a frontend plugin of Backstage. An if condition leaves out a page, usePermission disables a button, and RequirePermission hides a section.
 pubDate: 2026-12-14T09:00:00Z
 tags: [backstage, permission, developers]
 ---
@@ -15,40 +15,62 @@ import pluginSource from '../../backstage/permissions/invoicesPlugin.tsx?raw';
 import moduleSource from '../../backstage/permissions/permissionModule.tsx?raw';
 import rolesSource from '../../backstage/permissions/roles.ts?raw';
 
-A [feature flag](../conditional-extensions/) is a choice of the viewer. A **permission** is
-a decision about the viewer: the plugin names what somebody may do, and the permission API
-answers with allow or deny. A plugin uses the answer in three places: in the `if` of an
-extension, in a hook, and in a component.
+A plugin often has parts that not every viewer should get: a page for auditors, a button that
+deletes. This post shows the three ways to ask the permission API in the new frontend system,
+with a live app: a condition in `if` for whole extensions, the hook `usePermission`, and the
+component `RequirePermission`. It also shows where each one fits, and what they don't protect.
 
-The buttons choose who looks at this app. It starts again for every viewer, as it would
+For the basics of permissions and policies, read
+[Permissions: who may do what in the portal](../permissions-for-users/) first.
+
+## Permissions and feature flags
+
+A [feature flag](../conditional-extensions/) is a choice of the viewer. A **permission** is a
+decision about the viewer: the plugin names what somebody wants to do, and the permission API
+answers with allow or deny.
+
+## Try it
+
+The buttons choose who looks at this app. The app starts again for every viewer, as it would
 after another user signed in:
 
 <AppFrame>
   <PermissionsApp />
 </AppFrame>
 
-- **Viewer**: no permission. The button **Send reminders** is there and disabled, and a
-  text is in the place of the button that deletes.
+- **Viewer**: no permission. The button **Send reminders** is there but disabled, and a text
+  takes the place of the button that deletes.
 - **Accountant**: the button **Send reminders** works.
-- **Auditor**: the navigation has the page **Audit log**. For the others this page is not a
+- **Auditor**: the navigation has the page **Audit log**. For all others this page is not a
   part of the app.
-- **Admin**: all three permissions, and the button **Delete paid invoices**.
+- **Admin**: all three permissions, and also the button **Delete paid invoices**.
 
 ## The permissions
 
-A permission is a name and an action. Frontend and backend use the same object, so it
-usually is in a package of its own, like `@backstage/plugin-catalog-common`:
+`createPermission` from `@backstage/plugin-permission-common` takes a name and attributes,
+like the action. The frontend and the backend use the same objects, so they usually live in a
+package of their own, like `@backstage/plugin-catalog-common` for the catalog:
 
 <Code code={permissionsSource} lang="ts" themes={codeThemes} />
 
 ## The plugin
 
+The plugin uses all three ways:
+
+- The page **Audit log** has `if: { permissions: { $contains: 'invoices.audit' } }`. Without
+  the permission, the app doesn't create the extension.
+- `usePermission` from `@backstage/plugin-permission-react` disables **Send reminders**.
+- `RequirePermission` from the same package renders **Delete paid invoices**, or its
+  `errorPage` for everybody else.
+
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
 ## The permission API of this app
 
-The permission API of Backstage sends every question to the permission backend, where a
-policy decides. This blog has no backend, so a module replaces the API:
+The permission API of Backstage sends every request to the permission backend, where a
+policy decides. This blog has no backend, so a module replaces the API `api:app/permission`
+with one that knows a list of allowed names. See
+[ApiBlueprint](../api-blueprint/) for how a module replaces an API:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
@@ -58,30 +80,45 @@ The viewers, and the component that starts the app for the chosen one:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
+## Which way to choose
+
+Choose by what the viewer should see:
+
+- A page that most viewers never get is a case for `if`: no navigation item, no route.
+- A button that explains itself is better disabled than gone: use `usePermission`.
+- A part that should be replaced by a text, or simply be missing, fits `RequirePermission`.
+
 ## Things to know
 
-- All three ways hide or disable something in the browser. They don't protect anything: the
-  backend of the plugin has to ask for the same permission before it sends a reminder or
+- All three ways only hide or disable something in the browser. They don't protect anything:
+  the backend of the plugin has to check the same permission before it sends a reminder or
   deletes an invoice.
-- Without `permission.enabled: true` in the config of the app, the permission API of
-  Backstage allows everything, and does not ask the backend.
-- `if` takes the name of a permission. The app asks for all permissions of all conditions
-  when it starts, after the sign-in, and creates the extensions with the answers. A change of
-  the permissions of a viewer shows after a reload.
+- Without `permission.enabled: true` in the [app-config.yaml](../app-config/), the permission
+  API of Backstage allows everything and does not ask the backend.
+- `if` takes the name of a permission. The app asks for the permissions of all conditions
+  once, when it starts after the sign-in, and creates the extensions with the answers. A
+  change of the permissions of a viewer shows after a reload. The rules of conditions are in
+  [Conditional extensions](../conditional-extensions/).
 - `usePermission` asks when the component renders. Its result has `loading`, `allowed` and
   `error`. While the answer loads, `allowed` is false.
-- The hook keeps the answers in a cache that lasts until the browser tab reloads. The apps
-  of this blog start again without a reload, so each one gets a cache of its own.
+- The hook keeps the answers in a cache that lasts until the browser tab reloads. The apps of
+  this blog start again without a reload, so each one gets a cache of its own.
 - `RequirePermission` renders nothing while the answer loads. Without an `errorPage`, a
   viewer without the permission sees the "not found" page of the app.
-- Choose by what the viewer should see. A page that most viewers never get is a case for
-  `if`: no navigation item, no route. A button that explains itself is better disabled than
-  gone.
-- A condition of `if` is about a permission as a whole. A permission for one resource, like
+- A condition in `if` is about a permission as a whole. A permission for one resource, like
   "may delete this entity", needs the resource: the hook takes a `resourceRef` for it, and
   the catalog has `useEntityPermission`.
 - The catalog uses the hook for its **Create** button, with the permission
   `catalogEntityCreatePermission`.
+
+## Related posts
+
+- [Permissions: who may do what in the portal](../permissions-for-users/): policies in the
+  backend, and what they change for users.
+- [Conditional extensions](../conditional-extensions/): `if`, its predicates and feature flags.
+- [ApiBlueprint](../api-blueprint/): utility APIs, and a module that replaces one.
+- [User identity in a plugin](../user-identity/): who is signed in, and what they own.
+- [PageBlueprint](../page-blueprint/): pages and their routes, like the audit log here.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

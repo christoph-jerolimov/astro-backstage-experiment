@@ -1,6 +1,6 @@
 ---
 title: 'SignInPageBlueprint: your own sign-in page'
-description: An app that asks for a name before it shows its pages, and a plugin that knows who signed in.
+description: A sign-in page that asks for a name before the app shows its pages, and a plugin that reads who signed in from the identity API.
 pubDate: 2026-12-05T13:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,43 +12,60 @@ import SignInApp from '../../backstage/sign-in/SignInApp.astro';
 import moduleSource from '../../backstage/sign-in/nameSignInModule.tsx?raw';
 import pluginSource from '../../backstage/sign-in/profilePlugin.tsx?raw';
 
-The other apps in this blog start with their first page, everybody is a guest. A real
-Backstage app starts with a sign-in page. It is an extension as well, created with
-`SignInPageBlueprint` from `@backstage/plugin-app-react`:
+A real Backstage app starts with a sign-in page, and you can replace it with your own. This post
+builds one with `SignInPageBlueprint` from `@backstage/plugin-app-react`, and shows how every
+plugin then knows who signed in. The other apps in this blog skip the sign-in, so everybody is a
+guest there. This one doesn't:
 
 <AppFrame>
   <SignInApp />
 </AppFrame>
 
-There is no password, and no backend that would check one. But it is a complete sign-in page:
-the app has no layout, no navigation and no pages until you sign in.
+There is no password, and no backend that checks one. Still, it is a complete sign-in page: the
+app shows no layout, no navigation and no pages until you sign in.
 
-## The page
+## The sign-in page
 
-The loader of the blueprint returns a component with one prop, `onSignInSuccess`. The
-component calls it with an identity API, an object that describes the user:
+The `loader` of the blueprint returns a component. The component gets one prop,
+`onSignInSuccess`, and calls it with an identity API: an object that describes the user, with
+`getProfileInfo`, `getBackstageIdentity`, `getCredentials` and `signOut`.
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-A sign-in page for a real app does the same with more work in between. It asks an auth
-provider for a session, and creates the identity API from the session. The `SignInPage`
-component of `@backstage/core-components` does that for the auth providers of Backstage, most
-sign-in pages only pass a list of providers to it.
+A sign-in page for a real app does the same, with more work in between. It asks an auth provider
+for a session, and creates the identity API from that session. The `SignInPage` component of
+`@backstage/core-components` does this for the auth providers of Backstage, so most sign-in pages
+only pass it a list of providers. How providers and sign-in resolvers work is in
+[Sign-in and identity](../sign-in-and-identity/).
 
-## The plugins
+## The identity in the plugins
 
-From then on the identity is available to all plugins as the identity API of the app:
+After the sign-in, the app provides this identity to all plugins as its identity API. A page reads
+it with `useApi`:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
+[User identity in a plugin](../user-identity/) goes further: ownership, and backend calls with the
+token of the user.
+
 ## Things to know
 
-- The blueprint can only be used for the `app` plugin, in a module. The sign-in page of the
-  `app` plugin has the ID `sign-in-page:app`, an extension without a name replaces it.
+- The blueprint only works in a module for the `app` plugin. The sign-in page of the `app` plugin
+  has the ID `sign-in-page:app`, and an extension without a name replaces it. It attaches to the
+  `signInPage` input of [app/root](../app-root-extension/), which decides when the page is shown.
 - An app without a sign-in page signs everybody in as a guest. The apps in this blog turn the
-  sign-in page off in their config, with `sign-in-page:app: false`.
-- This page has no button to sign out: the identity API of the app loads its start page after
-  a sign-out, which would replace this post.
+  sign-in page off in their config, with `sign-in-page:app: false`, and this app turns it on again.
+  See [app.extensions](../app-extensions-config/) for how this list works.
+- The demo has no sign-out button. After a sign-out, the identity API of the app loads the start
+  page of the app, and here that would replace this post.
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the series
+  this post is part of.
+- [app/root](../app-root-extension/): when the sign-in page, the wrappers and the layout are
+  rendered.
+- [Sign-in and identity](../sign-in-and-identity/): providers and sign-in resolvers, for
+  readers who need the basics.
+- [User identity in a plugin](../user-identity/): read the user, filter by ownership, call a
+  backend.

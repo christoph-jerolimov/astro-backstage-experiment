@@ -1,15 +1,20 @@
 ---
-title: The extension blueprints of the new frontend system
-description: The blueprints of the Backstage frontend framework and of its plugins, what they are for, and a post with a running example for each.
+title: 'Extension blueprints: every blueprint of the new frontend system'
+description: An index of the extension blueprints of the Backstage frontend system and its plugins, what each one adds to an app, and a post with a running example for each.
 pubDate: 2026-12-05T20:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
-In the new frontend system of [Backstage](https://backstage.io), an app is a tree of
-extensions. Pages are extensions, and so are utility APIs, themes, translations and the
-sign-in page. Plugins don't write these extensions from scratch. They use **extension
-blueprints**: templates that know the kind of an extension, where it attaches, and what it
-has to provide. All that is left for the plugin are the parameters.
+This post is the map of the series: every extension blueprint of the new frontend system of
+[Backstage](https://backstage.io), the package that exports it, and what its extensions add to
+an app. Each blueprint links to a post with an app that runs inside the page and its complete
+code.
+
+In the new frontend system, an app is a tree of extensions. Pages are extensions, and so are
+utility APIs, themes, translations and the sign-in page. Plugins don't write these extensions
+from scratch. They use **extension blueprints**: templates that know the kind of an extension,
+where it attaches, and what it has to provide. All that is left for the plugin are the
+parameters.
 
 ```tsx
 const page = PageBlueprint.make({
@@ -21,8 +26,20 @@ const page = PageBlueprint.make({
 });
 ```
 
-This post lists the blueprints of the framework. Each one has a post of its own, with an app
-that runs inside the post and the complete code of that app.
+## What every blueprint has in common
+
+- **`make`** creates an extension from the parameters of the blueprint.
+  **`makeWithOverrides`** does the same, and can add inputs and config to the extension.
+- An extension has an **ID**: the kind of its blueprint, the ID of its plugin and its name,
+  as in `page:services/about`. The name is only needed for the second extension of a kind in
+  a plugin.
+- The app can turn every extension on and off, and configure it, under `app.extensions` in
+  its [app-config.yaml](../app-config/). The [app.extensions](../app-extensions-config/) post
+  has the details.
+- An extension in a **module** becomes a part of the plugin the module is for. With the ID
+  of an existing extension it replaces that extension.
+
+New to plugins and the app? [How Backstage works](../how-backstage-works/) explains the basics.
 
 If plugins are new to you, read [Developing plugins for Backstage](../developing-plugins/)
 first. It shows what a plugin is, and has a path through the guides.
@@ -59,8 +76,8 @@ last one they can only be used in a module for the `app` plugin.
 
 ## Blueprints of the catalog
 
-The list doesn't end with the framework, plugins have blueprints for their own extension
-points. The catalog has the most. Its blueprints are exported by
+The list doesn't end with the framework. Plugins have blueprints for their own extension
+points, and the [catalog](../software-catalog/) has the most. Its blueprints are exported by
 `@backstage/plugin-catalog-react/alpha`, the last one by `@backstage/plugin-catalog/alpha`.
 
 | Blueprint                                                                | What an extension adds to the catalog            |
@@ -103,7 +120,7 @@ attach to the page of the home plugin.
 
 These blueprints are exported by `@backstage/plugin-scaffolder-react/alpha`. Their
 extensions attach to the pages of the scaffolder plugin, where software is created from
-templates.
+[templates](../software-templates/).
 
 | Blueprint                                                                       | What an extension adds to the scaffolder      |
 | :------------------------------------------------------------------------------ | :-------------------------------------------- |
@@ -115,7 +132,7 @@ templates.
 ## Blueprints of TechDocs
 
 This blueprint is exported by `@backstage/plugin-techdocs-react/alpha`. Its extensions are
-used by the TechDocs plugin, which shows the documentation of the entities.
+used by the [TechDocs](../techdocs/) plugin, which shows the documentation of the entities.
 
 | Blueprint                             | What an extension adds to TechDocs                        |
 | :------------------------------------ | :-------------------------------------------------------- |
@@ -123,7 +140,8 @@ used by the TechDocs plugin, which shows the documentation of the entities.
 
 ## Your own blueprints
 
-All blueprints are made with the same function. One post of this series builds one:
+All blueprints are made with the same function, `createExtensionBlueprint`. One post of this
+series builds one:
 [your own extension blueprint](../custom-extension-blueprint/) for the widgets of a
 dashboard, with plugins that extend it.
 
@@ -167,8 +185,8 @@ Two posts are not about an extension, but about what every app has for all of th
 
 ## Routes and conditions
 
-The last posts are not about one extension. They are about what connects the plugins of an
-app, and about what an app has for one viewer and not for another:
+These posts are not about one extension. They are about what connects the plugins of an app,
+and about what an app has for one viewer and not for another:
 
 | Post                                                 | What it shows                                                |
 | :--------------------------------------------------- | :----------------------------------------------------------- |
@@ -186,23 +204,35 @@ These posts look at pages, sub-pages and the tabs of an entity together:
 | [Routes in a tab of the catalog](../entity-content-routes/) | Route refs below the entity page, and links into the tab of any entity   |
 | [Translated titles](../translated-titles/)                  | Titles of pages, sub-pages and entity tabs in the language of the reader |
 
-## What all blueprints have in common
+## Guides for plugin developers
 
-- **`make`** creates an extension from the parameters of the blueprint.
-  **`makeWithOverrides`** does the same, and can add inputs and config to the extension.
-- An extension has an **ID**: the kind of its blueprint, the ID of its plugin and its name,
-  as in `page:services/about`. The name is only needed for the second extension of a kind in
-  a plugin.
-- The app can turn every extension on and off, and configure it, under `app.extensions` in
-  its config.
-- An extension in a **module** becomes a part of the plugin the module is for. With the ID
-  of an existing extension it replaces that extension.
+These guides use many blueprints together, from a first plugin to its tests:
+
+| Post                                                 | What it shows                                                 |
+| :--------------------------------------------------- | :------------------------------------------------------------ |
+| [Your first plugin](../your-first-plugin/)           | A page, an API and a catalog card, then a real package        |
+| [Testing a plugin](../testing-a-plugin/)             | Tests for a client, one extension and the whole plugin        |
+| [User identity in a plugin](../user-identity/)       | Who is signed in, what they own, and calls with their token   |
+| [Six ways to change a plugin](../changing-a-plugin/) | Config, translations, components, APIs and overrides          |
+| [Migrating a plugin](../migrating-a-plugin/)         | An old plugin moved to the new frontend system in three steps |
+
+## Versions
 
 The posts were written with version 1.0 of `@backstage/frontend-plugin-api`, version 0.3 of
 `@backstage/plugin-app-react`, version 4.0 of `@backstage/plugin-catalog-react`, version
 1.12 of `@backstage/plugin-search-react`, version 0.1 of `@backstage/plugin-home-react`,
 version 3.0 of `@backstage/plugin-scaffolder-react` and version 1.5 of
 `@backstage/plugin-techdocs-react`.
+
 Older examples use `NavItemBlueprint` and `RouterBlueprint`, which are not part of these
 versions: the items of the navigation come from the pages now, and the router is replaced by
 the app history API.
+
+## Related posts
+
+- [What is Backstage?](../what-is-backstage/): the portal and its parts, for readers who are new
+  to it.
+- [How Backstage works](../how-backstage-works/): the app, the backend and the plugins of a
+  portal.
+- [Backstage UI: layout, text and cards](../backstage-ui-layout/): the components that the
+  newer pages and plugins are built with.

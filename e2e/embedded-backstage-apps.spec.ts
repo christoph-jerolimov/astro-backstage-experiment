@@ -123,7 +123,7 @@ test.describe('post with two backstage apps that have their own plugins', () => 
     await expect(greeter.getByText('This page is rendered by the app at /about.')).toBeVisible();
 
     await expect(page).toHaveURL(new RegExp(`${POST}$`));
-    await expect(page).toHaveTitle('Two tiny Backstage apps');
+    await expect(page).toHaveTitle('Two tiny Backstage apps: independent, embedded in one post');
     expect(await page.evaluate(() => window.history.length)).toBe(historyLength);
   });
 

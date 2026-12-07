@@ -1,6 +1,6 @@
 ---
 title: 'User identity in a plugin: who is signed in, and what they own'
-description: A plugin asks the identity API who the user is, filters the catalog by ownership, and calls its backend with the fetch API, which adds the token of the user.
+description: How a plugin reads the signed-in user from the identity API, lists what the user owns with an ownership filter on the catalog, and calls its backend through the fetch API, which adds the token of the user.
 pubDate: 2026-12-16T20:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -13,13 +13,21 @@ import pluginSource from '../../backstage/identity/myWorkPlugin.tsx?raw';
 import fetchSource from '../../backstage/identity/backendFetchModule.ts?raw';
 import backendSource from '../../backstage/identity/fakeBackend.ts?raw';
 
-[Sign-in and identity](../sign-in-and-identity/) is the view of a user: a provider says who
-the person is, and a sign-in resolver finds the user in the catalog. This post is the view
-of a plugin. A plugin has three questions:
+A plugin that shows "my components" or lets its backend act for the user needs three things:
+the signed-in user, the entities that user owns, and a request that the backend can trust.
+This post shows all three in one small plugin: `coreApis.identity`, a `relations.ownedBy`
+filter on the catalog, and `coreApis.fetch`. It also shows the two mistakes that make a
+plugin insecure: a plain `window.fetch`, and the user as a request parameter.
+
+[Sign-in and identity](../sign-in-and-identity/) explains the side of the user: a provider
+says who the person is, and a sign-in resolver finds the user in the
+[catalog](../software-catalog/). This post is the side of the plugin, with three questions:
 
 1. Who is signed in?
 2. What does this user own?
 3. How does my backend know who asks?
+
+## The demo
 
 This app has a sign-in page and a plugin with the page **My work**:
 
@@ -27,7 +35,7 @@ This app has a sign-in page and a plugin with the page **My work**:
   <IdentityDevApp />
 </AppFrame>
 
-- Sign in as **Grace**. The page greets her, and lists the components of her team.
+- Sign in as **Grace**. The page greets her and lists the components of her team.
 - Select **Ask the backend who I am**. The plugin calls its backend, and the panel below the
   app shows what arrived there: a request with a token. The backend read the user from it.
 - Open **Shop API** from the list. The card **Yours?** on the page of the entity knows that
@@ -37,6 +45,9 @@ This app has a sign-in page and a plugin with the page **My work**:
   again. The request arrives without a token, and the answer is a `401`.
 
 ## The plugin
+
+One [page](../page-blueprint/) and one [entity card](../entity-card-blueprint/). All the
+identity work is in `useMyWork`, `askBackend` and `YoursCard`:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
@@ -52,8 +63,8 @@ all of them are asynchronous:
 | `getCredentials()`       | The token of the user. A plugin rarely needs it, see below.               |
 | `signOut()`              | Ends the session and loads the app again.                                 |
 
-The profile is for texts like the greeting. Everything that decides something takes the
-identity: an entity reference is unique, a name is not.
+Use the profile for display only, like the greeting. Use the identity for every decision:
+an entity reference is unique, a display name is not.
 
 ## What the user owns
 
@@ -67,9 +78,9 @@ identity: an entity reference is unique, a name is not.
 }
 ```
 
-An entity is owned by the user when its owner is one of these. The catalog has a relation
-for the owner, and a filter takes a list of values. This is the whole query for "my
-components":
+The user owns an entity when its owner is one of these refs. The catalog stores the owner as
+the relation `ownedBy`, and a filter accepts a list of values. So this is the whole query for
+"my components":
 
 ```ts
 catalogApi.getEntities({
@@ -77,13 +88,13 @@ catalogApi.getEntities({
 });
 ```
 
-For one entity there is the hook `useEntityOwnership` of `@backstage/plugin-catalog-react`.
+For a single entity, use the hook `useEntityOwnership` of `@backstage/plugin-catalog-react`.
 It asks the identity API once, and its `isOwnedEntity(entity)` compares the `ownedBy`
 relations of the entity with the list. The card **Yours?** uses it.
 
-The list has the groups that the sign-in resolver put there. The default is the groups that
-the user is a direct member of. A group above them is not in the list, unless the resolver
-of the app adds it.
+**Gotcha:** the list has only the groups that the sign-in resolver put there. By default,
+that is the groups the user is a direct member of. A parent group is not in the list, unless
+the resolver of your app adds it.
 
 ## How the backend knows who asks
 
@@ -113,48 +124,50 @@ router.get('/me', async (req, res) => {
 });
 ```
 
-`httpAuth` and `userInfo` are services of the backend system, a plugin gets them as
+`httpAuth` and `userInfo` are services of the backend system. A backend plugin gets them as
 `coreServices.httpAuth` and `coreServices.userInfo`.
 
 Two rules follow from this:
 
-- **Use the fetch API, not `window.fetch`.** The second switch of the app is what a plain
+- **Use the fetch API, not `window.fetch`.** The switch below the demo shows what a plain
   `fetch` does: the request arrives, nobody knows who sent it, and the backend refuses it.
   A client of a plugin takes the fetch API as a dependency.
 - **Never send the user as a parameter.** A route like `/work?user=grace` believes whatever
-  the browser sends. The token is signed by the auth backend, a parameter is not.
+  the browser sends. The auth backend signs the token; nobody signs a parameter.
 
 ## The fetch API of this app
 
-A blog has no backend. This module replaces the fetch API of the app with one that is built
-as the default one, with a function at the end that answers in the place of the network:
+A blog has no backend. This module replaces the fetch API of the app with
+[`ApiBlueprint`](../api-blueprint/). The new one is built like the default one, from the same
+two middlewares, but the function at the end answers in place of the network:
 
 <Code code={fetchSource} lang="ts" themes={codeThemes} />
 
-The function is a backend with one route. It does what `httpAuth` does, without a check of
-a signature:
+That function is a backend with one route. It does what `httpAuth` does, but it does not
+check a signature:
 
 <Code code={backendSource} lang="ts" themes={codeThemes} />
 
 ## Things to know
 
-- **The identity is from the sign-in.** A user who joins a team has the new group in the
+- **The identity comes from the sign-in.** A user who joins a team has the new group in the
   list after the next sign-in, or when the app gets a new token. A token lives for an hour,
   and the app asks for the next one in time.
 - **An app without a sign-in page has a guest.** The identity API answers with
-  `user:default/guest`, and there is no token. A plugin works there, and its backend
+  `user:default/guest`, and there is no token. A plugin works there, but its backend
   refuses the requests, unless the config of the backend turns the check off.
-- **Hiding is not protecting.** A card that is not rendered for other teams is a nicer
-  page. The data is safe when the backend checks the user, with the token and with
+- **Hiding is not protecting.** A card that is not rendered for other teams makes a nicer
+  page. The data is only safe when the backend checks the user, with the token and with
   [permissions](../permissions/).
 - **Leave the token alone.** A plugin does not read the token and does not store it. Its
   content is for backends, and its format can change. `getCredentials()` is for the rare
   client that cannot use the fetch API, like a WebSocket.
 - **All fields of the profile are optional.** A provider can have no picture, and a guest
-  has no e-mail address that means something.
+  has no meaningful e-mail address.
 - **A test names its user.** `mockApis.identity({ userEntityRef: 'user:default/grace' })`
   of `@backstage/frontend-test-utils` is an identity API for a test. It also takes
-  `ownershipEntityRefs`, `displayName`, `email` and a `token`.
+  `ownershipEntityRefs`, `displayName`, `email` and a `token`. See
+  [Testing a plugin](../testing-a-plugin/).
 
 ## What is real in this post
 
@@ -164,16 +177,16 @@ a signature:
   of the default one.
 - The sign-in is the one of [the post for users](../sign-in-and-identity/): the accounts
   are a list, and the resolver runs in the browser.
-- The token has the shape of a token of Backstage, and no signature. The backend is a
+- The token has the shape of a Backstage user token, but no signature. The backend is a
   function in the browser.
 
-## More
+## Related posts
 
-- [`SignInPageBlueprint`](../sign-in-page-blueprint/) is the extension behind the sign-in
+- [`SignInPageBlueprint`](../sign-in-page-blueprint/): the extension behind the sign-in
   page.
-- [`ApiBlueprint`](../api-blueprint/) is the extension that replaced the fetch API.
-- [Permissions](../permissions/) decide what a user may do, after the identity said who it
-  is.
-- [Six ways to change a plugin that is not yours](../changing-a-plugin/) is the next guide.
+- [`ApiBlueprint`](../api-blueprint/): how to replace a utility API, like the fetch API here.
+- [Permissions](../permissions/): what a user may do, after the identity said who it is.
+- [Testing a plugin](../testing-a-plugin/): mock APIs, including the identity API.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): the next guide.
   The replaced fetch API of this post is one of the six.
 - [Developing plugins for Backstage](../developing-plugins/) lists all guides.

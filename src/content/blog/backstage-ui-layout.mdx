@@ -1,80 +1,89 @@
 ---
 title: 'Backstage UI: layout, text and cards'
-description: Backstage UI is the component library of Backstage. Live examples of its components for text, links, layout, cards, avatars and placeholders, each with its source.
+description: Live examples of the Backstage UI (@backstage/ui) components for text, links, layout, cards, avatars and loading placeholders, each with its source, plus the spacing, breakpoints and tokens behind them.
 pubDate: 2026-12-16T10:00:00Z
 tags: [backstage, ui, developers]
 ---
 
 import UiExample from '../../backstage/ui/UiExample.astro';
 
-The embedded apps of this blog are full of components from `@backstage/ui`: every `Flex`,
-`Text` and `Button` in the examples of the other posts comes from it. Backstage UI, or BUI,
-is the component library that the new parts of Backstage are built with. Its components are
-made with React Aria and plain CSS, and its docs are at
+Backstage UI (`@backstage/ui`, or BUI) is the component library that new Backstage plugins and
+the new frontend system are built with. This post shows its basic building blocks, `Text`,
+`Link`, `Flex`, `Grid`, `Box`, `Card`, `Avatar` and `Skeleton`, as live examples with their
+complete source, plus the spacing steps, breakpoints and tokens that you need to lay out a
+page of your own plugin.
+
+Every `Flex`, `Text` and `Button` in the embedded apps of this blog comes from BUI. Its
+components are built on React Aria and plain CSS, and the official docs are at
 [ui.backstage.io](https://ui.backstage.io).
 
-This post is the first of three about the components. The second is about
-[buttons and form fields](../backstage-ui-forms/), the third about
-[tables, tabs, menus and dialogs](../backstage-ui-data/). The examples are live: they are
-rendered in this page, without a Backstage app around them. Below each one is its
-complete source.
+This is the first of three posts about the components. The second covers
+[buttons and form fields](../backstage-ui-forms/), the third
+[tables, tabs, menus and dialogs](../backstage-ui-data/). The examples render directly in this
+page, without a Backstage app around them, and each one has its source below it.
 
 ## What a component needs
 
-Two things, and an app has both:
+A Backstage app provides both of these. Outside an app, you provide them yourself:
 
-- **The stylesheet.** An app imports `@backstage/ui/css/styles.css` once. It has the
+- **The stylesheet.** An app imports `@backstage/ui/css/styles.css` once. It holds the
   design tokens, as CSS variables that start with `--bui-`, and the styles of all
   components.
-- **A theme.** The attribute `data-theme-mode` with `light` or `dark` selects the values
-  of the tokens. An app sets it on the `body`. The examples follow the theme of this blog:
-  try the button at the top of the page.
+- **A theme mode.** The attribute `data-theme-mode="light"` or `"dark"` selects the values
+  of the tokens. An app sets it on the `body`. Set it there and not only on a wrapper:
+  menus and dialogs render in a portal on the `body`. The examples follow the theme of this
+  blog, so try the theme button at the top of the page.
 
 ## Text
 
-`Text` has the type scale of Backstage: four sizes for titles and four for body text.
-`as` chooses the HTML element, and is independent of the look.
+`Text` has the type scale of Backstage: four sizes for titles (`title-x-small` to
+`title-large`) and four for body text (`body-x-small` to `body-large`). The default is
+`body-medium`. `as` chooses the HTML element and is independent of the look, so a `h3` can
+look like any variant.
 
 <UiExample name="Text" />
 
 ## Link
 
-`Link` takes the same props for its look as `Text`. In an app it navigates without a
-reload for a path of the app, and opens other addresses as usual.
+`Link` takes the same look props as `Text` (`variant`, `weight`, `color`). In an app it
+navigates without a reload for a path of the app, and opens other addresses as usual.
 
 <UiExample name="Link" />
 
 ## Flex
 
-`Flex` arranges its children in a row or a column. Most of its props accept one value, or
-an object with a value for each breakpoint.
+`Flex` arranges its children in a row (the default) or a column. Most of its props accept
+one value, or an object with a value for each breakpoint.
 
 <UiExample name="Flex" />
 
 ## Grid
 
-`Grid.Root` has columns of the same width, and `Grid.Item` is for a child that takes more
-than one column.
+`Grid.Root` has columns of equal width. Wrap a child in `Grid.Item` when it should span more
+than one column, with `colSpan`.
 
 <UiExample name="Grid" />
 
 ## Box
 
 `Box` is a `div` with props for padding, margin and size. With `bg="neutral"` it becomes a
-surface, and the components in it know which background they are on.
+surface one level above the background around it, and the components inside know which
+background they are on.
 
 <UiExample name="Box" />
 
 ## Card
 
-A `Card` has a header, a body and a footer, all optional. With `onPress` or `href` the
-whole card is one button or one link, and needs a `label` for screen readers.
+A `Card` has a header, a body and a footer (`CardHeader`, `CardBody`, `CardFooter`), all
+optional. With `onPress` or `href`, the whole card becomes one button or one link, and then
+needs a `label` for screen readers.
 
 <UiExample name="Card" />
 
 ## Avatar
 
-`Avatar` shows a picture of a person, and the initials of the name while there is none.
+`Avatar` shows a picture of a person. While there is no picture, or it fails to load, it
+shows the initials of the `name`.
 
 <UiExample name="Avatar" />
 
@@ -87,15 +96,29 @@ content, and the page does not jump when the content arrives.
 
 ## Things to know
 
-- Backstage UI has no version 1.0 yet. This blog uses 0.20, and props can change between
-  releases. The changelog of the package lists them.
-- The steps of `gap`, `p` and `m` are multiples of the token `--bui-space`, which is 4
-  pixels by default: `gap="2"` is 8 pixels, `p="4"` is 16.
-- The breakpoints are `xs` (640 pixels), `sm` (768), `md` (1024), `lg` (1280) and `xl`
-  (1536). `initial` is for everything below. They are about the width of the window, not
-  of the element.
-- Use the tokens in your own CSS too, like `var(--bui-radius-3)` in the example of the
-  box. A theme of an app changes the tokens, and your component follows.
-- The neutral backgrounds have four levels. In the light theme, white and a light gray
-  take turns. In the dark theme, every level is lighter than the one before.
-- There is also a `Container`, which centers the content of a page and limits its width.
+- **No 1.0 yet.** This blog uses version 0.20, and props can change between releases. Check
+  the changelog of the package before you upgrade.
+- **Spacing.** The steps of `gap`, `p` and `m` are multiples of the token `--bui-space`,
+  which is 4 pixels by default: `gap="2"` is 8 pixels, `p="4"` is 16.
+- **Breakpoints.** They are `xs` (640 pixels), `sm` (768), `md` (1024), `lg` (1280) and
+  `xl` (1536), and `initial` is everything below. They are media queries on the width of
+  the window, not of the element. An example in a narrow column still uses the window width.
+- **Tokens in your own CSS.** Use them like `var(--bui-radius-3)` in the Box example. When
+  an app changes the tokens with its [own theme](../theme-blueprint/), your component
+  follows.
+- **Neutral backgrounds.** There are four levels. In the light theme, white and a light gray
+  take turns. In the dark theme, every level is lighter than the one before. The `bg` prop
+  goes up to `neutral-3`; the fourth level is only for components on that surface.
+- **Container.** There is also a `Container`, which centers the content of a page and limits
+  its width.
+
+## Related posts
+
+- [Backstage UI: buttons and form fields](../backstage-ui-forms/): the second part of this
+  series.
+- [Backstage UI: tables, tabs, menus and dialogs](../backstage-ui-data/): the third part.
+- [ThemeBlueprint](../theme-blueprint/): an app theme built on the `--bui-` tokens.
+- [Migrating a plugin](../migrating-a-plugin/): from `@backstage/core-components` to
+  `@backstage/ui`, as the last step of a migration.
+- [Your first plugin](../your-first-plugin/): a page and a catalog card built with these
+  components.
