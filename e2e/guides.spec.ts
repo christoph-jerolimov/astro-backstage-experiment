@@ -122,6 +122,7 @@ test.describe('developing plugins', () => {
       'Testing a plugin',
       'User identity in a plugin',
       'Config in a plugin',
+      'Errors and messages in a plugin',
       'Six ways to change a plugin that is not yours',
       'Migrating a plugin from the old frontend system',
     ]);
@@ -792,5 +793,177 @@ test.describe('config in a plugin', () => {
 
     await schema(page).check();
     await expect(services(app)).toHaveCount(3);
+  });
+});
+
+test.describe('errors and messages in a plugin', () => {
+  const title = 'Deploy portal';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/plugin-errors/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(services(app)).toHaveCount(3);
+    return app;
+  }
+
+  const services = (app: Locator) =>
+    app.getByRole('list', { name: 'Services' }).getByRole('listitem');
+  const down = (page: Page) =>
+    page.getByRole('checkbox', { name: 'The backend of the plugin is down' });
+  /** A toast of the app, by a part of its text. */
+  const toast = (app: Locator, text: string) =>
+    app.getByRole('alertdialog').filter({ hasText: text });
+  /** The errors that the collector of the app got, in the panel below the app. */
+  const collected = (page: Page) =>
+    page
+      .getByRole('list', { name: 'What the error collector of the app got' })
+      .getByRole('listitem');
+  const noError = (page: Page) =>
+    page.getByRole('status', { name: 'What the error collector of the app got' });
+  const inPage = (app: Locator) => app.getByText('The services are not available');
+  const crash = "Cannot read properties of undefined (reading 'version')";
+
+  test('a deployment that works gets a toast, and no error', async ({ page }) => {
+    const app = await open(page);
+
+    await app.getByRole('button', { name: 'Deploy Shop API' }).click();
+
+    await expect(toast(app, 'Shop API is deployed')).toContainText('Version 43 is in production.');
+    await expect(toast(app, 'Shop API is deployed')).toHaveAttribute('data-status', 'success');
+    await expect(services(app).first()).toContainText('Version 43');
+    await expect(noError(page)).toHaveText('No error so far.');
+  });
+
+  test('a deployment that fails gets a toast that stays, and a hidden error', async ({ page }) => {
+    const app = await open(page);
+    await down(page).check();
+
+    await app.getByRole('button', { name: 'Deploy Shop frontend' }).click();
+
+    const failed = toast(app, 'Shop frontend was not deployed');
+    await expect(failed).toContainText('503 Service Unavailable');
+    await expect(failed).toHaveAttribute('data-status', 'danger');
+    await expect(collected(page)).toHaveText([
+      '503 Service Unavailable (hidden: the plugin showed it)',
+    ]);
+    await expect(services(app).nth(1)).toContainText('Version 128');
+
+    await failed.getByRole('button', { name: 'Close' }).click();
+    await expect(failed).toHaveCount(0);
+  });
+
+  test('the app shows the error of a task in the background', async ({ page }) => {
+    const app = await open(page);
+    await down(page).check();
+
+    await app.getByRole('button', { name: 'Sync with the catalog' }).click();
+
+    await expect(toast(app, 'The sync failed: 503 Service Unavailable')).toHaveAttribute(
+      'data-status',
+      'danger',
+    );
+    await expect(collected(page)).toHaveText([
+      'The sync failed: 503 Service Unavailable (the app showed it)',
+    ]);
+  });
+
+  test('a sync that works gets a toast', async ({ page }) => {
+    const app = await open(page);
+
+    await app.getByRole('button', { name: 'Sync with the catalog' }).click();
+
+    await expect(toast(app, 'The sync is done: 3 services')).toBeVisible();
+    await expect(noError(page)).toBeVisible();
+  });
+
+  test('the app shows the error of a promise that nobody catches', async ({ page }) => {
+    const app = await open(page);
+    await down(page).check();
+
+    await app.getByRole('button', { name: 'Sync without a catch' }).click();
+
+    // The message is the one of the error, nothing says that it was the sync.
+    await expect(toast(app, '503 Service Unavailable')).toBeVisible();
+    await expect(collected(page)).toHaveText(['503 Service Unavailable (the app showed it)']);
+  });
+
+  test('a failed request for the content is an error in the page, with a way out', async ({
+    page,
+  }) => {
+    const app = await open(page);
+    await down(page).check();
+
+    // The tab loads its content when it opens.
+    await app.getByRole('tab', { name: 'History' }).click();
+    await expect(app.getByText('Yesterday: Shop API, version 42.')).toBeVisible();
+    await app.getByRole('tab', { name: 'Services' }).click();
+
+    await expect(inPage(app)).toBeVisible();
+    await expect(services(app)).toHaveCount(0);
+    await expect(app.getByRole('alertdialog')).toHaveCount(0);
+    await expect(collected(page)).toHaveText([
+      '503 Service Unavailable (hidden: the plugin showed it)',
+    ]);
+    // The rest of the page is still there.
+    await expect(app.getByRole('button', { name: 'Sync with the catalog' })).toBeVisible();
+
+    await app.getByRole('button', { name: 'Try again' }).click();
+    await expect(inPage(app)).toBeVisible();
+    await expect(collected(page)).toHaveCount(2);
+
+    await down(page).uncheck();
+    await app.getByRole('button', { name: 'Try again' }).click();
+    await expect(services(app)).toHaveCount(3);
+    await expect(inPage(app)).toHaveCount(0);
+  });
+
+  test('the details of a service with a release work', async ({ page }) => {
+    const app = await open(page);
+
+    await app.getByRole('button', { name: 'Details of Shop API' }).click();
+
+    await expect(app.getByRole('region', { name: 'Details' })).toHaveText(
+      'Version 42 of Shop API was released by Grace.',
+    );
+  });
+
+  test('a bug in a component takes one tab away, and not the app', async ({ page }) => {
+    const app = await open(page);
+
+    await app.getByRole('button', { name: 'Details of Invoice worker' }).click();
+
+    await expect(app.getByText(crash).first()).toBeVisible();
+    await expect(services(app)).toHaveCount(0);
+    // The collector gets nothing: the error boundary does not post to the error API.
+    await expect(noError(page)).toBeVisible();
+
+    await app.getByRole('tab', { name: 'History' }).click();
+    await expect(app.getByText('Yesterday: Shop API, version 42.')).toBeVisible();
+    await expect(app.getByText(crash)).toHaveCount(0);
+  });
+
+  test('"Retry" of the error boundary renders the tab again', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('button', { name: 'Details of Invoice worker' }).click();
+    await expect(app.getByText(crash).first()).toBeVisible();
+
+    await app.getByRole('button', { name: 'Retry' }).click();
+
+    await expect(services(app)).toHaveCount(3);
+    await expect(app.getByText(crash)).toHaveCount(0);
+  });
+
+  test('"Start again" has a backend that works, and an empty collector', async ({ page }) => {
+    const app = await open(page);
+    await down(page).check();
+    await app.getByRole('button', { name: 'Sync with the catalog' }).click();
+    await expect(collected(page)).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Start again' }).click();
+
+    await expect(down(page)).not.toBeChecked();
+    await expect(noError(page)).toHaveText('No error so far.');
+    await expect(services(app)).toHaveCount(3);
+    await expect(app.getByRole('alertdialog')).toHaveCount(0);
   });
 });
