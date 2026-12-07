@@ -1,8 +1,8 @@
 ---
-title: 'The app visualizer: every extension of a running app'
-description: The posts of this series are full of extension IDs and inputs. The app visualizer plugin shows the ones of your own app, as a text, a list and a graph.
+title: 'The app visualizer: see every extension ID and input in your app'
+description: The app visualizer plugin shows your app's extension tree as text, a list and a graph, so you can find the IDs and inputs that app.extensions and attachTo refer to.
 pubDate: 2026-12-13T10:00:00Z
-tags: [backstage, app-visualizer, users]
+tags: [backstage, app-visualizer, developers]
 ---
 
 import { Code } from 'astro:components';
@@ -11,33 +11,34 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import AppVisualizerApp from '../../backstage/app-visualizer/AppVisualizerApp.astro';
 import appSource from '../../backstage/app-visualizer/AppVisualizerApp.tsx?raw';
 
-To configure an extension, an app needs its ID. To attach something to it, it needs the name
-of an input. The posts of this series name them for their examples. For a real app there is
-a plugin that shows them all: the app visualizer. This app has it, next to the plugin of
-the post about the [PageBlueprint](../page-blueprint/):
+To configure an extension you need its ID, and to attach something to it you need the name of
+one of its inputs. The posts in this series spell these out for their examples; for your own
+app, install `@backstage/plugin-app-visualizer` and look them up. This app has the visualizer
+next to the plugin from the [PageBlueprint](../page-blueprint/) post:
 
 <AppFrame>
   <AppVisualizerApp />
 </AppFrame>
 
-The page starts with its **Text** tab, the tree of the app as a text. Find `app/routes` in
-it: the pages of both plugins are in its `routes` input.
+The page opens on the **Text** tab, which prints the app's extension tree. Find `app/routes`:
+the pages of both plugins are attached to its `routes` input.
 
-- **Show Outputs**, below the text, adds the data that each extension outputs.
-- **Detailed** is the same tree as a list. The dots are the outputs, the legend at the end
+- **Show Outputs**, below the text, adds the data each extension outputs. **Show Disabled**
+  adds the extensions that are turned off.
+- **Detailed** shows the same tree as a list. The dots are outputs; the legend at the bottom
   names them.
 - **Tree** draws the tree as a graph.
 - **Copy as JSON** in the header copies the tree to the clipboard.
 
-## The app
+## Install the plugin
 
-The visualizer is a plugin like any other. It needs no config:
+The visualizer is an ordinary plugin and needs no config:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-## Reading the text
+## Read the text view
 
-This is a part of the text for the app above:
+Here is part of the text for the app above:
 
 ```text
 <app/routes>
@@ -56,25 +57,24 @@ This is a part of the text for the app above:
 </app/routes>
 ```
 
-A tag is an extension, with its ID. A name with brackets is an input, and what is inside of
-the brackets is attached to it. These are the two things that the config of an app refers
-to: the post about [app.extensions](../app-extensions-config/) uses an ID for every entry,
-and an ID with an input to move an extension.
+Each tag is an extension, named by its ID. A name followed by brackets is an input, and the
+tags inside the brackets are attached to it. These are exactly the two things your app's
+config refers to: every entry in [app.extensions](../app-extensions-config/) starts with an
+ID, and `attachTo` takes an ID plus an input name.
 
 ## Things to know
 
-- The package is `@backstage/plugin-app-visualizer`. The plugin is its default export.
-- The page is at `/visualizer`, and its ID is `page:app-visualizer`. An app that only wants
-  it during development turns it off in the config of production:
-  `- page:app-visualizer: false`.
-- The text sorts the extensions of an input by their ID. The order in the app can be
-  another one.
-- The visualizer reads the tree from the app tree API. The page in the post about
-  [the app skeleton](../app-skeleton/) uses the same API for its five boxes.
-- The plugin is an example for three blueprints of this series: a
+- The package is `@backstage/plugin-app-visualizer`; the plugin is its default export.
+- The page lives at `/visualizer` with the ID `page:app-visualizer`. To use it only during
+  development, turn it off in your production config: `- page:app-visualizer: false`.
+- The text view sorts the extensions in each input by ID, so the order can differ from the
+  order in the running app.
+- The visualizer reads the tree from the app tree API (`coreApis.appTree`). The
+  [app skeleton](../app-skeleton/) post uses the same API to draw its five boxes.
+- The plugin itself uses three blueprints from this series: a
   [PageBlueprint](../page-blueprint/) for the page, the
   [SubPageBlueprint](../sub-page-blueprint/) for its tabs, and a
-  [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/) for the button.
+  [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/) for the copy button.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).
