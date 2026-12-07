@@ -22,14 +22,7 @@ text in the repository of the service, as Markdown, and shows it in the portal o
 that service. In this post you read such a documentation in a small portal, change its files,
 build it again, and learn what a team needs to set it up.
 
-## Docs like code
-
-The idea behind TechDocs is called _docs like code_. The documentation is a set of Markdown
-files in the repository of the service. A change to the code and a change to its docs go into
-the same pull request, and get the same review. The portal builds pages from the files and
-shows them where people look for the service: in [the catalog](../software-catalog/), the
-list of all software of the company. Every service in the catalog is an **entity**, and the
-documentation is a tab on its page.
+## Try it
 
 <AppFrame>
   <TechDocsIntroApp />
@@ -37,7 +30,7 @@ documentation is a tab on its page.
 
 - The app starts in the **reader**, the page of TechDocs that shows one documentation. Here
   it is the documentation of the Shop API. The line below the title says which entity it
-  belongs to, and who owns it.
+  belongs to (a service of the catalog is an _entity_), and who owns it.
 - The navigation on the left has three pages. The links in the text lead to pages too, and
   to a heading of a page.
 - **Search docs** searches in this documentation. Try `rollback`.
@@ -45,6 +38,14 @@ documentation is a tab on its page.
 - Go to the **Catalog**, open the **Shop API**, and select the tab **TechDocs**. The same
   pages are on the page of the component.
 - The **Shop frontend** has the tab too. It says that this component has no documentation.
+
+## Docs like code
+
+The idea behind TechDocs is called _docs like code_. The documentation is a set of Markdown
+files in the repository of the service. A change to the code and a change to its docs go into
+the same pull request, and get the same review. The portal builds pages from the files and
+shows them where people look for the service: in [the catalog](../software-catalog/), the
+list of all software of the company. The documentation is a tab on the page of the entity.
 
 ## Three files in the repository
 

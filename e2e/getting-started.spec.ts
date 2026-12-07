@@ -944,7 +944,10 @@ test.describe('TechDocs', () => {
   test('the search of the reader finds a section of the documentation', async ({ page }) => {
     const app = await open(page);
 
-    await app.getByPlaceholder('Search docs').fill('rollback');
+    // The results open below the field: scroll it to the middle, as a reader would.
+    const field = app.getByPlaceholder('Search docs');
+    await field.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await field.fill('rollback');
     const result = page.getByRole('option', { name: /^Rollbacks/ });
     await expect(result).toContainText('Deploy the previous tag again.');
     await result.click();

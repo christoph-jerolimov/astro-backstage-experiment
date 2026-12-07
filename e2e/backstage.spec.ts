@@ -22,7 +22,7 @@ test.describe('post with two inline backstage apps', () => {
     await expect(apps.nth(1).getByText('orders-api')).toBeVisible();
 
     // The text of the post is still there, before, between and after the apps.
-    await expect(page.getByText('Backstage is a framework')).toBeVisible();
+    await expect(page.getByText('usually owns the whole page')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'A second app' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'How it works' })).toBeVisible();
 

@@ -61,7 +61,7 @@ test.describe('blog page', () => {
     const titles = page.getByRole('heading', { level: 2 });
     await expect(titles).toHaveCount(allPosts.length);
     await expect(titles.first()).toHaveText('What is Backstage?');
-    await expect(titles.last()).toHaveText('Hello, world!');
+    await expect(titles.last()).toHaveText('Hello, world! How this blog is made');
 
     const dates = await page
       .locator('main time')
@@ -75,8 +75,10 @@ test.describe('blog page', () => {
 
     await page.getByRole('link', { name: /Hello, world!/ }).click();
     await expect(page).toHaveURL(/\/blog\/hello-world\/$/);
-    await expect(page).toHaveTitle('Hello, world!');
-    await expect(page.getByRole('heading', { level: 1, name: 'Hello, world!' })).toBeVisible();
+    await expect(page).toHaveTitle('Hello, world! How this blog is made');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Hello, world! How this blog is made' }),
+    ).toBeVisible();
 
     await page.getByRole('link', { name: 'Astro Backstage Blog' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Latest posts' })).toBeVisible();
@@ -176,8 +178,8 @@ test.describe('post', () => {
     await expect(page).toHaveURL(/\/blog\/formatted-source-code\/$/);
 
     await expect(around(page).getByRole('link')).toHaveText([
-      /^Previous\s*Hello, world!$/,
-      /^Next\s*An interactive counter$/,
+      /^Previous\s*Hello, world! How this blog is made$/,
+      /^Next\s*An interactive counter: a React component in an MDX post$/,
     ]);
     await around(page)
       .getByRole('link', { name: /Previous/ })
@@ -301,7 +303,7 @@ test.describe('tags', () => {
     await expect(
       page.getByRole('heading', {
         level: 2,
-        name: 'page:catalog: the list of the catalog, in pages or replaced',
+        name: 'page:catalog: pagination for the catalog list, or a list of your own',
       }),
     ).toBeVisible();
 
@@ -331,12 +333,7 @@ test.describe('tags', () => {
 
     await links.filter({ hasText: 'users' }).click();
     await expect(page).toHaveURL(/\/tags\/users\/$/);
-    await expect(
-      page.getByRole('heading', {
-        level: 2,
-        name: 'app.extensions: the config of the extensions, in depth',
-      }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'What is Backstage?' })).toBeVisible();
 
     // From one tag to another.
     await allTags(page)

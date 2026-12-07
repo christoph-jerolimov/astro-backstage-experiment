@@ -91,7 +91,8 @@ test.describe('overview of the blueprints', () => {
     const hrefs = await page
       .locator('article a[href^="../"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-    expect([...new Set(hrefs)].sort()).toEqual(BLUEPRINT_POSTS.map((post) => `../${post}/`).sort());
+    // The overview links every blueprint post, and some posts with the basics.
+    expect(hrefs).toEqual(expect.arrayContaining(BLUEPRINT_POSTS.map((post) => `../${post}/`)));
 
     await page.getByRole('link', { name: 'SubPageBlueprint' }).click();
     await expect(page).toHaveURL(/\/blog\/sub-page-blueprint\/$/);
