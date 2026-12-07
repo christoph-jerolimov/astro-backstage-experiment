@@ -1,0 +1,267 @@
+---
+title: 'Packaging and publishing a plugin: what an app gets from your package'
+description: A plugin leaves the repository of its app and becomes a package for other apps. The post goes through the package.json, the build, the versions and the places to publish. An app that finds its plugins among its dependencies shows what the package has to say about itself.
+pubDate: 2026-12-16T15:30:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PublishedPluginApp from '../../backstage/publishing/PublishedPluginApp.astro';
+import packageSource from '../../backstage/publishing/packages/releases/package.json?raw';
+import indexSource from '../../backstage/publishing/releases.tsx?raw';
+import manifestPluginSource from '../../backstage/publishing/onCall.tsx?raw';
+import manifestSource from '../../backstage/publishing/packages/on-call/catalog-info.yaml?raw';
+import namedExportSource from '../../backstage/publishing/notes.tsx?raw';
+
+[Your first plugin](../your-first-plugin/) ends with a plugin in the repository of its app.
+That is the right place for many plugins. This guide is for the day when another team
+wants the plugin, or everybody: it becomes a package on a registry, and apps that you do
+not know install it.
+
+An app knows a plugin package from two sides. Its build reads the `package.json`. And the
+running app asks the plugin where it comes from. This app shows both. Its code installs
+one plugin, the page **Plugins**. All others come from its dependencies:
+
+<AppFrame>
+  <PublishedPluginApp />
+</AppFrame>
+
+- The app has four plugin packages in its `package.json`, and the navigation has three of
+  them: **Releases**, **On call** and **Costs**. The package of the notes plugin has no
+  default export, so the app did not find a plugin in it.
+- The table is what the app knows about its plugins. `releases` gives its `package.json` to
+  the app: name, version, description and two links.
+- `on-call` has an owner and a link **Runbook**. They are from the `catalog-info.yaml` of
+  the package.
+- `costs` says nothing about itself. The app knows the ID, and that is all.
+- Choose **No app.packages**. The app has the plugins of its code, and no others.
+- **include** and **exclude** are lists of package names.
+- Choose **pluginOverrides**. The config of the app gives an owner and a description to
+  the costs plugin.
+
+## The package.json
+
+This is the `package.json` of the releases plugin. It is close to the file that `yarn new`
+writes for a frontend plugin, with a version and the fields for a publish:
+
+<Code code={packageSource} lang="json" themes={codeThemes} />
+
+| Field                      | What it is for                                                         |
+| :------------------------- | :--------------------------------------------------------------------- |
+| `name`                     | A scope and a prefix, then `plugin-` and the ID of the plugin          |
+| `backstage.role`           | What kind of package this is. The CLI builds and checks by the role    |
+| `backstage.pluginId`       | The ID of the plugin. It is the same as in `createFrontendPlugin`      |
+| `backstage.pluginPackages` | All packages of this plugin: frontend, backend and libraries           |
+| `publishConfig.access`     | `public` for a package with a scope that everybody can install         |
+| `main`, `types`, `exports` | The entry points. In the repository they are source files              |
+| `files`                    | What goes into the package: the folder `dist`                          |
+| `sideEffects`              | `false` lets the bundler of an app leave out what the app does not use |
+| `prepack`, `postpack`      | Two scripts that prepare the `package.json` for the publish            |
+| `peerDependencies`         | React comes from the app. The plugin does not bring its own            |
+| `repository`, `homepage`   | Links for the registry, and for the app                                |
+
+Three things to know about it:
+
+- **The names follow a pattern.** `plugin-<id>` is the frontend plugin, `plugin-<id>-backend`
+  the backend, and `-react`, `-node` and `-common` are libraries. A module is
+  `plugin-<id>-module-<name>`. The packages of Backstage itself are `@backstage/plugin-<id>`.
+- **The CLI writes the metadata.** `yarn backstage-cli repo fix --publish` fills in
+  `repository`, `backstage.pluginId` and `backstage.pluginPackages`. `prepack` checks that
+  they are there.
+- **React is a peer dependency, the packages of Backstage are not.** The app has one
+  React, and the plugin uses it. The packages of Backstage are plain dependencies with a
+  `^` range, in the template and in all plugins of Backstage itself.
+
+A plugin with config also names its schema here. See
+[Config in a plugin](../plugin-config/).
+
+## The default export
+
+The package exports the plugin as its default export. This file stands for the `src/index.ts`
+and the `src/plugin.tsx` of the package:
+
+<Code code={indexSource} lang="tsx" themes={codeThemes} />
+
+The notes plugin of the app above does not do that:
+
+<Code code={namedExportSource} lang="tsx" themes={codeThemes} />
+
+An app can still install it in its code, with `import { notesPlugin } from '…'`. But the
+discovery of the next section takes the default export of a package, and nothing else.
+
+Many plugins of Backstage have the plugin at a second entry point,
+`@backstage/plugin-catalog/alpha`. Their main entry point has the plugin for the old
+frontend system. A new plugin has no such history, and uses the main entry point.
+
+## How an app finds the package
+
+```yaml
+app:
+  packages: all
+```
+
+With this key, the app installs every frontend plugin that is a dependency of the app
+package. It is the setup of new apps. The Backstage CLI makes the list of packages when
+it builds the app, so it works for apps that are built with the CLI.
+
+| `app.packages`   | The app installs                              |
+| :--------------- | :-------------------------------------------- |
+| Not there        | Only the plugins of `features` in its code    |
+| `all`            | Every plugin package among its dependencies   |
+| `include: [...]` | The packages of the list                      |
+| `exclude: [...]` | Every plugin package but the ones of the list |
+
+For the users of your plugin this means: `yarn --cwd packages/app add <your package>`, and
+the plugin is in the app. Write that into your README, with the lines for an app that
+lists its plugins in code:
+
+```tsx
+import releasesPlugin from '@acme/backstage-plugin-releases';
+
+const app = createApp({ features: [releasesPlugin] });
+```
+
+## What the plugin says about itself
+
+`info` of `createFrontendPlugin` has two loaders:
+
+| Loader        | The file                               | The app reads                                              | Who uses it                            |
+| :------------ | :------------------------------------- | :--------------------------------------------------------- | :------------------------------------- |
+| `packageJson` | The `package.json` of the package      | `name`, `version`, `description`, `homepage`, `repository` | Every plugin with a package of its own |
+| `manifest`    | The `catalog-info.yaml` of the package | `spec.owner` and `metadata.links`                          | Plugins for one organization only      |
+
+The on-call plugin of the app above has both:
+
+<Code code={manifestPluginSource} lang="tsx" themes={codeThemes} />
+
+<Code code={manifestSource} lang="yaml" themes={codeThemes} />
+
+The owner is a reference to an entity of the catalog, `group:default/team-checkout`. That
+only makes sense inside one organization, and it is why a published plugin has no
+manifest. The people who run an app can add what is missing in their config:
+
+```yaml
+app:
+  pluginOverrides:
+    - match:
+        pluginId: costs
+      info:
+        description: Costs, by the finance team
+        ownerEntityRefs: [team-finance]
+```
+
+`match` takes a `pluginId`, a `packageName`, or both. A value between slashes is a regular
+expression: `packageName: /^@acme//`. A match by the name of the package works for plugins
+with the `packageJson` loader only.
+
+The app uses the info where it has to name a plugin. The page **App startup failed** is
+one such place: it shows the package and the version of the plugin with the error. Any
+extension can ask for it too, as the page **Plugins** above does: every node of the app
+tree knows its plugin, and `plugin.info()` gives the info.
+
+## What is in the published package
+
+The `package.json` in the repository points to source files. That is what the other
+packages of the repository need: they use the plugin without a build. The published
+package has to point to the build. `prepack` changes the file before the package manager
+packs it, and `postpack` changes it back:
+
+| Field                | In the repository | In the published package                                      |
+| :------------------- | :---------------- | :------------------------------------------------------------ |
+| `main`               | `src/index.ts`    | `./dist/index.esm.js`                                         |
+| `types`              | `src/index.ts`    | `./dist/index.d.ts`                                           |
+| `exports`, for `.`   | `./src/index.ts`  | An object with `import`, `types` and `default`, all in `dist` |
+| `backstage.features` | Not there         | `{ ".": "@backstage/FrontendPlugin" }`                        |
+
+`backstage.features` says at which entry point the package has a plugin. `prepack` finds
+that out and writes it down, so it is not a field for your repository.
+
+The steps of a publish, in the folder of the plugin:
+
+```sh
+yarn tsc                 # in the root of the repository: the build needs the type declarations
+yarn build               # backstage-cli package build writes dist/
+yarn pack --dry-run      # lists the files of the package, and publishes nothing
+yarn npm publish         # runs prepack, packs, publishes, runs postpack
+```
+
+Look at the list of `yarn pack --dry-run` before the first publish. It should have `dist`,
+the `package.json` and the README, and no source files. The published plugins of Backstage
+have a `CHANGELOG.md` too.
+
+## Versions
+
+- **Every package has its own version, with semver.** A change that breaks the apps or
+  the plugins that use your package is a new major version. That includes the extension
+  points of [an extensible plugin](../extensible-plugin/): the IDs of extensions, the
+  inputs and the config.
+- **Backstage has a release every month.** Apps update all packages of Backstage with
+  `yarn backstage-cli versions:bump`. Test your plugin with the new release, and publish a
+  version when your ranges do not fit any more.
+- **Apps can update your packages with the same command.** `versions:bump` takes a pattern:
+  `yarn backstage-cli versions:bump --pattern '@{backstage,acme}/*'`. Put that line into your
+  README.
+- **Write a changelog.** The repositories of Backstage use
+  [changesets](https://github.com/changesets/changesets) for it: every pull request has a
+  small file that says what changed and how the version moves. Breaking changes start
+  with `**BREAKING**:` there.
+- **`/alpha` is the place for what can still change.** The exports of the main entry point
+  are the stable ones. What a package exports at `/alpha` can change in a minor version.
+
+## Where to publish
+
+| Place                              | Good for                                   | How                                                               |
+| :--------------------------------- | :----------------------------------------- | :---------------------------------------------------------------- |
+| The repository of the app          | A plugin for one portal                    | Nothing to publish. It is a workspace of the app                  |
+| A private registry                 | Several portals of one company             | `publishConfig.registry` names the registry                       |
+| npm, with your own scope           | A plugin for everybody, that you maintain  | `yarn npm publish`, from your CI                                  |
+| The repository `community-plugins` | A plugin for everybody, with shared owners | A proposal as an issue first, then a workspace in that repository |
+
+The [community plugins repository](https://github.com/backstage/community-plugins) has one
+workspace per plugin, made with `yarn create-workspace`. Its packages are
+`@backstage-community/plugin-<id>`. A changeset in a pull request leads to a second pull
+request, **Version Packages**, and the merge of that one publishes the packages.
+
+The [plugin directory](https://backstage.io/plugins) of backstage.io lists plugins from
+all these places. An entry is a YAML file in the folder `microsite/data/plugins` of the
+Backstage repository, with a title, an author, a category, a description of up to 170
+characters, a link to the documentation and the name of the npm package. The package has
+to be public and published before.
+
+## Before the first publish
+
+- The plugin is the default export of the package.
+- `info` has the `packageJson` loader, and the `package.json` has a `description`, a
+  `repository` and a `license`.
+- `yarn backstage-cli repo fix --publish` changes nothing.
+- React is a peer dependency. No package of Backstage is one.
+- The README says how to install the plugin, which config it reads, and which extensions
+  and IDs it has.
+- `yarn pack --dry-run` lists `dist` and no source files.
+- The plugin works in an app that is not yours. `yarn pack` writes the package as a file,
+  and a new app from `npx @backstage/create-app` can install that file.
+
+## What is real in this post
+
+- The app finds its plugins with the code of `createApp`: the same check for `app.packages`,
+  `include` and `exclude`, and for the default export. In a real app, the Backstage CLI
+  writes the list of packages at build time. Here the post writes it. The four packages
+  are folders of this blog, and nothing is published.
+- The info of the plugins comes from `plugin.info()`, with the real `package.json` and
+  `catalog-info.yaml` files of the four packages.
+- The fields of a published `package.json` are checked by a unit test of this blog. It
+  reads the 15 frontend plugins of Backstage in its `node_modules`, and all of them have
+  the fields as this post says.
+
+## More
+
+- [Your first plugin](../your-first-plugin/) has the folder that `yarn new` writes, and
+  the app for the work on a plugin alone.
+- [Config in a plugin](../plugin-config/) is about the config schema that a package brings.
+- [Making a plugin extensible](../extensible-plugin/) is the guide before this one. It has
+  the library package next to the plugin package.
+- [The app visualizer](../app-visualizer/) shows the plugins and extensions of a running
+  app.
+- [Developing plugins for Backstage](../developing-plugins/) lists all guides.

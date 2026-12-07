@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { toYaml } from './toYaml';
 
 describe('toYaml', () => {
@@ -82,5 +83,19 @@ describe('toYaml', () => {
         '      orders.docs: false',
       ].join('\n'),
     );
+  });
+
+  it('puts quotes around a value that starts with a character of YAML', () => {
+    const config = { app: { packages: { include: ['@acme/backstage-plugin-releases'] } } };
+    const yaml = toYaml(config);
+
+    expect(yaml).toBe(
+      ['app:', '  packages:', '    include:', "      - '@acme/backstage-plugin-releases'"].join(
+        '\n',
+      ),
+    );
+    // Without the quotes, a parser of YAML refuses the line.
+    expect(parse(yaml)).toEqual(config);
+    expect(() => parse(yaml.replaceAll("'", ''))).toThrow();
   });
 });

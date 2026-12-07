@@ -161,6 +161,7 @@ export const sections: Section[] = [
       'plugin-config',
       'plugin-errors',
       'extensible-plugin',
+      'publishing-a-plugin',
     ],
   },
   {

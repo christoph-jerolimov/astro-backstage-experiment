@@ -125,6 +125,7 @@ test.describe('developing plugins', () => {
       'Errors and messages in a plugin',
       'Six ways to change a plugin that is not yours',
       'Making a plugin extensible',
+      'Packaging and publishing a plugin',
       'Migrating a plugin from the old frontend system',
     ]);
     for (const link of await path.getByRole('link').all()) {
@@ -1084,5 +1085,126 @@ test.describe('making a plugin extensible', () => {
     await expect(attached(page, 'columns')).toHaveText([
       'Nothing is attached. The table has the columns of the plugin.',
     ]);
+  });
+});
+
+test.describe('packaging and publishing a plugin', () => {
+  const title = 'Package portal';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/publishing-a-plugin/');
+    return started(page);
+  }
+
+  /** A choice of the config starts the app again, on its page with the plugins. */
+  async function started(page: Page): Promise<Locator> {
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(plugins(app)).toBeVisible();
+    return app;
+  }
+
+  const plugins = (app: Locator) => app.getByRole('table', { name: 'Plugins' });
+  /** The cells of the row of a plugin, after the cell with its ID. */
+  const info = (app: Locator, pluginId: string) =>
+    plugins(app)
+      .getByRole('row', { name: new RegExp(`^${pluginId} `) })
+      .getByRole('cell');
+  const pluginIds = (app: Locator) => plugins(app).getByRole('rowheader');
+  const navigation = (app: Locator) =>
+    app.getByRole('navigation', { name: 'App navigation' }).getByRole('link');
+  const choose = (page: Page, label: string) =>
+    page
+      .getByRole('group', { name: 'Config of the app' })
+      .getByRole('button', { name: label, exact: true })
+      .click();
+  const config = (page: Page) => page.getByLabel('app-config.yaml');
+
+  test('the app installs the plugins of its dependencies that have a default export', async ({
+    page,
+  }) => {
+    const app = await open(page);
+
+    await expect(page.getByLabel('The package.json of the app')).toContainText(
+      '"@acme/backstage-plugin-notes": "*"',
+    );
+    await expect(config(page)).toHaveText(/packages: all/);
+    await expect(navigation(app)).toHaveText(['Releases', 'On call', 'Costs', 'Plugins']);
+    // The package of the notes plugin is a dependency, but its plugin is a named export.
+    await expect(pluginIds(app)).toHaveText(['about', 'app', 'costs', 'on-call', 'releases']);
+  });
+
+  test('the app knows the package of a plugin from its package.json', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(info(app, 'releases')).toHaveText([
+      '@acme/backstage-plugin-releases',
+      '1.4.0',
+      'The releases of a service, and who made them',
+      '',
+      'Homepage, Repository',
+    ]);
+    await expect(info(app, 'costs')).toHaveText(['Not known', '', '', '', '']);
+  });
+
+  test('the owner and a link come from the catalog-info.yaml of the package', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(info(app, 'on-call')).toHaveText([
+      '@internal/backstage-plugin-on-call',
+      '0.3.2',
+      'Who is on call for a team',
+      'group:default/team-checkout',
+      'Runbook',
+    ]);
+  });
+
+  test('a discovered plugin works like any other', async ({ page }) => {
+    const app = await open(page);
+
+    await navigation(app).filter({ hasText: 'Releases' }).click();
+
+    await expect(app.getByText('Shop API, version 42, by Grace Hopper.')).toBeVisible();
+  });
+
+  test('without app.packages the app has only the plugins of its code', async ({ page }) => {
+    await open(page);
+
+    await choose(page, 'No app.packages');
+    const app = await started(page);
+
+    await expect(config(page)).not.toContainText('packages');
+    await expect(pluginIds(app)).toHaveText(['about', 'app']);
+    await expect(navigation(app)).toHaveText(['Plugins']);
+  });
+
+  test('include and exclude are lists of package names', async ({ page }) => {
+    await open(page);
+
+    await choose(page, 'include');
+    let app = await started(page);
+    await expect(config(page)).toContainText("- '@acme/backstage-plugin-releases'");
+    await expect(pluginIds(app)).toHaveText(['about', 'app', 'releases']);
+
+    await choose(page, 'exclude');
+    app = await started(page);
+    await expect(pluginIds(app)).toHaveText(['about', 'app', 'costs', 'releases']);
+    await expect(navigation(app)).toHaveText(['Releases', 'Costs', 'Plugins']);
+  });
+
+  test('the config of the app adds the info that a plugin does not have', async ({ page }) => {
+    await open(page);
+
+    await choose(page, 'pluginOverrides');
+    const app = await started(page);
+
+    await expect(info(app, 'costs')).toHaveText([
+      'Not known',
+      '',
+      'Costs, by the finance team',
+      'group:default/team-finance',
+      '',
+    ]);
+    // The other plugins keep what their packages say.
+    await expect(info(app, 'on-call').nth(3)).toHaveText('group:default/team-checkout');
   });
 });
