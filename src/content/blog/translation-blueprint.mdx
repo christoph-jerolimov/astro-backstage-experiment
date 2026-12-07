@@ -1,6 +1,6 @@
 ---
-title: 'TranslationBlueprint: languages and other words'
-description: A plugin with translatable messages, and an app that adds German and replaces a message.
+title: 'TranslationBlueprint: translate plugins and reword their messages'
+description: Use TranslationBlueprint to add a language to a plugin's messages or override single messages from your app, without changing the plugin, and configure the languages users can pick.
 pubDate: 2026-12-05T13:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,40 +12,43 @@ import TranslationsApp from '../../backstage/translations/TranslationsApp.astro'
 import pluginSource from '../../backstage/translations/weatherPlugin.tsx?raw';
 import moduleSource from '../../backstage/translations/weatherTranslationsModule.ts?raw';
 
-The text of a Backstage plugin is written in English, in the code of the plugin. An app can
-still translate it, and change single messages, with `TranslationBlueprint` from
-`@backstage/plugin-app-react`.
+Backstage plugins ship their text in English, in the plugin's code. With
+`TranslationBlueprint` from `@backstage/plugin-app-react`, an app can still translate that
+text, or reword individual messages, without touching the plugin.
 
-This app speaks two languages. The switch changes the language of the whole app, including
-the title of the page in the header and in the navigation:
+This app supports two languages. The switch changes the language of the whole app, including
+the page title in the header and in the navigation:
 
 <AppFrame>
   <TranslationsApp />
 </AppFrame>
 
-## The plugin
+## Make the plugin translatable
 
-It starts in the plugin. Instead of text in its components, the plugin has a translation ref
-with all its messages, and gets them with `useTranslationRef`:
+Translation starts in the plugin. Instead of hard-coding text in its components, the plugin
+declares all its messages in a translation ref (`createTranslationRef`) and reads them with
+`useTranslationRef`:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-The plugin works without any translation. Its messages are the default, and the only language
-it knows about is the one the language API of the app reports.
+The plugin works without any translations: its own messages are the default. It doesn't know
+which languages exist; it just renders whatever language the app's language API reports.
 
-## The app
+## Add translations in the app
 
-The app adds the translations with a module. A translation resource has the messages for one
-or more languages, for the translation ref of one plugin:
+The app adds translations with a module. A translation resource holds the messages for one or
+more languages, for one plugin's translation ref:
 
 <Code code={moduleSource} lang="ts" themes={codeThemes} />
 
-The second extension is not a translation. It replaces a message of the default language, the
-app says "Rise and shine!" where the plugin says "Good morning!". This works for every plugin
-that uses a translation ref, without a change to the plugin.
+The second extension isn't a translation. It overrides one message in the default language,
+so the app says "Rise and shine!" where the plugin says "Good morning!". This works for any
+plugin that uses a translation ref, with no change to the plugin.
 
-The languages a user can choose are not derived from the translations. They are a part of the
-app config:
+## Configure the available languages
+
+The languages a user can choose aren't derived from the installed translations. You set them
+in the app config:
 
 ```yaml
 app:
@@ -57,10 +60,10 @@ app:
 
 ## Things to know
 
-- The blueprint can only be used for the `app` plugin, in a module.
-- A message that is missing in a language falls back to the default message of the plugin.
-- The language API stores the selected language in the browser. This app will still speak
+- The blueprint is restricted to the `app` plugin, so you install translations with a module.
+- A message missing from a language falls back to the plugin's default message.
+- The language API stores the selected language in the browser. This app will still be in
   German when you come back to this post.
 
-This post is part of a series about
+This post is part of a series on
 [the extension blueprints of the new frontend system](../extension-blueprints/).

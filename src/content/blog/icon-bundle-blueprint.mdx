@@ -1,6 +1,6 @@
 ---
-title: 'IconBundleBlueprint: icons by key'
-description: An app with a bundle of icons that plugins look up by their key.
+title: 'IconBundleBlueprint: icons that plugins look up by key'
+description: Add icons to your app's icon set with IconBundleBlueprint, replace built-in ones like kind:api, and look them up by key from any plugin with the icons API.
 pubDate: 2026-12-05T14:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,43 +12,44 @@ import IconsApp from '../../backstage/icons/IconsApp.astro';
 import moduleSource from '../../backstage/icons/teamIconsModule.tsx?raw';
 import pluginSource from '../../backstage/icons/teamsPlugin.tsx?raw';
 
-Most icons in a plugin are imported and rendered like any other component. That doesn't work
-when the icon is named by data: the kind of an entity in the catalog, or a link with an
-`icon: dashboard` in a YAML file. For these, a Backstage app has a set of icons with a key
-each. `IconBundleBlueprint` from `@backstage/plugin-app-react` adds icons to that set:
+Most plugins import an icon and render it like any other component. That doesn't work when
+the icon is named by data: an entity kind in the catalog, or a link with `icon: dashboard` in
+a YAML file. For these cases a Backstage app keeps a set of icons, each under a string key.
+`IconBundleBlueprint` from `@backstage/plugin-app-react` adds icons to that set, or replaces
+existing ones:
 
 <AppFrame>
   <IconsApp />
 </AppFrame>
 
-## The bundle
+## Install a bundle in the app
 
-A bundle is an object with icon elements. The blueprint can only be used for the `app`
-plugin, the bundle is installed with a module:
+A bundle is an object that maps keys to icon elements. The blueprint is restricted to the
+`app` plugin, so you install the bundle with a module:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The second page of the app lists all icons of the app. Most of them come with the app, three
-are from the bundle, and `kind:api` is the icon of the bundle instead of the one of the app.
+The **All icons** page lists every icon in the app. Most ship with the app, three come from
+the bundle, and `kind:api` now shows the bundle's icon instead of the built-in one.
 
-## The lookup
+## Look up an icon by key
 
-The plugin doesn't import the bundle. It asks the icons API of the app for a key, and gets an
-element or `undefined`:
+The plugin doesn't import the bundle. It asks the app's icons API (`coreApis.icons`) for a
+key and gets back an element or `undefined`:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-There is no icon with the key `team:security`. The plugin has to expect that, a key is only a
-string, and the bundle with its icon might not be installed.
+No bundle provides `team:security`. Plugins have to handle that case: a key is just a string,
+and the bundle that would provide it may not be installed.
 
 ## Things to know
 
-- The icons of all bundles end up in one set. A later bundle replaces icons of an earlier one
-  with the same key.
-- Icons are elements, as in `<RiPaletteLine />`, and not components. They are expected to be
-  24 pixels wide and high.
-- The icon of a page or a plugin is not a key. It is passed as an element to the
+- All bundles are merged into one set, on top of the app's built-in icons. If two bundles use
+  the same key, the later one wins.
+- Icons are elements, such as `<RiPaletteLine />`, not components. They should be 24×24
+  pixels. Material UI icons need `fontSize="inherit"`.
+- A page or plugin icon is not a key. You pass it as an element, for example to
   [PageBlueprint](../page-blueprint/).
 
-This post is part of a series about
+This post is part of a series on
 [the extension blueprints of the new frontend system](../extension-blueprints/).

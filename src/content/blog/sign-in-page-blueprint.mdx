@@ -1,6 +1,6 @@
 ---
-title: 'SignInPageBlueprint: your own sign-in page'
-description: An app that asks for a name before it shows its pages, and a plugin that knows who signed in.
+title: 'SignInPageBlueprint: replace the sign-in page of your app'
+description: Replace the app's sign-in page with SignInPageBlueprint, hand an identity to the app with onSignInSuccess, and read the signed-in user from any plugin.
 pubDate: 2026-12-05T13:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,43 +12,45 @@ import SignInApp from '../../backstage/sign-in/SignInApp.astro';
 import moduleSource from '../../backstage/sign-in/nameSignInModule.tsx?raw';
 import pluginSource from '../../backstage/sign-in/profilePlugin.tsx?raw';
 
-The other apps in this blog start with their first page, everybody is a guest. A real
-Backstage app starts with a sign-in page. It is an extension as well, created with
-`SignInPageBlueprint` from `@backstage/plugin-app-react`:
+The other apps on this blog open straight on their first page, with everyone signed in as a
+guest. A real Backstage app starts with a sign-in page, and that page is an extension too.
+`SignInPageBlueprint` from `@backstage/plugin-app-react` lets you replace it:
 
 <AppFrame>
   <SignInApp />
 </AppFrame>
 
-There is no password, and no backend that would check one. But it is a complete sign-in page:
-the app has no layout, no navigation and no pages until you sign in.
+There's no password and no backend to check one. Still, it's a complete sign-in page: the app
+renders no layout, no navigation and no pages until you sign in.
 
-## The page
+## Build the sign-in page
 
-The loader of the blueprint returns a component with one prop, `onSignInSuccess`. The
+The blueprint's loader returns a component that receives one prop, `onSignInSuccess`. The
 component calls it with an identity API, an object that describes the user:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-A sign-in page for a real app does the same with more work in between. It asks an auth
-provider for a session, and creates the identity API from the session. The `SignInPage`
-component of `@backstage/core-components` does that for the auth providers of Backstage, most
-sign-in pages only pass a list of providers to it.
+A production sign-in page does the same, with more work in between: it gets a session from an
+auth provider and creates the identity API from that session. The `SignInPage` component from
+`@backstage/core-components` handles this for Backstage's auth providers, so most sign-in
+pages just pass it a list of providers.
 
-## The plugins
+## Read the user in a plugin
 
-From then on the identity is available to all plugins as the identity API of the app:
+After sign-in, every plugin can read the user through the app's identity API
+(`coreApis.identity`):
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
 ## Things to know
 
-- The blueprint can only be used for the `app` plugin, in a module. The sign-in page of the
-  `app` plugin has the ID `sign-in-page:app`, an extension without a name replaces it.
-- An app without a sign-in page signs everybody in as a guest. The apps in this blog turn the
-  sign-in page off in their config, with `sign-in-page:app: false`.
-- This page has no button to sign out: the identity API of the app loads its start page after
-  a sign-out, which would replace this post.
+- The blueprint is restricted to the `app` plugin, so you install it with a module. The
+  `app` plugin's own sign-in page has the ID `sign-in-page:app`; an extension without a name
+  gets the same ID and replaces it.
+- An app without a sign-in page signs everyone in as a guest. The other apps on this blog
+  turn the sign-in page off in their config with `sign-in-page:app: false`.
+- This app has no sign-out button: after sign-out, the app's identity API navigates to the
+  app's start page, which would replace this post.
 
-This post is part of a series about
+This post is part of a series on
 [the extension blueprints of the new frontend system](../extension-blueprints/).
