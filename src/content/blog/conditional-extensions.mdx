@@ -1,6 +1,6 @@
 ---
 title: 'Conditional extensions: if, and feature flags'
-description: An extension can have a condition. The app only creates it when the condition is true for the viewer, for example when a feature flag is on.
+description: 'The if option of an extension: the app only creates the extension when its condition is true for the viewer, for example when a feature flag is on. With a live demo.'
 pubDate: 2026-12-14T09:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -13,12 +13,19 @@ import appSource from '../../backstage/conditional/ConditionalExtensionsApp.tsx?
 import reportsSource from '../../backstage/conditional/reportsPlugin.tsx?raw';
 import flagsSource from '../../backstage/conditional/flagsPlugin.tsx?raw';
 
-The config of an app [turns extensions on and off](../app-extensions-config/) for everybody.
-The option **`if`** of an extension does it for one viewer: the extension has a condition,
-and the app only creates it when the condition is true. The first use for it are **feature
-flags**, names that a plugin declares and that a viewer turns on in the browser.
+The option **`if`** gives an extension a condition, and the app only creates the extension when
+the condition is true for the current viewer. With it, a plugin can ship a new page, a
+replacement page or a header action behind a **feature flag**, and every viewer turns it on
+for themselves. The config of the app [turns extensions on and off](../app-extensions-config/)
+too, but for everybody at once.
 
-The reports plugin of this app has two flags and four extensions with a condition:
+This post shows `if` with feature flags: names that a plugin declares and that a viewer turns
+on in the browser. If you have not used feature flags yet, start with
+[Feature flags: try a new feature before everybody gets it](../feature-flags/).
+
+## The demo
+
+The reports plugin of this app declares two flags and has four extensions with a condition:
 
 <AppFrame>
   <ConditionalExtensionsApp />
@@ -26,23 +33,41 @@ The reports plugin of this app has two flags and four extensions with a conditio
 
 - At the start, no flag is on. The app has the page **Reports** with a list.
 - Open **Feature flags** and turn on `reports-charts`. Nothing changes yet. After **Start
-  the app again**, the reports are bars: another extension is the page at the same path.
+  the app again**, the reports are bars: another extension is now the page at the same path.
 - Turn on `reports-export` and start again: the navigation has the page **Export**, and the
   header of the reports has the action **Export the charts**, which needs both flags.
 - The flags stay on when you reload this post. They are in the local storage of the browser.
 
 ## The plugin with the conditions
 
+The two conditions are plain objects, so the extensions can share and combine them:
+
+- `tablePage` has `if: { $not: charts }`. It leaves the app when the charts page takes its place.
+- `chartsPage` has `if: charts`, at the same path `/`. Only one of the two pages exists at a
+  time, so the path never has two pages.
+- `exportPage` has `if: exports`.
+- `exportChartsAction`, a [PluginHeaderActionBlueprint](../plugin-header-action-blueprint/),
+  has `if: { $all: [charts, exports] }`.
+
+The flags are declared in `featureFlags` of `createFrontendPlugin`. The pages use
+[PageBlueprint](../page-blueprint/).
+
 <Code code={reportsSource} lang="tsx" themes={codeThemes} />
 
 ## The page with the switches
 
-Backstage has a list like this in the user settings plugin. This app has a small one of its
-own, to show the API behind it:
+Backstage has a list of the flags in the [user settings plugin](../user-settings/). This app
+has a small page of its own, to show the API behind it: `coreApis.featureFlags` from
+`@backstage/frontend-plugin-api`. `getRegisteredFlags()` returns the declared flags,
+`isActive(name)` reads one, and `save({ states, merge: true })` writes the choice of the
+viewer to the local storage.
 
 <Code code={flagsSource} lang="tsx" themes={codeThemes} />
 
 ## The app
+
+The app installs the two plugins. A new `key` creates the app again, the same as a reload of the
+browser tab in a real app.
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
@@ -50,24 +75,36 @@ own, to show the API behind it:
 
 - A condition is a filter predicate, the same format that the catalog uses for entities. The
   app checks it against two lists: `featureFlags`, the flags that are on, and `permissions`,
-  for the next post. `$contains` asks for a name in a list. `$all`, `$any` and `$not`
-  combine conditions.
+  which the [next post](../permissions/) covers. `$contains` asks for a name in a list. `$all`,
+  `$any` and `$not` combine conditions.
 - The app checks the conditions once, when it starts. That is why a change of a flag needs a
-  reload. A component that asks `isActive` of the feature flags API when it renders is the
-  other way to use a flag, without a new extension.
-- An extension with a condition that is not true is not created, and neither is anything
-  that is attached to it. This is the same as for an extension that is turned off.
+  reload. The other way to use a flag, without a new extension, is a component that calls
+  `isActive` of the feature flags API when it renders.
+- An extension with a condition that is not true is not created, and neither is anything that
+  is attached to it. This is the same as for an extension that is turned off.
 - `createFrontendPlugin` and `createFrontendModule` take `if` too. It applies to all their
   extensions, together with the condition of each one.
-- An override can set `if`, and replaces the condition of the extension with it. The config
-  of the app can't: `app.extensions` has no key for it.
-- Declare a flag in `featureFlags` of the plugin or module that uses it. A condition also
-  works with a name that nobody declared, but then no page lists the flag.
+- An override can set `if`, and replaces the condition of the extension with it. The config of
+  the app can't: `app.extensions` has no key for it. See
+  [Six ways to change a plugin that is not yours](../changing-a-plugin/) for overrides.
+- Declare a flag in `featureFlags` of the plugin or module that uses it. A condition also works
+  with a name that nobody declared, but then no page lists the flag, and a viewer can't turn it
+  on.
 - The name of a flag has three or more characters: lowercase letters, numbers and hyphens,
   with a letter first.
-- A condition needs the viewer. Extensions that the app needs before it knows the viewer,
-  like the sign-in page or a wrapper of the app root, ignore `if`, and the console has a
+- A condition needs the viewer. Extensions that the app needs before it knows the viewer, like
+  the [sign-in page](../sign-in-page-blueprint/) or a
+  [wrapper of the app root](../app-root-wrapper-blueprint/), ignore `if`, and the console has a
   warning about it.
+
+## Related posts
+
+- [Feature flags](../feature-flags/): what a flag is, for readers new to them.
+- [Permissions: parts of a plugin for some viewers](../permissions/): the other list that a
+  condition can check.
+- [app.extensions](../app-extensions-config/): turn extensions on and off for everybody.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): overrides, which can
+  set `if`.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).
