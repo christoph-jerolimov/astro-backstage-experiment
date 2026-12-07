@@ -1,6 +1,7 @@
 ---
 title: 'EntityContextMenuItemBlueprint: items in the menu of an entity'
-description: A plugin that adds a link and an action to the menu on the page of an entity.
+description: A plugin that adds a link and an action to the three-dot menu on the page of a catalog
+  entity, with a filter, a disabled item and an app that turns off a built-in item.
 pubDate: 2026-12-06T12:00:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -12,50 +13,73 @@ import EntityContextMenuApp from '../../backstage/entity-context-menu/EntityCont
 import appSource from '../../backstage/entity-context-menu/EntityContextMenuApp.tsx?raw';
 import pluginSource from '../../backstage/entity-context-menu/chatPlugin.tsx?raw';
 
-The header of an entity has a menu behind the button with the three dots. It is the place
-for what can be done with an entity and doesn't need to be visible all the time.
-`EntityContextMenuItemBlueprint` from `@backstage/plugin-catalog-react/alpha` adds an item:
+The header of an entity page in the [catalog](../software-catalog/) has a menu behind the
+button with the three dots. It is the place for actions that you need now and then, but that
+don't need to be visible all the time. With `EntityContextMenuItemBlueprint` from
+`@backstage/plugin-catalog-react/alpha`, any plugin can add an item to it, as a link or as an
+action:
 
 <AppFrame>
   <EntityContextMenuApp />
 </AppFrame>
 
-Open the menu. **Open #shop-frontend** and **Page the owner** are items of a `chat` plugin,
-the other two are from the catalog plugin. Select **Page the owner**, then follow the links
-to the invoice worker: it has no chat channel, and nobody is paged for an experiment.
+Open the menu. **Open #shop-frontend** and **Page the owner** come from a `chat` plugin. The
+other two items come from the catalog plugin. Select **Page the owner**, then follow the
+links to the invoice worker: it has no chat channel, so the first item is gone, and the second
+one is disabled, because nobody is paged for an experiment.
 
 ## The items
 
-An item is not a component. It is an icon and a hook that returns the title of the item
-and what it does:
+An item is not a component. It is an icon and a hook that returns the title of the item and
+what it does:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-**`useProps`** is called while the menu is rendered, with the rules of every hook. It can
-read the entity, use utility APIs and keep state. An item with an **`href`** is a link, an
-item with **`onClick`** runs a function, and both can be **`disabled`**.
+- **`useProps`** is called while the menu is rendered, so the rules of hooks apply. It can
+  read the entity with `useEntity`, use utility APIs and keep state.
+- An item with an **`href`** is a link. An item with **`onClick`** runs a function. A link
+  can have an `onClick` too. Both kinds can be **`disabled`**.
+- **`filter`** decides for which entities the item exists. Here it is a filter predicate on
+  an annotation. It can also be a function `(entity) => boolean`.
 
 ## The app
 
-The catalog plugin has three items of its own. One of them unregisters the entity, which
-makes no sense for a catalog that lives in a file. The app turns it off:
+The catalog plugin has three items of its own: copy the URL of the entity, inspect it, and
+unregister it. Unregistering makes no sense for a catalog that lives in a file, so the app
+turns that item off by its extension ID:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
+The same works in the `app.extensions` list of the
+[app-config.yaml](../app-extensions-config/).
+
 ## Things to know
 
-- The extensions attach to the `contextMenuItems` input of `page:catalog/entity`. Their IDs
-  are `entity-context-menu-item:chat/open-channel` and
-  `entity-context-menu-item:chat/page-owner`.
-- The `filter` is a predicate or a function. The config of an item can replace it with
-  another predicate.
-- An item that is filtered out is not rendered, and its hook is not called. An item that
-  should stay visible and explain itself is better `disabled`.
-- An error in the hook of an item doesn't break the menu. The item is left out, and the
-  error is reported to the app.
-- The menu is a part of the header of the catalog plugin. With
-  [another header](../entity-header-layout-blueprint/) there is no menu, unless that header
-  has one.
+- The extensions attach to the `contextMenuItems` input of
+  [`page:catalog/entity`](../catalog-entity-page/). Their IDs are
+  `entity-context-menu-item:chat/open-channel` and `entity-context-menu-item:chat/page-owner`.
+  The built-in ones are `entity-context-menu-item:catalog/copy-entity-url`,
+  `…/inspect-entity` and `…/unregister-entity`.
+- The `filter` param is a predicate or a function. The `filter` key in the config of an item
+  replaces it with another predicate.
+- An item that is filtered out is not rendered, and its hook is not called. If the item should
+  stay visible and explain itself, make it `disabled` instead.
+- Each item is rendered in its own extension boundary. An error in its hook doesn't break the
+  menu: the item is left out, and the error is reported to the error API of the app. A promise
+  that `onClick` returns and that rejects is ignored, so handle its errors yourself.
+- The menu is a part of the default header of the catalog plugin. A header from
+  [`EntityHeaderLayoutBlueprint`](../entity-header-layout-blueprint/) only gets the tabs, not
+  the menu items, so with such a header there is no menu and none of these items.
+
+## Related posts
+
+- [EntityHeaderLayoutBlueprint](../entity-header-layout-blueprint/): your own header for
+  entities, and what it leaves out.
+- [EntityIconLinkBlueprint](../entity-icon-link-blueprint/): links with an icon in the about
+  card of an entity.
+- [page:catalog/entity](../catalog-entity-page/): the extension that renders the entity page
+  and takes the menu items.
+- [The Software Catalog](../software-catalog/): entities and their YAML files, for the basics.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

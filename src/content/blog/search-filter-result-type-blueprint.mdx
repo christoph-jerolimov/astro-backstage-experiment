@@ -1,6 +1,8 @@
 ---
-title: 'SearchFilterResultTypeBlueprint: types of search results'
-description: A module that adds the questions of a FAQ to the result types of the search page.
+title: 'SearchFilterResultTypeBlueprint: your own result types on the search page'
+description:
+  A module that adds a FAQ entry to the result types of the Backstage search page, so users can
+  search only the questions. With the extension ID, the query it changes, and the gotchas.
 pubDate: 2026-12-06T09:30:00Z
 tags: [backstage, search, developers]
 ---
@@ -12,10 +14,13 @@ import SearchResultTypesApp from '../../backstage/search-result-types/SearchResu
 import appSource from '../../backstage/search-result-types/SearchResultTypesApp.tsx?raw';
 import moduleSource from '../../backstage/search-result-types/faqResultTypeModule.tsx?raw';
 
-The search page has a list of result types next to its results. A click on a type limits
-the search to the documents of that type. Out of the box the list has two entries: all
-results, and the software catalog. `SearchFilterResultTypeBlueprint` from
-`@backstage/plugin-search-react/alpha` adds a type:
+If your plugin puts its own documents into the [search](../backstage-search/), users should be
+able to search only those. `SearchFilterResultTypeBlueprint` from
+`@backstage/plugin-search-react/alpha` adds an entry to the **Result Type** list of the search
+page. It takes three params and no component.
+
+Out of the box the list has two entries: **All** and **Software Catalog**. The app below adds a
+third one, **FAQ**:
 
 <AppFrame>
   <SearchResultTypesApp />
@@ -27,14 +32,15 @@ Select **FAQ**. The entities leave the results, and the search only looks for qu
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The **`value`** is the type of the documents in the search index, the same string that the
-predicate of a [result item](../search-result-list-item-blueprint/) checks. The **`name`**
-and the **`icon`** are what the list shows.
+- **`value`** is the `type` of the documents in the search index. It is the same string that
+  the predicate of a [result list item](../search-result-list-item-blueprint/) checks.
+- **`name`** and **`icon`** are what the list shows.
 
 ## The app
 
-The module is one of two for the `faq` plugin. The other one is the result item of the
-previous post, the questions would be found without it and look like any other result:
+The `faq` plugin has two modules. One is the result list item from the
+[previous post](../search-result-list-item-blueprint/). Without it, the questions are still
+found, but they look like any other result. The other one is the result type above:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
@@ -42,13 +48,25 @@ previous post, the questions would be found without it and look like any other r
 
 - The extensions attach to the `resultTypes` input of `page:search`. The ID of this one is
   `search-filter-result-type:faq`.
-- The list counts the results of each type, with a query of its own for every type.
-- The type is a part of the query that is sent to the search API, as `types`. It is not
-  one of the filters, see the [SearchFilterBlueprint](../search-filter-blueprint/) for
-  those.
-- The entry for the software catalog is a part of the search page and not an extension.
-- The setup of the app is explained in the post about the
-  [SearchResultListItemBlueprint](../search-result-list-item-blueprint/).
+- The selected type goes to the search API as `types` in the query. It is not one of the
+  filters; for those, see [SearchFilterBlueprint](../search-filter-blueprint/).
+- The list shows a count next to each type. It gets it with a separate query for every type,
+  so each new type adds one request per search.
+- **All** and **Software Catalog** are part of the search page, not extensions. You cannot
+  disable or reorder them; your types come after them.
+- `search.defaultType` in [`app-config.yaml`](../app-config/) sets the type that is selected
+  when the page opens, for example `faq`.
+- The search page hides the list on small screens.
+- How the app is set up, with the search and the catalog in the browser, is explained in the
+  post about [SearchResultListItemBlueprint](../search-result-list-item-blueprint/).
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [The search: one index for the whole portal](../backstage-search/): collators, the index and
+  the search page, for readers new to search in Backstage.
+- [SearchResultListItemBlueprint](../search-result-list-item-blueprint/): how the FAQ results
+  look.
+- [SearchFilterBlueprint](../search-filter-blueprint/): a filter for the owner, next to the
+  result types.
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the whole
+  series.

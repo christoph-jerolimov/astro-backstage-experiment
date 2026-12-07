@@ -1,6 +1,6 @@
 ---
 title: 'ScaffolderTemplateFilterBlueprint: which templates a viewer sees'
-description: A module that hides experimental templates from the list of the scaffolder, until the viewer asks for them.
+description: A filter for the template list of the scaffolder that can be different for every viewer. A module hides experimental templates until the viewer turns them on.
 pubDate: 2026-12-08T10:00:00Z
 tags: [backstage, scaffolder, developers]
 ---
@@ -13,53 +13,74 @@ import appSource from '../../backstage/template-filters/TemplateFiltersApp.tsx?r
 import moduleSource from '../../backstage/template-filters/experimentalFilterModule.tsx?raw';
 import templatesSource from '../../backstage/template-filters/templates.ts?raw';
 
-The scaffolder lists all templates of the catalog. Not every template is for everybody:
-some are for one team, some are not ready. `ScaffolderTemplateFilterBlueprint` from
-`@backstage/plugin-scaffolder-react/alpha` adds a filter that can be different for every
-viewer. This app has three templates, and one of them is experimental:
+The [scaffolder](../software-templates/) lists every template of the
+[catalog](../software-catalog/). Not every template is for everybody: some are for one team,
+some are not ready yet. `ScaffolderTemplateFilterBlueprint` from
+`@backstage/plugin-scaffolder-react/alpha` adds a filter to that list that can be different
+for every viewer, because it comes from a React hook.
+
+This app has three templates, and one of them is experimental:
 
 <AppFrame>
   <TemplateFiltersApp />
 </AppFrame>
 
-Turn on **Experimental templates**: the list now has the **New worker**.
+Turn on **Experimental templates**, and the list shows the **New worker** as well.
 
 ## The filter
 
-The parameter of the blueprint is a hook that returns the filter. A hook can use state,
-context and utility APIs, and the list is rendered again when one of them changes:
+The blueprint has one parameter, `useTemplateFilter`. It is a hook that returns the filter, a
+function from a template entity to a boolean. Because it is a hook, it can use state, context
+and utility APIs, and the list is rendered again when one of them changes:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
+Return a stable function, here with `useCallback`, so that the list only filters again when
+the filter really changes.
+
 In this app the viewer decides with a switch. The switch is a
 [header action](../plugin-header-action-blueprint/) of the scaffolder plugin, and a
-[plugin wrapper](../plugin-wrapper-blueprint/) shares its state with the hook. A real
-filter would rather ask the identity API for the groups of the user, or check a feature
-flag.
+[plugin wrapper](../plugin-wrapper-blueprint/) shares its state with the hook. A real filter
+would rather ask the [identity API](../user-identity/) for the groups of the user, or check a
+[feature flag](../feature-flags/).
 
 ## The templates
 
-The filter gets the entity of a template. This one looks at the tags:
+The filter gets the entity of each template. This one looks at `metadata.tags`:
 
 <Code code={templatesSource} lang="ts" themes={codeThemes} />
 
 ## The app
 
-The app has the scaffolder plugin without a backend, see the post about the
-[FormFieldBlueprint](../form-field-blueprint/). It starts with the list of templates:
+The app has the scaffolder plugin without a backend, as in the post about the
+[FormFieldBlueprint](../form-field-blueprint/). It starts on the list of templates:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
 ## Things to know
 
-- The extension attaches to the `templateFilter` input of `sub-page:scaffolder/templates`.
-  Its ID is `scaffolder-template-filter:scaffolder`. The input takes one filter.
-- The config of `sub-page:scaffolder/templates` has a `templateFilter` as well, a
-  predicate that is the same for everybody. A template has to pass both.
-- The filter hides cards. The number next to **All** still counts all templates, it comes
-  from the catalog.
-- The filter is not a permission. The form of a hidden template can still be opened with
-  its address. Templates that a user must not run need the permission framework.
+- The extension kind is `scaffolder-template-filter`. It attaches to the `templateFilter`
+  input of `sub-page:scaffolder/templates`, so in a module of the scaffolder plugin its ID is
+  `scaffolder-template-filter:scaffolder`.
+- The input is a singleton: it takes one filter. To combine several rules, put them into one
+  hook.
+- The config of [`sub-page:scaffolder/templates`](../scaffolder-templates-page/) has a
+  `templateFilter` too, a predicate that is the same for everybody. A template is shown only
+  when it passes both.
+- The filter hides cards. The number next to **All** still counts all templates, because it
+  comes from the catalog.
+- The filter is not a permission. The form of a hidden template still opens from its address.
+  Templates that a user must not run need the [permission framework](../permissions/).
+
+## Related posts
+
+- [Software Templates](../software-templates/): what templates and the scaffolder are, for
+  readers who are new to them.
+- [sub-page:scaffolder/templates](../scaffolder-templates-page/): groups of templates and the
+  filter of the config.
+- [Conditional extensions](../conditional-extensions/): leave out whole extensions for some
+  viewers.
+- [FormDecoratorBlueprint](../form-decorator-blueprint/): another blueprint of the scaffolder.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

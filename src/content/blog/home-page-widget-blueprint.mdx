@@ -1,6 +1,6 @@
 ---
 title: 'HomePageWidgetBlueprint: widgets for the home page'
-description: A plugin that adds three widgets to the home page, with actions, shared state and settings that users can change.
+description: A plugin that adds three widgets to the Backstage home page, with actions, a shared context, a size for the grid and settings that users can change.
 pubDate: 2026-12-07T10:00:00Z
 tags: [backstage, home, developers]
 ---
@@ -13,20 +13,28 @@ import appSource from '../../backstage/home-widgets/HomeWidgetsApp.tsx?raw';
 import pluginSource from '../../backstage/home-widgets/teamWidgetsPlugin.tsx?raw';
 import configSource from '../../backstage/home/homeConfig.ts?raw';
 
-The home plugin gives a Backstage app a start page. The page itself is almost empty: it is
-a grid of widgets, the widgets come from all plugins of the app, and every user can
-rearrange them. `HomePageWidgetBlueprint` from `@backstage/plugin-home-react/alpha` adds a
-widget. In this app, **Welcome**, **On call** and **Standup** are widgets of a `team`
-plugin:
+`HomePageWidgetBlueprint` from `@backstage/plugin-home-react/alpha` lets any plugin put a
+widget on the home page. This post builds three of them, with actions, a shared context, grid
+sizes and a settings form, and shows the config that places them on a new page. If you want
+the home page from the user's side first, read [the home page](../home-page/).
+
+## The demo
+
+The page of the home plugin is almost empty. It is a grid of widgets, the widgets come from
+all plugins of the app, and every user can arrange them. In this app, **Welcome**,
+**On call** and **Standup** are widgets of a `team` plugin:
 
 <AppFrame>
   <HomeWidgetsApp />
 </AppFrame>
 
-Select **Pick the next host**. Then select **Edit**: the widgets can be moved, resized and
-removed, and the gear on the welcome widget opens its settings. **Add widget** lists all
-widgets of the app, also the **Toolkit** of the home plugin. **Save** keeps the page, also
-after a reload of this post.
+Try it:
+
+- Select **Pick the next host** to change the standup host.
+- Select **Edit**. You can move, resize and remove the widgets, and the gear on the welcome
+  widget opens its settings.
+- **Add widget** lists all widgets of the app, also the **Toolkit** of the home plugin.
+- **Save** keeps your arrangement, also after a reload of this post.
 
 ## The widgets
 
@@ -35,34 +43,40 @@ its components:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-**`Content`** is the only component that a widget needs. The home page renders it in a card
-with the title of the widget.
+The params, one by one:
 
-**`Actions`** is rendered at the bottom of the card, outside of the content. The two
-components can't pass props to each other. A **`ContextProvider`** is rendered around the
-whole card, the standup widget keeps its state there.
-
-**`layout`** has the size of the widget in columns and rows of the grid: the size it has
-when a user adds it, and the smallest and the largest size it can be resized to.
-
-**`settings`** has a JSON schema. A widget with a schema gets a gear in the edit mode, and
-a form that is made from the schema. The values that a user saves are passed to the content
-as props. Until then the content gets the `componentProps`: the default of the schema is
-only the default of the form.
+- **`components`** returns the parts of the card. They are loaded lazily, when the card is
+  first rendered.
+  - **`Content`** is the only part that a widget needs. The home page renders it in a card,
+    with the title of the widget.
+  - **`Actions`** is rendered at the bottom of the card, outside of the content. Content and
+    actions can't pass props to each other.
+  - **`ContextProvider`** is rendered around the whole card. The standup widget keeps its
+    state there, so both its content and its action can read it.
+- **`layout`** is the size of the widget in columns and rows of the grid: the size it gets when
+  a user adds it, and the smallest and largest size it can be resized to.
+- **`settings`** has a JSON schema. A widget with a schema gets a gear in edit mode, and a form
+  that is made from the schema. The values that a user saves are passed to the content as
+  props.
+- **`componentProps`** are the props of the content until a user saves settings. The
+  `default` of the schema is only the default of the form, not a prop.
+- **`name`** is the name of the widget in the config of the home page. Don't confuse it with
+  the `name` of `make()`, which is part of the extension ID.
 
 ## The app
 
-The app has the home plugin itself, the same plugin that a regular Backstage app installs.
-Some of its widgets ask a backend, or show the current time. The apps of this blog turn
-them off, a widget that is turned off is not in the list of widgets either:
+The app installs the home plugin itself, the same plugin that a regular Backstage app installs.
+Some of its widgets call a backend or show the current time. The apps of this blog turn them
+off with [`app.extensions`](../app-extensions-config/). A widget that is turned off is not in
+the list of widgets either:
 
 <Code code={configSource} lang="ts" themes={codeThemes} />
 
-The toolkit shows that a widget can have config of its own, its links are from the config
-of the app.
+The toolkit shows that a widget can also have config of its own. Its links come from the
+config of the app.
 
-A new home page has no widgets. The config of the page lists the widgets that it shows
-until a user saves another arrangement:
+A new home page has no widgets. The `defaultConfig` of `page:home` lists the widgets that it
+shows until a user saves another arrangement:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
@@ -71,20 +85,30 @@ until a user saves another arrangement:
 - The extensions attach to the `widgets` input of `page:home`. Their IDs are
   `home-page-widget:team/on-call`, `home-page-widget:team/standup` and
   `home-page-widget:team/welcome`.
-- The `defaultConfig` refers to a widget by its `name`. Without the parameter, the name is
-  the ID of the extension. The widgets of the home plugin have names like
+- The `defaultConfig` refers to a widget by its `name`. Without the `name` param, the name is
+  the ID of the extension. That's why the welcome widget is `TeamWelcome` in the config and
+  the other two use their IDs. The widgets of the home plugin have names like
   `HomePageToolkit`.
-- The columns of the config are the columns of the grid. A grid that is at least 1280
-  pixels wide has 12 columns. The app in this post is narrow and has 6 columns, its config
-  is written for them.
-- The page stores the arrangement of a user with the storage API of the app, by default in
-  the local storage of the browser. A stored arrangement wins over the `defaultConfig`,
-  **Restore defaults** in the edit mode brings the config back.
-- A widget can also have a **`Settings`** component in place of a schema. The card then has
-  a gear that opens the component in a dialog, and the widget stores its settings itself.
-- Other plugins bring widgets too, the search plugin has one with a search bar.
-- The grid and its edit mode are only the default. Another layout can show the same
-  widgets in its own way, see the [HomePageLayoutBlueprint](../home-page-layout-blueprint/).
+- The columns of the config are the columns of the grid. A grid that is at least 1280 pixels
+  wide has 12 columns. The app in this post is narrow and has 6 columns, and its config is
+  written for them.
+- The page stores each user's arrangement with the storage API of the app, by default in the
+  local storage of the browser. A stored arrangement wins over the `defaultConfig`.
+  **Restore defaults** in edit mode brings the config back.
+- A widget can have a **`Settings`** component in place of a schema. The card then has a
+  gear that opens the component in a dialog, and the widget stores its settings itself.
+- Other plugins bring widgets too. The search plugin has one with a search bar.
+- The grid and its edit mode are only the default. Another layout can show the same widgets
+  in its own way, see [HomePageLayoutBlueprint](../home-page-layout-blueprint/).
+
+## Related posts
+
+- [The home page](../home-page/): what the home page does for users, and its default layout.
+- [HomePageLayoutBlueprint](../home-page-layout-blueprint/): a fixed layout in place of the
+  grid.
+- [Your own extension blueprint](../custom-extension-blueprint/): a dashboard with its own
+  widget blueprint, built from scratch.
+- [app.extensions](../app-extensions-config/): turn extensions off and configure them.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

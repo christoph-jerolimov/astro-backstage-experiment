@@ -1,5 +1,5 @@
 ---
-title: 'ApiBlueprint: utility APIs and how to replace them'
+title: 'ApiBlueprint: utility APIs, their dependencies and how to replace them'
 description: A utility API that depends on another one, and a module that replaces one of them without a change to the plugin.
 pubDate: 2026-12-05T17:00:00Z
 tags: [backstage, frontend-system, developers]
@@ -13,57 +13,78 @@ import ImperialTripsApp from '../../backstage/apis/ImperialTripsApp.astro';
 import apiSource from '../../backstage/apis/tripsApi.ts?raw';
 import pluginSource from '../../backstage/apis/tripsPlugin.tsx?raw';
 
-Utility APIs are the services of a Backstage app: objects that are created once per app and
-shared by all components. A plugin provides one with `ApiBlueprint` from
-`@backstage/frontend-plugin-api`.
+Utility APIs are the services of a Backstage app: objects that the app creates once and shares
+with all components. A plugin provides one with `ApiBlueprint` from
+`@backstage/frontend-plugin-api`. This post shows an API that depends on another one, and a
+module that replaces an API of a plugin without a change to the plugin's code.
 
-This app has a plugin with two utility APIs. The trips API knows the trips, the distance API
-formats a distance:
+The app below has a plugin with two utility APIs. The trips API knows the trips, and the
+distance API formats a distance:
 
 <AppFrame>
   <MetricTripsApp />
 </AppFrame>
 
-## Refs, factories and dependencies
+## Refs, implementations and factories
 
-A utility API has three parts. The **API ref** is its key: an ID and a TypeScript type, but no
-code. The **implementation** is any object of that type. The **factory** connects the two, it
-is the parameter of the blueprint.
+A utility API has three parts:
+
+- The **API ref** is its key: an ID and a TypeScript type, but no code. It is created with
+  `createApiRef<T>().with({ id, pluginId })`.
+- The **implementation** is any object of that type.
+- The **factory** connects the two. It is the parameter of the blueprint: `api`, `deps` and
+  `factory`.
 
 <Code code={apiSource} lang="ts" themes={codeThemes} />
 
-The factory of the trips API declares the distance API in its `deps`. The app creates the
-APIs in the right order and passes the implementations to the factory. Components ask for an
-API with `useApi`:
+## Dependencies and `useApi`
+
+The factory of the trips API declares the distance API in its `deps`. The app creates the APIs
+in the right order and passes the implementations to the factory. Components ask for an API
+with `useApi(ref)`:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-## Replacing an API
+The distance API has the name `distance`, so its extension ID is `api:trips/distance`.
+
+## Replacing an API with a module
 
 The page doesn't know the implementation of the trips API, and the trips API doesn't know the
-implementation of the distance API. This app has the same plugin, and the module from the end
-of the file:
+implementation of the distance API. The next app has the same plugin, plus
+`imperialTripsModule` from the end of the file:
 
 <AppFrame>
   <ImperialTripsApp />
 </AppFrame>
 
-The extension of the module is of the same kind, for the same plugin and has the same name.
-It has the same ID as the distance API of the plugin, `api:trips/distance`, and replaces it.
-The trips API of the plugin now gets the implementation of the module.
+The module's extension has the same kind (`api`), the same plugin ID (`trips`) and the same
+name (`distance`). So it has the same ID, `api:trips/distance`, and replaces the extension of
+the plugin. The trips API of the plugin now gets the imperial implementation, and the page shows
+miles.
 
 This is how an app adapts a plugin: with another backend, another storage, or a fake for a
-test. It is also how the apps in this blog are embedded in a post, they replace the app
-history API of the framework with one that keeps the location in memory.
+test. It is also how the apps in this blog are embedded in a post: a module replaces the
+framework's app history API (`coreApis.appHistory`) with one that keeps the location in memory,
+so an embedded app doesn't change the URL of the page.
 
 ## Things to know
 
 - The `pluginId` of an API ref names the owner of the API. When two plugins provide the same
   API, the app keeps the one of the owner and reports a conflict. To replace an API, use a
   module for the plugin that owns it.
-- An API is created when it is used for the first time.
-- `params` is a function for this blueprint. The `defineParams` callback is what infers the
-  types of the dependencies.
+- An API is created when it is used for the first time, not when the app starts.
+- `params` is a function for this blueprint, not an object. The `defineParams` callback is what
+  infers the types of the dependencies in `deps` for the `factory`.
+
+## Related posts
+
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): replacing an API next
+  to the other ways to adapt a plugin.
+- [app: the extension around everything](../app-extension/): the extension that collects the
+  utility APIs of all plugins.
+- [Your first plugin](../your-first-plugin/): an API that calls a backend, in a full plugin.
+- [Testing a plugin](../testing-a-plugin/): tests that use a fake implementation of an API.
+- [User identity in a plugin](../user-identity/): the identity and fetch APIs of the framework.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

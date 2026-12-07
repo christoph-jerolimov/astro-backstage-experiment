@@ -1,6 +1,6 @@
 ---
 title: 'scaffolderTemplateOutputsBlueprint: what a finished task shows'
-description: A module that replaces the output of the tasks of one template with a component of its own.
+description: A module that replaces the output on the task page of one template with its own component, which shows the next steps for a new service.
 pubDate: 2026-12-08T09:30:00Z
 tags: [backstage, scaffolder, developers]
 ---
@@ -13,37 +13,44 @@ import appSource from '../../backstage/template-outputs/TemplateOutputsApp.tsx?r
 import moduleSource from '../../backstage/template-outputs/serviceOutputsModule.tsx?raw';
 import templatesSource from '../../backstage/template-outputs/templates.ts?raw';
 
-When a task of the scaffolder is done, its page shows the output of the template: a button
-for every link, and the texts. That is all the scaffolder knows about an output.
-`scaffolderTemplateOutputsBlueprint` from `@backstage/plugin-scaffolder-react/alpha` adds
-a component that renders the output of some templates in its own way:
+When a scaffolder task is done, its page shows the output of the template: a button for
+every link, and the texts. `scaffolderTemplateOutputsBlueprint` from
+`@backstage/plugin-scaffolder-react/alpha` replaces that part of the page with a component
+of your own, for the templates that you name. The component can show any value of the
+output, for example the next steps for a new service.
+
+New to templates and the scaffolder? Read
+[Software Templates: a new service from a form](../software-templates/) first.
+
+## The demo
 
 <AppFrame>
   <TemplateOutputsApp />
 </AppFrame>
 
-Select **Review** and **Create**: the task of the **New service** ends with a card that
-lists what to do next. Then select **Templates** and run the **New website**. Its output
-has the same values, and the scaffolder shows two buttons.
+Select **Review** and **Create**. The task of the **New service** template ends with a card
+that lists what to do next. Then select **Templates** and run **New website**. Its output
+has the same values, but it has no component of its own, so the scaffolder shows its two
+default buttons.
 
 ## The component
 
-The component gets the output of the task. The extension lists the templates that the
-component is for:
+The component gets the output of the task as a prop. The `templateRefs` param lists the
+templates that the component is for:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
 ## The templates
 
-The output of a template is an object. The scaffolder looks for `links` and `text` in it,
-a component of your own can read every value:
+The output of a template is an object. The default display only reads `links` and `text`.
+Your own component can read every value, like `nextSteps` here:
 
 <Code code={templatesSource} lang="ts" themes={codeThemes} />
 
 ## The app
 
-The app has the scaffolder plugin without a backend, see the post about the
-[FormFieldBlueprint](../form-field-blueprint/):
+The app has the scaffolder plugin without a backend. The post about the
+[FormFieldBlueprint](../form-field-blueprint/) explains how that works:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
@@ -51,14 +58,25 @@ The app has the scaffolder plugin without a backend, see the post about the
 
 - The extension attaches to the `templateOutputsComponents` input of
   `sub-page:scaffolder/tasks`. Its ID is `scaffolder-template-outputs:scaffolder`.
-- The name of the blueprint starts with a small letter. That is how the package exports it.
-- The `templateRefs` are compared with the complete reference of the template of a task,
-  as in `template:default/new-service`. Shorter forms don't match.
-- When two extensions list the same template, the first one is used.
-- The component replaces the output of the scaffolder. `DefaultTemplateOutputs` from the
-  same package renders the buttons and texts, a component can use it for the part that it
-  doesn't want to change.
-- The component is rendered while the task runs as well, without an output.
+- The blueprint name starts with a lowercase letter, unlike the other blueprints. That is
+  how the package exports it.
+- The `templateRefs` are compared with the full entity ref of the task's template, as in
+  `template:default/new-service`. Shorter forms such as `new-service` don't match.
+- When two extensions list the same template, the first one wins.
+- The component replaces the whole default output. To keep the buttons and texts for part
+  of it, render `DefaultTemplateOutputs` from the same package inside your component.
+- The component is also rendered while the task runs, with no output yet. Return `null` or
+  a placeholder until `output` is set.
+
+## Related posts
+
+- [FormFieldBlueprint](../form-field-blueprint/): custom fields for the form of a template.
+- [FormDecoratorBlueprint](../form-decorator-blueprint/): add values and secrets before a
+  task runs.
+- [ScaffolderTemplateFilterBlueprint](../scaffolder-template-filter-blueprint/): which
+  templates a viewer sees.
+- [sub-page:scaffolder/templates](../scaffolder-templates-page/): groups of templates in
+  the config.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

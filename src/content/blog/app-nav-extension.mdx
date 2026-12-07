@@ -1,6 +1,6 @@
 ---
-title: 'app/nav: from the pages of the app to a navigation'
-description: The fourth extension of the app skeleton makes a navigation item for every page. An override adds links that are not pages.
+title: 'app/nav: navigation items from the pages of the app'
+description: The fourth extension of the app skeleton makes a navigation item for every page. An override of app/nav adds links to other sites that are not pages.
 pubDate: 2026-12-11T08:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,15 +12,20 @@ import AppNavApp from '../../backstage/app-nav/AppNavApp.astro';
 import appSource from '../../backstage/app-nav/AppNavApp.tsx?raw';
 import moduleSource from '../../backstage/app-nav/navWithLinksModule.tsx?raw';
 
-`app/nav` is the fourth extension of [the app skeleton](../app-skeleton/). It looks at the
-pages of the app and makes a navigation item for each page that has a route ref and an icon:
-with the title, the icon and the link of the page. Then it gives these items to a component
-that renders them.
+`app/nav` is the fourth extension of [the app skeleton](../app-skeleton/). It turns the pages
+of the app into navigation items, and hands them to a component that renders them. This post
+shows where the items come from, which inputs `app/nav` has, and how an override adds links
+that are not pages.
 
-That component is what apps change, with the
-[NavContentBlueprint](../nav-content-blueprint/). The extension itself is rarely touched.
-One reason to do it: something in the navigation is not a page. This app has two links to
-other sites next to its pages:
+## What app/nav does
+
+For each page that has a route ref and an icon, `app/nav` makes an item with the title, the
+icon and the link of the page. Then it passes the items to the navigation component.
+
+To change how the navigation looks, apps replace that component with the
+[NavContentBlueprint](../nav-content-blueprint/), not the extension. A reason to override
+`app/nav` itself is something in the navigation that is not a page. This app has two links
+to other sites next to its pages:
 
 <AppFrame>
   <AppNavApp />
@@ -34,8 +39,11 @@ site.
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
 The override does not replace the navigation. It calls the original factory, takes its
-element and renders it next to the links. The navigation component of the app is still in
-use, in this blog the row of links that all its apps have.
+element and renders the two links next to it. So the navigation component of the app is
+still in use: in this blog, the row of links that all its apps have.
+
+The module has the plugin ID `app`, because `app/nav` belongs to the `app` plugin. An
+override in a module of another plugin would not replace it.
 
 ## The app
 
@@ -46,13 +54,23 @@ use, in this blog the row of links that all its apps have.
 - The ID is `app/nav`. It attaches to the `nav` input of
   [app/layout](../app-layout-extension/).
 - The items come from the extensions that are attached to the `routes` input of
-  [app/routes](../app-routes-extension/). A page that the config turned off has no item.
-- A page without a title of its own gets the title of its plugin, a page without an icon
-  gets the icon of its plugin. A page without any icon has no item.
-- The input `content` takes one extension of the `app` plugin, the component of a
+  [app/routes](../app-routes-extension/). A page that is disabled in the
+  [config](../app-extensions-config/) has no item.
+- A page without a title of its own gets the title of its plugin. A page without an icon
+  gets the icon of its plugin. A page with no icon at all has no item.
+- The input `content` takes one extension of the `app` plugin: the component of a
   `NavContentBlueprint`. Without one, `app/nav` renders the sidebar of Backstage.
 - The input `items` is for the navigation items of older versions of the frontend system.
-  New plugins don't need it: a page brings its title and its icon.
+  New plugins don't need it: a page brings its own title and icon.
+
+## Related posts
+
+- [NavContentBlueprint](../nav-content-blueprint/): your own navigation component, the usual
+  way to change the navigation.
+- [PageBlueprint](../page-blueprint/): pages with route refs, titles and icons, the source of
+  the items.
+- [app/layout](../app-layout-extension/): where the navigation is placed.
+- [The app visualizer](../app-visualizer/): the inputs of `app/nav` in your own app.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

@@ -14,20 +14,25 @@ export const tags = {
     'The framework itself: extensions, blueprints and routes that belong to no plugin.',
   app: 'The app plugin: the extensions that every app has, like the navigation, the themes and the sign-in page.',
   'app-visualizer': 'The app visualizer plugin, which shows the extensions of a running app.',
+  'api-docs': 'The API docs plugin: the APIs of the catalog and their definitions.',
   catalog: 'The catalog plugin: its list, the pages of entities, their cards and tabs.',
   home: 'The home plugin: the home page and its widgets.',
+  kubernetes: 'The Kubernetes plugin: the pods and deployments of a service.',
   notifications:
     'The notifications plugin and the signals plugin: messages for users, pushed to the app.',
   permission: 'The permission plugin: what a viewer may see and do.',
   scaffolder: 'The scaffolder plugin: templates, their forms and tasks.',
   search: 'The search plugin: filters, result types and results.',
   techdocs: 'The TechDocs plugin: the documentation of entities.',
+  'user-settings':
+    'The user settings plugin: the profile, theme, language, feature flags and accounts of a user.',
   ui: 'Backstage UI, the component library of Backstage. It is a package and not a plugin.',
 
   // Who a post is for.
   users:
-    'For people who set up and configure an app: these posts need the config of an app, and no code for a plugin.',
-  developers: 'For people who write plugins and modules: these posts have code for extensions.',
+    'For people who have not used Backstage yet: what it does, how it works, and what a portal looks like. No code needed.',
+  developers:
+    'For people who already build with Backstage: adopters who configure an app or write their own plugins and modules, and maintainers.',
 } as const;
 
 export type Tag = keyof typeof tags;

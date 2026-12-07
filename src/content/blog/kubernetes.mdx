@@ -1,8 +1,8 @@
 ---
 title: 'Kubernetes: the pods of your service, in the portal'
-description: The Kubernetes plugin adds a tab to a service with its pods on every cluster. It shows what runs, what crashes and why, without a command line.
+description: The Kubernetes plugin of Backstage adds a tab to a service with its pods on every cluster. It shows what runs, what crashes and why, without a command line.
 pubDate: 2026-12-17T03:30:00Z
-tags: [backstage, getting-started, users]
+tags: [backstage, getting-started, kubernetes, users]
 ---
 
 import { Code } from 'astro:components';
@@ -12,17 +12,28 @@ import KubernetesIntroApp from '../../backstage/kubernetes-intro/KubernetesIntro
 import shopApiYaml from '../../backstage/kubernetes-intro/catalog/shop-api.yaml?raw';
 import deploymentYaml from '../../backstage/kubernetes-intro/catalog/deployment.yaml?raw';
 
-Is the new version of my service live? On which cluster? Why does it not start? The answers
-are in Kubernetes, and the usual way to them is a command line, with access to every
-cluster and the names of the namespaces in your head.
+Is the new version of my service live? On which cluster? Why does it not start? This post
+shows how the **Kubernetes plugin** of Backstage answers them on the page of the service in
+the portal, without a command line. You can try it in a small portal below.
 
-The **Kubernetes plugin** puts the answers on the page of the service. It adds a tab
-**Kubernetes** with the pods of this service on all clusters of the company. It is made
-for the developers of a service, not for the people who run the clusters: it shows one
-service, not a whole cluster.
+## What the plugin does
 
-This portal has a service with pods on two clusters. The clusters are not real, their data
-is made in your browser. The buttons above the portal choose what happens on them:
+Without the plugin, the answers are in Kubernetes, and the usual way to them is `kubectl`,
+with access to every cluster and the names of the namespaces in your head.
+
+Backstage is made of [plugins](../how-backstage-works/), and each one adds a feature to the
+portal. The Kubernetes plugin adds a tab **Kubernetes** to a service in the
+[Software Catalog](../software-catalog/), the list of all the software of the company. The
+tab shows the pods of this service on all clusters of the company.
+
+The plugin is made for the developers of a service, not for the people who run the clusters:
+it shows one service, not a whole cluster.
+
+## Try it
+
+This portal has a service, the **Shop API**, with pods on two clusters. The clusters are not
+real: their data is made in your browser. The buttons above the portal choose what happens
+on them. The portal starts with **All pods run**.
 
 <AppFrame>
   <KubernetesIntroApp />
@@ -40,16 +51,22 @@ Things to try:
   crash.
 - Choose **A cluster does not answer**. The portal shows a warning, and still shows the
   cluster that answers.
-- Open the catalog and then the **Shop frontend**. It has no tab Kubernetes.
+- Open the catalog and then the **Shop frontend**. It has no tab Kubernetes. The next
+  section explains why.
 
 ## How the portal finds the pods
 
 A cluster has thousands of objects. The portal needs to know which of them belong to the
-Shop API. The link has two ends. The entity in the catalog has an annotation:
+Shop API. The link has two ends.
+
+The first end is in the catalog. Every service there is an **entity**, described by a small
+YAML file. The entity of the Shop API has an **annotation**, a key and a value in its
+metadata that a plugin reads:
 
 <Code code={shopApiYaml} lang="yaml" themes={codeThemes} />
 
-And the objects in Kubernetes have a label with the same name and the same value:
+The other end is in Kubernetes. The objects there have a label with the same name and the
+same value:
 
 <Code code={deploymentYaml} lang="yaml" themes={codeThemes} />
 
@@ -58,12 +75,12 @@ every object that the tab should show: on the deployment, on the pods that it cr
 (this is the second label in the file), on the service and so on.
 
 A service that already has good labels can keep them. The annotation
-`backstage.io/kubernetes-label-selector` takes a selector of Kubernetes, like
+`backstage.io/kubernetes-label-selector` takes a Kubernetes label selector, like
 `app=shop-api,tier=backend`, and no object needs a new label.
 
-An entity without one of the two annotations has no tab. That is why the website of this
-portal has none. See the post about [the Software Catalog](../software-catalog/) for the
-file of an entity.
+An entity with neither of the two annotations has no tab. That is why the Shop frontend of
+this portal has none. See the post about [the Software Catalog](../software-catalog/) for
+the whole file of an entity.
 
 ## What the tab shows
 
@@ -95,7 +112,7 @@ a pod fails, and lists them in **Error Reporting** before you open a cluster:
 | `CrashLoopBackOff`   | The container starts and ends, again and again           |
 | `ImagePullBackOff`   | The image does not exist, or the cluster may not read it |
 | `OOMKilled`          | The container wanted more memory than its limit          |
-| A failed readiness   | The container runs, and does not answer its health check |
+| A failed readiness   | The container runs, but does not answer its health check |
 | Many restarts        | The container ended and was started again                |
 | Autoscaler at max    | The service has as many pods as the autoscaler allows    |
 
@@ -109,23 +126,31 @@ for a release that works on a laptop and crashes on a cluster.
 - **The portal reads, it does not change.** You can't change a deployment or scale it
   here. An administrator can switch on a button that deletes a pod (Kubernetes starts a
   new one), and a terminal for a container. Both are off by default.
-- **Somebody has to connect the clusters.** The administrators of the portal tell the
-  Kubernetes backend which clusters exist and how to reach them. A cluster that the
-  backend does not know does not exist for the portal.
+- **Somebody has to connect the clusters.** The administrators of the portal list the
+  clusters, and how to reach them, in the config of the Kubernetes backend, in the
+  [app-config.yaml](../app-config/). A cluster that the backend does not know does not
+  exist for the portal.
 - **Whose access is it?** That depends on the setup. Often the backend has one account for
   a cluster, and everybody sees the same. A company can also use your own login for the
   cluster. Then you see in the portal what you may see with the command line.
-- **The portal can limit who sees the tab.** With [permissions](../permissions-for-users/), the
-  tab shows a message **Permission required** to the people who may not read clusters.
+- **The portal can limit who sees the tab.** With [permissions](../permissions-for-users/),
+  the tab shows a message **Permission required** to the people who may not read clusters.
 - **A cluster with a problem does not hide the others.** Open the warning to see which
   cluster did not answer, and what the error was.
 - **CPU and memory need a metrics server.** Without one in the cluster, the columns show
   **unknown**. A pod that just started has no numbers yet.
-- **It is not the monitoring.** The tab shows the state of now. For a graph of the last
-  week or an alert at night, you still need the tools for that.
+- **It is not monitoring.** The tab shows the state right now. For a graph of the last
+  week or an alert at night, you still need your monitoring tools.
 
-## The series
+## Where to go next
 
 This post belongs to the series for people who are new to Backstage. It starts with
-[What is Backstage?](../what-is-backstage/). The next post is about the
-[user settings](../user-settings/): the theme, the language and the accounts of a person.
+[What is Backstage?](../what-is-backstage/).
+
+- [User settings](../user-settings/): the next post, about the theme, the language and the
+  accounts of a person.
+- [API docs](../api-docs/): another plugin that adds to the pages of the catalog.
+- [TechDocs](../techdocs/): the documentation of a service, on the page of the service.
+- Want to build a tab like this one? The post about
+  [EntityContentBlueprint](../entity-content-blueprint/) shows how a plugin adds tabs to
+  the page of an entity.

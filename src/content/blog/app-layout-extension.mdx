@@ -1,6 +1,6 @@
 ---
 title: 'app/layout: where the navigation and the content go'
-description: The third extension of the app skeleton arranges two elements. An override moves the navigation to the bottom of the app.
+description: The app/layout extension places the navigation and the page content. An override in a module moves the navigation from the sidebar to a bar at the bottom of the app.
 pubDate: 2026-12-11T09:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -13,10 +13,12 @@ import appSource from '../../backstage/app-layout/AppLayoutApp.tsx?raw';
 import moduleSource from '../../backstage/app-layout/bottomNavLayoutModule.tsx?raw';
 import embeddedSource from '../../backstage/embedded/embeddedAppModule.tsx?raw';
 
-`app/layout` is the third extension of [the app skeleton](../app-skeleton/), and the one
-that apps replace most often. It gets two elements, the navigation and the content, and
-decides where they go. By default that is a sidebar on the left and the content next to it.
-In this app the navigation is a bar at the bottom:
+`app/layout` decides where the navigation and the page content of an app go. It is the third
+extension of [the app skeleton](../app-skeleton/), and the one that apps replace most often.
+This post shows how to override it, and what a layout that is written from scratch needs.
+
+By default the layout is a sidebar on the left with the content next to it. In this app the
+navigation is a bar at the bottom:
 
 <AppFrame>
   <AppLayoutApp />
@@ -26,21 +28,31 @@ Select **About**: the page changes, the bar stays where it is.
 
 ## The override
 
+The module overrides `app/layout` of `@backstage/plugin-app`. It keeps the ID, the attachment
+point and the two inputs, and only replaces the factory:
+
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The layout does not know what the navigation is, or which page the content shows. It gets an
-element from each of its two inputs and renders them.
+The layout does not know what the navigation is, or which page the content shows. It gets one
+element from each of its two inputs, `nav` and `content`, and places them.
 
 ## The app
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
+The order of the features matters. Every app of this blog already has a module that replaces
+`app/layout` (see the next section). When two modules have an extension with the same ID, the
+app uses the one of the later module.
+
 ## The layout of this blog
 
-The default layout renders a sidebar with a fixed position that is as tall as the window.
-That does not fit into a post. So every app of this blog already has a module that replaces
-`app/layout`. It does not use `override`: it creates the extension again, with the same
-name and the same inputs, because it shares nothing with the original.
+The default layout renders a sidebar with a fixed position that is as tall as the window. That
+does not fit into a post. So every app of this blog has a module that replaces `app/layout`.
+
+It does not use `override`. It creates the extension again with `createExtension`, with the
+name `layout`, the same attachment point and the same inputs, because it shares nothing with
+the original. In the same module, a [NavContentBlueprint](../nav-content-blueprint/) replaces
+the sidebar with a row of links.
 
 <Code code={embeddedSource} lang="tsx" themes={codeThemes} />
 
@@ -49,13 +61,26 @@ name and the same inputs, because it shares nothing with the original.
 - The ID is `app/layout`. It attaches to the `children` input of
   [app/root](../app-root-extension/).
 - The input `nav` takes one extension, [app/nav](../app-nav-extension/). The input `content`
-  takes one extension, [app/routes](../app-routes-extension/).
-- A layout that is written again needs inputs with these two names. `app/nav` and
-  `app/routes` attach to `app/layout` by its ID, whichever extension has it.
-- The layout is inside of the router and of the wrappers of `app/root`. It can use the
-  utility APIs, as the title of the app in this post shows.
-- To change what the navigation looks like, and to keep the layout, use the
-  [NavContentBlueprint](../nav-content-blueprint/).
+  takes one extension, [app/routes](../app-routes-extension/). Both are singletons.
+- A layout that is written again needs inputs with these two names. `app/nav` and `app/routes`
+  attach to `app/layout` by its ID, whichever extension has it.
+- The layout renders inside the router and inside the wrappers of `app/root`. So it can use
+  utility APIs and routing hooks. The layout in this post reads the title of the app from the
+  config API.
+- To change what the navigation looks like and keep the layout, use the
+  [NavContentBlueprint](../nav-content-blueprint/) instead.
+
+## Related posts
+
+- [The app skeleton](../app-skeleton/): the five extensions and how they attach to each other.
+- [app/root](../app-root-extension/): the router, the sign-in page and what is around the
+  layout.
+- [app/nav](../app-nav-extension/) and [app/routes](../app-routes-extension/): what goes into
+  the two inputs.
+- [NavContentBlueprint](../nav-content-blueprint/): your own navigation inside the default
+  layout.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): overrides and the
+  other options.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

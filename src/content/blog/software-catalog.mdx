@@ -1,6 +1,6 @@
 ---
 title: 'The Software Catalog: entities, YAML files and relations'
-description: The catalog of Backstage knows the software of a company, and who owns it. It reads small YAML files that teams keep next to their code. Write one in this post.
+description: The Software Catalog of Backstage lists the software of a company, who owns it and how it fits together. It reads small YAML files that teams keep next to their code. Write one in this post and see it in a live catalog.
 pubDate: 2026-12-17T09:00:00Z
 tags: [backstage, getting-started, catalog, users]
 ---
@@ -14,29 +14,36 @@ import shopFrontend from '../../backstage/portal/catalog/shop-frontend.yaml?raw'
 import shopApi from '../../backstage/portal/catalog/shop-api.yaml?raw';
 import org from '../../backstage/portal/catalog/org.yaml?raw';
 
-The catalog is the center of a Backstage portal. It knows which software a company has, who
-owns each piece, and how the pieces depend on each other. Most other plugins build on it:
-the search finds its entities, the templates add to it, and a plugin for pipelines shows
-its data on the page of an entity.
+The Software Catalog answers three questions that every growing company has: which software do
+we run, who owns each piece, and what depends on what. In this post you click through a real
+catalog, read the small YAML file behind each entry, and write a file of your own.
 
-This is the catalog of a small shop:
+The catalog is the center of a [Backstage](../what-is-backstage/) portal. Most other
+[plugins](../how-backstage-works/) (the parts that a portal is built from) use its data: the
+[search](../backstage-search/) finds its entries, [templates](../software-templates/) add new
+ones, and a plugin for pipelines shows its builds on the page of a service.
+
+## A catalog to try
+
+This is the catalog of a small shop. Every entry in it is an **entity**: one thing that the
+catalog knows about, like a service, an API or a team.
 
 <AppFrame>
   <SoftwareCatalogApp />
 </AppFrame>
 
-- The list starts with the three **components**. The filter **Kind** changes it to the
-  APIs, systems, resources, groups or users.
-- Open **Shop API**. The page has what the catalog knows about it, and a picture of its
-  **relations**: its owner, its system, what it depends on, the API that it provides.
-- Every name is a link. **Team Backend** leads to the page of the team, with its members
-  and with what it owns.
-- The star next to a name puts an entity on your own list. The list has a filter for it.
+- The list starts with the three **components**, the pieces of software of the shop. The
+  filter **Kind** switches to the APIs, systems, resources, groups or users.
+- Open **Shop API**. Its page shows what the catalog knows about it, and a picture of its
+  **relations**: its owner, its system, what it depends on, and the API that it provides.
+- Every name is a link. **Team Backend** leads to the page of the team, with its members and
+  everything it owns.
+- The star next to a name adds an entity to your favorites. The filter **Starred** shows them.
 
 ## An entity is a YAML file
 
-Nobody enters this data in a form. The team of the website has this file in its
-repository, with the name `catalog-info.yaml`:
+Nobody types this data into a form. The team of the website keeps this file in its own
+repository, under the name `catalog-info.yaml`:
 
 <Code code={shopFrontend} lang="yaml" themes={codeThemes} />
 
@@ -45,32 +52,38 @@ repository, with the name `catalog-info.yaml`:
   `title` and a `description` for people, `tags` and `links`.
 - `spec` depends on the kind. A component has a `type`, a `lifecycle` and an `owner`.
 
-## The kinds
+The file lives next to the code, so the team that changes the code also keeps its entry up to
+date.
 
-| Kind        | What it is                                                         |
-| :---------- | :----------------------------------------------------------------- |
-| `Component` | A piece of software: a service, a website, a library               |
-| `API`       | An interface of a component, with its definition                   |
-| `Resource`  | What a component needs to run: a database, a queue, a bucket       |
-| `System`    | Components, APIs and resources that belong together                |
-| `Domain`    | Systems that belong to one area of the business                    |
-| `Group`     | A team, or another unit of the company                             |
-| `User`      | A person                                                           |
-| `Location`  | A pointer to other files                                           |
-| `Template`  | A template of the scaffolder, the plugin that creates new software |
+## The kinds of entities
+
+| Kind        | What it is                                                                     |
+| :---------- | :----------------------------------------------------------------------------- |
+| `Component` | A piece of software: a service, a website, a library                           |
+| `API`       | An interface of a component, with its definition                               |
+| `Resource`  | What a component needs to run: a database, a queue, a bucket                   |
+| `System`    | Components, APIs and resources that belong together                            |
+| `Domain`    | Systems that belong to one area of the business                                |
+| `Group`     | A team, or another unit of the company                                         |
+| `User`      | A person                                                                       |
+| `Location`  | A pointer to more files with entities                                          |
+| `Template`  | A form that creates new software, run by the scaffolder (the templates plugin) |
+
+APIs have [their own post](../api-docs/), and so do [templates](../software-templates/).
 
 ## More than one entity in a file
 
-A file can have many entities, with a line of three dashes between them. The service and
-its API are in one file:
+A file can hold many entities, with a line of three dashes (`---`) between them. The shop's
+service and its API are in one file:
 
 <Code code={shopApi} lang="yaml" themes={codeThemes} />
 
 ## Relations
 
-A file names other entities in its `spec`, and the catalog makes relations out of the
-names. A relation always has two ends: the catalog adds the other end to the other entity.
-That is why the page of Team Backend knows what the team owns. No file of the team says so.
+A file names other entities in its `spec`, and the catalog turns these names into relations.
+A relation always has two ends: the catalog adds the reverse relation to the other entity.
+That is why the page of Team Backend knows what the team owns, although no file of the team
+says so.
 
 | Field of `spec` | Relation of the entity | Relation of the other entity |
 | :-------------- | :--------------------- | :--------------------------- |
@@ -82,9 +95,9 @@ That is why the page of Team Backend knows what the team owns. No file of the te
 | `memberOf`      | `memberOf`             | `hasMember`                  |
 | `parent`        | `childOf`              | `parentOf`                   |
 
-The full name of an entity is `kind:namespace/name`, like `component:default/shop-api`.
-Most fields know the kind that they expect, so `owner: team-web` is enough. `dependsOn`
-can name components and resources, its entries need the kind: `resource:orders-db`.
+The full name of an entity is `kind:namespace/name`, like `component:default/shop-api`. Most
+fields know which kind they expect, so `owner: team-web` is enough. `dependsOn` can name
+components and resources, so its entries need the kind: `resource:orders-db`.
 
 ## Teams and people
 
@@ -92,36 +105,39 @@ Groups and users are entities too:
 
 <Code code={org} lang="yaml" themes={codeThemes} />
 
-Few companies write these files. A module for the catalog reads the teams and people from
-where they already are: a GitHub organization, Microsoft Entra ID, LDAP.
+Few companies write these files by hand. A catalog **module** (an add-on for a plugin) reads
+the teams and people from where they already are: a GitHub organization, Microsoft Entra ID or
+LDAP. The users in the catalog are also how the portal knows
+[who you are when you sign in](../sign-in-and-identity/).
 
 ## Write a file
 
-The catalog below has the entities of the shop, and the entities of the file in the
-editor. **Read the file** does what the catalog does with a file: it reads the YAML,
-checks every entity, and adds the relations.
+The catalog below has the entities of the shop, plus the entities of the file in the editor.
+**Read the file** does what the catalog does with a file: it reads the YAML, checks every
+entity, and adds the relations.
 
 <AppFrame>
   <CatalogEditorApp />
 </AppFrame>
 
-- **A component** is a new service of Team Web. The picture shows its relations to
+- **A component** is a new service of Team Web. The picture shows its relations to the
   entities of the other files.
 - **An API** has its definition in the file, as text in the format of its type.
-- **A team and a person** are two entities in one file. The new team is a child of Team
-  Web, and the page of Team Web knows it.
-- **An owner that is missing**: the catalog takes the file. The page of the entity warns
+- **A team and a person** are two entities in one file. The new team is a child of Team Web,
+  and the page of Team Web shows it.
+- **An owner that is missing**: the catalog accepts the file. The page of the entity warns
   that it can't find the group.
-- **A component without a type**: the catalog does not take the file, and says why. The
-  entity from before stays.
-- Change the file yourself. Make `team-backend` the owner, or add a tag, and read the
-  file again.
+- **A component without a type**: the catalog rejects the file and says why. The entity from
+  before stays.
+- Change the file yourself. Make `team-backend` the owner, or add a tag, and read the file
+  again.
 
 ## How a file gets into the catalog
 
 The catalog has to know where the files are. There are four ways:
 
-- The config names a file. This is how a new portal has its first entities:
+- The config names a file. This is how a new portal gets its first entities. The config is
+  the [`app-config.yaml`](../app-config/), the settings file of the portal:
 
   ```yaml
   catalog:
@@ -130,8 +146,9 @@ The catalog has to know where the files are. There are four ways:
         target: https://github.com/example/shop-frontend/blob/main/catalog-info.yaml
   ```
 
-- A user registers a file by its address, on a page of the portal.
-- A module finds the files. This one looks into every repository of a GitHub organization:
+- A user registers a file by its URL, on a page of the portal.
+- A module finds the files. This one looks into every repository of a GitHub organization,
+  every 30 minutes:
 
   ```yaml
   catalog:
@@ -145,15 +162,16 @@ The catalog has to know where the files are. There are four ways:
             timeout: { minutes: 3 }
   ```
 
-- A template registers the file of the software that it has just created.
+- A [template](../software-templates/) registers the file of the software that it has just
+  created.
 
-After that, the catalog reads every file again, every few minutes. A change of a file in
-its repository is in the catalog a moment later. Nobody has to tell the portal about it.
+After that, the catalog reads every file again on its own, every few minutes. A change to a
+file in its repository shows up in the catalog shortly after. Nobody has to tell the portal.
 
 ## Annotations
 
-Annotations are the place where other plugins find what they need to know about an
-entity:
+Annotations are where other plugins find what they need to know about an entity. The file of
+Shop API above has two:
 
 ```yaml
 metadata:
@@ -163,30 +181,39 @@ metadata:
     backstage.io/techdocs-ref: dir:.
 ```
 
-With the first one, plugins for GitHub know the repository of the service. With the
-second one, TechDocs knows that the documentation is in the same folder as the file.
+With the first one, plugins for GitHub know the repository of the service. With the second
+one, [TechDocs](../techdocs/) knows that the documentation is in the same folder as the file.
 
 ## Things to know
 
-- A `name` has letters, digits and the characters `-`, `_` and `.`, and at most 63 of
-  them. It is a part of addresses, so it should not change. The `title` can.
-- The `lifecycle` is `experimental`, `production` or `deprecated`. The `type` is free
-  text. `service`, `website` and `library` are common for components.
-- The catalog is a copy. The files in the repositories are the truth, and a team changes
-  its entity with a pull request.
+- A `name` has letters, digits and the characters `-`, `_` and `.`, and at most 63 of them.
+  It is part of addresses, so it should not change. The `title` can.
+- The `type` and the `lifecycle` are free text. Common types for components are `service`,
+  `website` and `library`. Common lifecycles are `experimental`, `production` and
+  `deprecated`.
+- The catalog is a copy. The files in the repositories are the truth, and a team changes its
+  entity with a pull request.
 - An entity without a `namespace` is in the namespace `default`.
-- When a file is gone, its entities go too. An entity that nothing points to any more is
-  an orphan, and the catalog can delete orphans by itself.
+- When the catalog no longer reads a file, its entities become orphans. The page of an orphan
+  shows a warning, and the catalog can be configured to delete orphans by itself.
 - The list of the catalog and the page of an entity can be changed with config. The posts
-  about [the list](../catalog-page/) and [the entity page](../catalog-entity-page/) show
-  how.
+  about [the list](../catalog-page/) and [the entity page](../catalog-entity-page/) show how.
 
 ## What is real in this post
 
-The apps have the catalog plugin, the org plugin with the cards for teams and people, and
-the catalog graph plugin with the picture of the relations. A new Backstage app has the
-same three.
+The apps use the real catalog plugin, the org plugin with the cards for teams and people, and
+the catalog graph plugin with the picture of the relations. A new Backstage app has the same
+three.
 
-There is no backend. The entities come from the YAML files that this post shows. A few
-lines of code add the relations, with the rules of the table above. The editor checks a
-file with the validators of Backstage, the same ones that the catalog backend uses.
+There is no backend. The entities come from the YAML files that this post shows. A few lines
+of code add the relations, with the rules of the table above. The editor checks a file with
+the validators of Backstage, the same ones that the catalog backend uses.
+
+## Where to go next
+
+- [Software Templates](../software-templates/): create a new service from a form, with its
+  entry in the catalog.
+- [TechDocs](../techdocs/): documentation next to the code, shown on the page of an entity.
+- [The search](../backstage-search/): one index for the catalog and everything else.
+- Want to build? [Your first plugin](../your-first-plugin/) ends with a card on the pages of
+  the catalog.

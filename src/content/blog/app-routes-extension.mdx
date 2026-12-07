@@ -1,8 +1,8 @@
 ---
-title: 'app/routes: the page for the current location'
-description: The fifth extension of the app skeleton renders the page that matches the path. Its config redirects old paths to new ones.
+title: 'app/routes: the page for the current location, and redirects for old paths'
+description: The fifth extension of the app skeleton renders the page that matches the path. Its redirects config sends old paths and bookmarks to the new pages, without code.
 pubDate: 2026-12-11T08:00:00Z
-tags: [backstage, app, users]
+tags: [backstage, app, developers]
 ---
 
 import { Code } from 'astro:components';
@@ -12,12 +12,18 @@ import AppRoutesApp from '../../backstage/app-routes/AppRoutesApp.astro';
 import appSource from '../../backstage/app-routes/AppRoutesApp.tsx?raw';
 import pluginSource from '../../backstage/app-routes/movedPagesPlugin.tsx?raw';
 
-`app/routes` is the fifth extension of [the app skeleton](../app-skeleton/). All pages of
-the app are attached to it. It compares the current path with the paths of the pages and
-renders the page that matches.
+`app/routes` decides which page the app renders. It also has a config for redirects: a page
+moved to a new path, and old links and bookmarks keep working, with no code and no change to
+any plugin. This post shows the config, how a redirect is matched, and what happens when no
+page matches.
 
-It needs no code from an app. But it has a config: a list of redirects, for paths that
-moved. This app has two of them:
+`app/routes` is the fifth extension of [the app skeleton](../app-skeleton/), from the `app`
+plugin (`@backstage/plugin-app`). All pages of the app are attached to it. It compares the
+current path with the paths of the pages and renders the page that matches.
+
+## Two redirects in a running app
+
+The app below has two redirects:
 
 <AppFrame>
   <AppRoutesApp />
@@ -25,14 +31,17 @@ moved. This app has two of them:
 
 Select `/svc/payments`: the app opens the page of the payments service, at its new path.
 Go back to **Old links** and select `/info`, which leads to the about page. For
-`/team/checkout` there is no page and no redirect, and `app/routes` renders the page for
-that.
+`/team/checkout` there is no page and no redirect, so `app/routes` renders its not found
+page.
 
 ## The config
 
+The only config key is `redirects`, a list of `from` and `to` paths. It is optional. The
+app passes it like any other extension config:
+
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-In an `app-config.yaml` the same config looks like this:
+In an [`app-config.yaml`](../app-config/) the same config goes under `app.extensions`:
 
 ```yaml
 app:
@@ -46,9 +55,12 @@ app:
               to: /about
 ```
 
+How this list works, with its other options, is in
+[app.extensions in depth](../app-extensions-config/).
+
 ## The page with the old links
 
-The links are regular links to paths of the app. Nothing in the plugin knows about the
+The links are plain links to paths of the app. Nothing in the plugin knows about the
 redirects:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
@@ -58,7 +70,7 @@ redirects:
 - The ID is `app/routes`. It attaches to the `content` input of
   [app/layout](../app-layout-extension/).
 - The input `routes` takes the pages of the [PageBlueprint](../page-blueprint/), with their
-  path and their element.
+  path and their element. The same input gives [app/nav](../app-nav-extension/) its items.
 - A redirect also matches the paths below its `from`. Parameters like `:name` and a `*` for
   the rest of the path can be used in `to`.
 - A page with a more specific path than a redirect wins. A redirect can't hide such a page.
@@ -68,6 +80,16 @@ redirects:
 - The page for a path without a match is the `NotFoundErrorPage`. When a page fails, the
   `ErrorDisplay` is rendered in its place, and the rest of the app keeps working. Both are
   [swappable components](../swappable-component-blueprint/).
+
+## Related posts
+
+- [PageBlueprint](../page-blueprint/): the pages that `app/routes` renders, and how their
+  paths are set.
+- [Routes and sub-routes](../routes-and-sub-routes/): route refs, and the paths below a page.
+- [Routes between plugins](../route-bindings/): links to pages of other plugins, without a
+  path in the code.
+- [The app-config.yaml](../app-config/): the basics of the config file, for readers new to
+  it.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

@@ -1,6 +1,6 @@
 ---
-title: 'AppRootWrapperBlueprint: a provider around the app'
-description: A React context for all plugins of an app, from a component that wraps the whole layout.
+title: 'AppRootWrapperBlueprint: a provider around the whole app'
+description: Wrap the layout of a Backstage app in a React provider, so that every plugin can read one context. A read-only mode shows how, with a module for the app plugin.
 pubDate: 2026-12-05T15:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,12 +12,15 @@ import RootWrapperApp from '../../backstage/root-wrapper/RootWrapperApp.astro';
 import moduleSource from '../../backstage/root-wrapper/readOnlyModeModule.tsx?raw';
 import pluginSource from '../../backstage/root-wrapper/notesPlugin.tsx?raw';
 
-An app that needs a React provider around everything, for a library or for a context of its
-own, installs it with `AppRootWrapperBlueprint` from `@backstage/plugin-app-react`. The
-component of the blueprint is rendered around the layout of the app, with the navigation and
-all pages as its children.
+`AppRootWrapperBlueprint` from `@backstage/plugin-app-react` puts a React component around the
+whole app. Use it when every plugin needs the same provider: a library that wants one at the
+top, or a context of your own. The component gets the layout of the app, with the navigation
+and all pages, as its `children`.
 
-This app has a read-only mode. Turn it on on the mode page, and go back to the note:
+## The demo
+
+This app has a read-only mode. Turn it on on the Mode page, then go back to the Note page:
+the note is disabled, and a banner is shown above the app.
 
 <AppFrame>
   <RootWrapperApp />
@@ -30,18 +33,30 @@ its children:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The blueprint can only be used for the `app` plugin. The provider is not installed as a
-plugin, but with a module for the `app` plugin.
+- The only param is `component`, which takes `{ children }`. The older `Component` param is
+  deprecated.
+- The blueprint is limited to the `app` plugin. You don't install the wrapper as a plugin of
+  its own, but with a module for `app` (`createFrontendModule({ pluginId: 'app', … })`).
+- The extension ID here is `app-root-wrapper:app/read-only-mode`. It attaches to the `wrappers`
+  input of [app/root](../app-root-extension/).
 
-## The plugins
+## The plugin
 
-Both pages of the notes plugin read the context with a hook. They don't depend on the module,
-only on the context:
+Both pages of the notes plugin read the context with a hook. The plugin doesn't import the
+module, only the context:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
 The context has a default value. In an app without the module the hook still works, and the
 note can always be changed.
+
+## Things to know
+
+- Wrappers are rendered after the sign-in, inside the router and the providers of `app`. A
+  wrapper can use utility APIs, links and the identity of the user.
+- With more than one wrapper, a later one is rendered around the earlier ones.
+- The wrapper is around the layout, not around the sign-in page. A provider that the sign-in
+  page needs belongs in an override of [app](../app-extension/).
 
 ## Which blueprint for which provider?
 
@@ -51,7 +66,14 @@ note can always be changed.
 - Something that is rendered once, but has no children:
   [AppRootElementBlueprint](../app-root-element-blueprint/).
 
-For state that is not tied to React, a [utility API](../api-blueprint/) is the simpler choice.
+For state that doesn't need React, a [utility API](../api-blueprint/) is the simpler choice.
 
-This post is part of a series about
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+## Related posts
+
+- [app/root](../app-root-extension/): the extension that renders the wrappers, with its four
+  inputs.
+- [The app skeleton](../app-skeleton/): how `app`, `app/root` and `app/layout` fit together.
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): other ways to
+  change an app.
+- [The extension blueprints of the new frontend system](../extension-blueprints/): the series
+  that this post is part of.

@@ -1,6 +1,6 @@
 ---
 title: 'Software Templates: a new service from a form'
-description: A template of Backstage is a form and a list of steps. A user fills in the form, and the scaffolder makes a repository and an entry in the catalog.
+description: A Backstage Software Template is a form and a list of steps. Fill in the form, and the scaffolder makes a repository and registers the new service in the catalog. Try it in this post.
 pubDate: 2026-12-17T07:30:00Z
 tags: [backstage, getting-started, scaffolder, users]
 ---
@@ -13,31 +13,41 @@ import TemplatesIntroApp from '../../backstage/templates-intro/TemplatesIntroApp
 import catalogInfo from '../../backstage/templates-intro/skeleton/catalog-info.yaml?raw';
 import template from '../../backstage/templates-intro/template.yaml?raw';
 
-A new service needs a repository, a pipeline, an owner, an entry in
-[the catalog](../software-catalog/). Somebody knows how all of that is done, and everybody
-else copies an old service and changes what they find.
+With a Software Template, a new service takes a short form instead of a day of copying. This post
+shows what a template is, lets you run one and write your own form, and lists what a portal needs
+to run templates for real.
 
-A **Software Template** writes this knowledge down, once. It is a form and a list of steps.
-The part of Backstage that runs templates is called the **scaffolder**.
+A new service needs a repository, a pipeline, an owner and an entry in
+[the catalog](../software-catalog/), the list of all software in a
+[Backstage](../what-is-backstage/) portal. Often only one person knows how all of that is done,
+and everybody else copies an old service and changes what they find.
+
+A **Software Template** writes this knowledge down, once. It is a form and a list of steps. The
+part of Backstage that runs templates is called the **scaffolder**. In a portal, its page is
+**Create**.
+
+## Try it
 
 <AppFrame>
   <TemplatesIntroApp />
 </AppFrame>
 
-- **Choose** the template. Give the service a name like `orders-export` and a description,
-  go on to the review, and **Create** it.
-- The page shows the steps and their log. The list below the app has a new repository now:
-  open its files, they have the values of the form in them.
-- **Open in the catalog** leads to the new component. It has an owner and a system, and the
-  list of the **Catalog** has four components now.
+- **Choose** the template. Give the service a name like `orders-export` and a description, go on
+  to the review, and **Create** it.
+- The page shows the steps and their log. The list below the app has a new repository now: open
+  its files, they have the values of the form in them.
+- **Open in the catalog** leads to the new component. It has an owner and a system, and the list
+  of the **Catalog** has four components now.
 - Run the template again with **With a database**. One more step runs.
-- Run it with a name that you used before. The step for the repository fails, and the steps
-  after it do not run.
-- **Tasks** lists all runs, with their logs.
+- Run it with a name that you used before. The step for the repository fails, and the steps after
+  it do not run.
+- **Tasks** lists all runs, with their logs. One run of a template is called a **task**.
 
 ## A template is an entity
 
-A template is in the catalog, as a component is. This is the file of the one above:
+Everything in the catalog is an **entity**: a service, a team, an API. A template is an entity too,
+of the kind `Template`, and it is a YAML file like the others. This is the file of the template
+above:
 
 <Code code={template} lang="yaml" themes={codeThemes} />
 
@@ -49,29 +59,32 @@ It has three parts:
 | `steps`      | What happens with the data | The backend, it runs the actions |
 | `output`     | What the user gets back    | The app, at the end of the task  |
 
+The app is the part of Backstage in the browser, the backend the part on a server.
+[How Backstage works](../how-backstage-works/) explains the two.
+
 ## The form
 
-`parameters` is JSON Schema, written as YAML. The scaffolder renders a field for every
-property: a text field for a `string`, a select for an `enum`, a checkbox for a `boolean`.
-The schema also checks the values, before anything runs.
+`parameters` is [JSON Schema](https://json-schema.org/), written as YAML. The scaffolder renders a
+field for every property: a text field for a `string`, a select for an `enum`, a checkbox for a
+`boolean`. The schema also checks the values before anything runs.
 
-Here, the parameters are yours to change. The app has one template with them, and its only
+In this app, the parameters are yours to change. The app has one template with them, and its only
 step writes the values to the log:
 
 <AppFrame>
   <TemplateFormApp />
 </AppFrame>
 
-- **Rules**: type a name with a capital letter and go to the review. The form does not let
-  you pass, and says why.
-- **Two pages**: the second page has a field that is only there when the checkbox is
-  checked.
-- Change the text and click **Show the form**. Text that is not YAML, or not a list of
-  pages, gets a message and the form stays.
+- **Rules**: type a name with a capital letter and go to the review. The form does not let you
+  pass, and says why.
+- **Two pages**: the second page has a field that is only there when the checkbox is checked.
+- Change the text and click **Show the form**. Text that is not YAML, or not a list of pages, gets
+  a message, and the form stays as it was.
 
-Keys that start with `ui:` are not for the data, they are for the look: `ui:widget:
-textarea` makes a large text field. `ui:field` names a field that a plugin brings. The
-scaffolder has several that ask the catalog or the code hosting:
+Keys that start with `ui:` are not about the data, they change the look: `ui:widget: textarea`
+makes a large text field. `ui:field` names a field that a plugin brings. The scaffolder has several
+fields that ask the catalog or the code hosting, for example a picker for the owner and one for
+the repository:
 
 ```yaml
 owner:
@@ -90,13 +103,13 @@ repoUrl:
       - github.com
 ```
 
-Your own plugin can add a field. The post about the
-[FormFieldBlueprint](../form-field-blueprint/) shows how.
+A plugin can add its own field. The post about the [FormFieldBlueprint](../form-field-blueprint/)
+shows how.
 
 ## The steps
 
-Every step runs one **action**. An action is a function in the backend with a name, an
-input and an output. The template above uses four:
+Every step runs one **action**. An action is a function in the backend with a name, an input and
+an output. The template above uses four:
 
 | Action             | What it does                                                    |
 | :----------------- | :-------------------------------------------------------------- |
@@ -105,34 +118,35 @@ input and an output. The template above uses four:
 | `publish:github`   | Makes a repository on GitHub, and pushes the files              |
 | `catalog:register` | Tells the catalog to read a `catalog-info.yaml` of a repository |
 
-The steps of one task share a directory, the workspace. `fetch:template` writes into it,
-and `publish:github` pushes what is in it.
+The steps of one task share a directory, the **workspace**. `fetch:template` writes into it, and
+`publish:github` pushes what is in it.
 
 Values travel in expressions with `${{ }}`:
 
 - `${{ parameters.name }}` is a value of the form.
-- `${{ steps.publish.output.remoteUrl }}` is an output of an earlier step, by the `id` of
+- `${{ steps.publish.output.remoteUrl }}` is an output of an earlier step, found by the `id` of
   the step.
 - A step with `if` only runs when its expression is true.
 
-The files that `fetch:template` copies are next to the template, in the directory
-`skeleton`. They are templates too, with the `values` of the step. This one becomes the
-entry in the catalog:
+The files that `fetch:template` copies are next to the template, in the directory `skeleton`. They
+are templates too, and get the `values` of the step. This one becomes the entry in the catalog:
 
 <Code code={catalogInfo} lang="yaml" themes={codeThemes} />
 
-The filter `dump` writes the description with quotes. Without it, a description with a
-colon would break the YAML file.
+The filter `dump` writes the description with quotes. Without it, a description with a colon would
+break the YAML file.
 
 ## The backend
 
-The scaffolder is a backend plugin. Actions for a code hosting come as modules, and need an
-integration with a token to work:
+The scaffolder is a backend plugin. The actions for a code hosting, like GitHub, come as modules.
+They need an integration with a token to work:
 
 ```ts
 backend.add(import('@backstage/plugin-scaffolder-backend'));
 backend.add(import('@backstage/plugin-scaffolder-backend-module-github'));
 ```
+
+The token goes into the [`app-config.yaml`](../app-config/), the config file of the portal:
 
 ```yaml
 integrations:
@@ -141,8 +155,8 @@ integrations:
       token: ${GITHUB_TOKEN}
 ```
 
-The catalog reads a template from a location, like every entity. Its rules do not allow the
-kind `Template` by default, the location has to:
+The catalog reads a template from a location, like every entity. By default, its rules do not
+allow the kind `Template`, so the location has to allow it:
 
 ```yaml
 catalog:
@@ -155,33 +169,41 @@ catalog:
 
 ## Things to know
 
-- A task is not undone. When a step fails, what the steps before it made is still there:
-  the repository of a task that failed at the catalog exists.
-- The page **Installed actions** of a portal, at `/create/actions`, lists all actions of
-  its backend with their inputs and outputs. Modules add actions for GitLab, Bitbucket,
-  Azure DevOps and more.
-- The **template editor**, at `/create/edit`, runs a template without its effects: it
-  shows the files that the task would make.
+- A task is not undone. When a step fails, what the steps before it made is still there: the
+  repository of a task that failed at the catalog exists.
+- The page **Installed actions** of a portal, at `/create/actions`, lists all actions of its
+  backend with their inputs and outputs. Modules add actions for GitLab, Bitbucket, Azure DevOps
+  and more.
+- The **template editor**, at `/create/edit`, runs a template without its effects: it shows the
+  files that the task would make.
 - A template can do more than make new things. With an action that opens a pull request, it
   changes a repository that exists.
-- A field with `ui:field: Secret` takes a value that is not shown in the review and not
-  written to the log. A step reads it with `${{ secrets.name }}`.
-- A workflow file for GitHub Actions has `${{ }}` of its own. In a skeleton, such a file
-  needs `copyWithoutTemplating` in the input of `fetch:template`.
-- For people who write plugins, there are posts about
-  [the page of the templates](../scaffolder-templates-page/) and about
-  [the output of a task](../scaffolder-template-outputs-blueprint/).
+- A field with `ui:field: Secret` takes a value that is not shown in the review and not written to
+  the log. A step reads it with `${{ secrets.name }}`.
+- A workflow file for GitHub Actions has `${{ }}` of its own. In a skeleton, such a file needs
+  `copyWithoutTemplating` in the input of `fetch:template`.
+- Who may run a template is decided by a policy in the backend.
+  [Permissions](../permissions-for-users/) shows how.
 
 ## What is real in this post
 
-The apps have the scaffolder plugin and the catalog plugin, and the list of templates, the
-form, the review and the page of a task are theirs. There is no backend:
+The apps have the scaffolder plugin and the catalog plugin, and the list of templates, the form,
+the review and the page of a task are theirs. There is no backend:
 
-- The four actions run in the browser. They do in small what the real ones do: the
-  repository is an entry in the list below the app, and the catalog that reads its
-  `catalog-info.yaml` is the one of the app.
-- The file for the catalog is checked with the validators of Backstage, as the catalog
-  backend does.
-- The expressions are not rendered by Nunjucks, the template engine of the scaffolder. A
-  small function knows lookups like `parameters.name` and the filter `dump`.
+- The four actions run in the browser. They do in small what the real ones do: the repository is
+  an entry in the list below the app, and the catalog that reads its `catalog-info.yaml` is the one
+  of the app.
+- The file for the catalog is checked with the validators of Backstage, as the catalog backend
+  does.
+- The expressions are not rendered by Nunjucks, the template engine of the scaffolder. A small
+  function knows lookups like `parameters.name` and the filter `dump`.
 - A task is done at once, so its steps all take 0 seconds.
+
+## Next steps
+
+- [The Software Catalog](../software-catalog/): the entities that templates register, and their
+  YAML files.
+- [The app-config.yaml](../app-config/): where integrations, tokens and catalog locations go.
+- [Permissions](../permissions-for-users/): who may see and run which template.
+- For people who build: [the list of the templates](../scaffolder-templates-page/), and how its
+  config puts templates into groups.

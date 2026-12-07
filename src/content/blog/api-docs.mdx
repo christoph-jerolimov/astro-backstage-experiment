@@ -1,8 +1,8 @@
 ---
 title: 'API docs: every API of the company in one list'
-description: An API is an entity of the catalog, with its definition and with the services that provide and use it. The API docs plugin shows OpenAPI, gRPC and other definitions next to their owners.
+description: In Backstage an API is an entry of the catalog, with an owner, its definition and the services that provide and call it. The API docs plugin shows OpenAPI, gRPC and other definitions in one list.
 pubDate: 2026-12-17T04:00:00Z
-tags: [backstage, getting-started, catalog, users]
+tags: [backstage, getting-started, api-docs, users]
 ---
 
 import { Code } from 'astro:components';
@@ -13,31 +13,48 @@ import ordersApiYaml from '../../backstage/api-docs-intro/catalog/orders-api.yam
 import shopApiYaml from '../../backstage/api-docs-intro/catalog/shop-api.yaml?raw';
 import paymentsYaml from '../../backstage/api-docs-intro/catalog/payments.yaml?raw';
 
+With API docs, a developer finds every API of the company in one list in the developer portal:
+what it does, how to call it, who owns it, and which services use it. This post shows such a
+portal, the small YAML file behind each API, and how to keep the documentation as new as the
+code.
+
+## The problem
+
 A developer wants to call the service of another team. Which requests does it take? Is the
-documentation in the wiki still right? Who can answer a question? In many companies the
-answer to each of these is in another place.
+documentation in the wiki still right? Who can answer a question? In many companies, the
+answer to each of these is in a different place.
 
-In Backstage an **API is an entity of the catalog**, like a service or a team. It has an
-owner, a lifecycle, and its definition: the OpenAPI document, the proto file, the GraphQL
-schema. The **API docs plugin** shows the definition in a readable form, and it knows which
-services provide an API and which ones call it.
+Backstage puts them in one place. Its [Software Catalog](../software-catalog/) lists the
+software of a company. Each entry is an **entity**: a service, a website, a team, or an API.
+In the catalog, an **API is an entity** like any other. It has an owner (a team), a
+lifecycle (`experimental`, `production` or `deprecated`), and its definition: the OpenAPI
+document, the proto file, or the GraphQL schema.
 
-This portal has two APIs. The buttons above it start the portal at four places:
+The **API docs plugin** adds the part that you see. A plugin is a piece of Backstage that adds
+pages or features to the portal (see [How Backstage works](../how-backstage-works/)). This one
+shows the definition in a readable form, and it shows which services provide an API and which
+ones call it.
+
+## Try it
+
+This portal has two APIs: the Orders API (REST, with OpenAPI) and the Payments API (gRPC). The
+buttons above the portal start it at four places:
 
 <AppFrame>
   <ApiDocsIntroApp />
 </AppFrame>
 
-- **All APIs** is the page **APIs** of the navigation. It is a list with filters, as the
-  catalog has one.
-- **A REST API** opens the Orders API with its tab **Definition**. Click a path, like
-  `POST /orders`, to see the request and the answers. **Raw** shows the text of the
+- **All APIs** is the page **APIs** of the navigation. It is a list with filters, like the
+  list of the catalog.
+- **A REST API** opens the Orders API on its tab **Definition**. Click a path, like
+  `POST /orders`, to see the request and the responses. **Raw** shows the text of the
   document.
-- **A gRPC API** has a proto file as its definition. It is shown as text.
+- **A gRPC API** opens the Payments API. Its definition is a proto file, shown as text.
 - **A service** opens the tab **APIs** of the Shop API service: the API that it provides,
   and the one that it consumes.
-- On the tab **Overview** of an API are two cards, **Providers** and **Consumers**, with the
-  services on both ends.
+
+Then open the tab **Overview** of an API. It has two cards, **Providers** and **Consumers**,
+with the services on both ends.
 
 ## An API is an entity
 
@@ -45,12 +62,12 @@ This is the file of the Orders API:
 
 <Code code={ordersApiYaml} lang="yaml" themes={codeThemes} />
 
-It is a `catalog-info.yaml` as for every other entity, see the post about
-[the Software Catalog](../software-catalog/). Two keys are special for the kind `API`:
+It is a `catalog-info.yaml` file, as for every other entity (the post about
+[the Software Catalog](../software-catalog/) explains these files). Two keys are special for
+the kind `API`:
 
-- **`spec.type`** says what kind of definition this is, and with that how the portal shows
-  it.
-- **`spec.definition`** is the definition, as text.
+- **`spec.type`** says what kind of definition this is, and so how the portal shows it.
+- **`spec.definition`** is the definition itself, as text.
 
 The plugin has a view for these types:
 
@@ -67,18 +84,19 @@ Every view has the tab **Raw** with the plain text.
 
 ## Who provides it, who uses it
 
-An API alone says what can be called. The services say who is on both ends. A component
-lists the APIs that it implements under `providesApis`, and the ones that it calls under
-`consumesApis`:
+An API alone says what can be called. The services say who is on both ends. A component (a
+service, a website, a library) lists the APIs that it implements under `providesApis`, and
+the ones that it calls under `consumesApis`:
 
 <Code code={shopApiYaml} lang="yaml" themes={codeThemes} />
 
-The second API of the portal is in one file with its service and its team:
+The second API of the portal is in one file with its service and its team. The lines with
+`---` separate the three entities:
 
 <Code code={paymentsYaml} lang="yaml" themes={codeThemes} />
 
-The catalog makes relations of these lists, in both directions. That gives the portal three
-views without more work:
+The catalog turns these lists into relations, in both directions. That gives the portal
+three views without more work:
 
 | Where                         | What                                                 |
 | :---------------------------- | :--------------------------------------------------- |
@@ -86,15 +104,15 @@ views without more work:
 | The tab **APIs** of a service | **Provided APIs** and **Consumed APIs**              |
 | The page **APIs**             | All APIs, with filters for owner, lifecycle and tags |
 
-Before a team changes an API, the card **Consumers** is the list of the people to talk to.
+Before a team changes an API, the card **Consumers** is the list of the teams to talk to.
 
 ## Where the definition comes from
 
-The files of this post have the definition inside the YAML. That is easy to show, and hard
+The files of this post have the definition inside the YAML. That is easy to show, but hard
 to keep right: the real OpenAPI document is another file, and somebody has to copy it.
 
-The catalog can read the other file. A value with `$text` is replaced by the content of
-that file when the catalog reads the entity:
+The catalog can read the other file instead. A value with `$text` is replaced by the
+content of that file when the catalog reads the entity:
 
 ```yaml
 spec:
@@ -104,29 +122,35 @@ spec:
 ```
 
 The path is relative to the `catalog-info.yaml`. A URL works too, for a definition that a
-build publishes. With this, the documentation in the portal is the file that the service
-is built from, and can't be older than the code.
+build publishes. With this, the documentation in the portal is the same file that the
+service is built from, so it can't be older than the code.
 
 ## Things to know
 
 - **The plugin shows, the catalog knows.** Without the API docs plugin, an API is still an
   entity with a page. The plugin adds the readable definition, the cards and the page
   **APIs**.
-- **"Try it out" sends real requests.** The view for OpenAPI can call the API from your
-  browser, to the server that the document names. That only works when the server allows
-  requests from the address of the portal, and when you may call it. Many companies use
-  the view only to read.
-- **An API can be there before its service.** A team can publish the definition of an API
-  with the lifecycle `experimental`, and let others read it while the service is written.
-- **The search finds APIs.** They are entities, so [the search](../backstage-search/) has
-  them with their name and description.
-- **A star works here too.** The filter **Starred** of the list has the APIs that you
-  marked.
+- **"Try it out" sends real requests.** The OpenAPI view can call the API from your
+  browser, at the server that the document names. That only works when the server accepts
+  requests from the address of the portal (CORS), and when you are allowed to call it. Many
+  companies use the view only to read.
+- **An API can exist before its service.** A team can publish the definition of an API with
+  the lifecycle `experimental`, and let others read it while the service is written. The
+  Payments API of this portal is such an API.
+- **The search finds APIs.** They are entities, so [the search](../backstage-search/) finds
+  them by their name and description.
+- **Stars work here too.** The filter **Starred** of the list shows the APIs that you
+  marked with a star.
 - **Other types need a developer.** A plugin developer can add a view for a type that the
-  plugin does not know, for example for a company format.
+  plugin does not know, for example for a format of your company.
 
-## The series
+## Next steps
 
-This post belongs to the series for people who are new to Backstage. It starts with
-[What is Backstage?](../what-is-backstage/). The next post is about
-[Kubernetes](../kubernetes/): the pods of a service on its page in the portal.
+- [What is Backstage?](../what-is-backstage/): the start of this series, with the main parts
+  of a portal.
+- [TechDocs](../techdocs/): the other documentation of a service, written in Markdown next to
+  its code.
+- [Kubernetes](../kubernetes/): the next post, with the pods of a service on its page in the
+  portal.
+- Want to build on Backstage? [Your first plugin](../your-first-plugin/) adds a card to the
+  pages of the catalog.

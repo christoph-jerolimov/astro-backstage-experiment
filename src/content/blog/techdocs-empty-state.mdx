@@ -1,6 +1,6 @@
 ---
 title: 'The TechDocs empty state: replacing an extension without a blueprint'
-description: Not every extension comes from a blueprint. A module replaces what TechDocs shows for an entity without documentation.
+description: 'Not every extension comes from a blueprint. A module overrides empty-state:techdocs/entity-content and replaces what the TechDocs tab shows for an entity without documentation.'
 pubDate: 2026-12-09T09:30:00Z
 tags: [backstage, techdocs, developers]
 ---
@@ -12,59 +12,78 @@ import TechDocsEmptyStateApp from '../../backstage/techdocs-empty-state/TechDocs
 import appSource from '../../backstage/techdocs-empty-state/TechDocsEmptyStateApp.tsx?raw';
 import moduleSource from '../../backstage/techdocs-empty-state/emptyStateModule.tsx?raw';
 
-A blueprint is for extensions that plugins add many times: pages, cards, addons. Some
-extensions exist once, and their plugin creates them with `createExtension`. There is
-nothing to `make` then. But such an extension has an ID like every other one, and an app
-can replace it.
+Some extensions have no blueprint, but an app can still replace them. This post overrides
+`empty-state:techdocs/entity-content`, the extension that the **TechDocs** tab shows for an
+entity without documentation. Instead of a message about a missing annotation, your users get
+steps that tell them how to add documentation.
 
-The TechDocs plugin has one of these. Every entity page has a **TechDocs** tab, and the
-extension `empty-state:techdocs/entity-content` is what the tab shows for an entity without
-documentation. By default that is a message about a missing annotation. This app replaces
-it:
+## Extensions without a blueprint
+
+A [blueprint](../extension-blueprints/) is for extensions that plugins add many times: pages,
+cards, [addons](../addon-blueprint/). Some extensions exist only once, and their plugin creates
+them with `createExtension`. There is no `make` for them. But such an extension has an ID like
+every other one, and an app can replace it.
+
+[TechDocs](../techdocs/) has one of these. Every entity page has a **TechDocs** tab, and
+`empty-state:techdocs/entity-content` is what the tab shows for an entity without
+documentation. By default its factory returns nothing, and the tab shows a message about the
+missing annotation. This app replaces it:
 
 <AppFrame>
   <TechDocsEmptyStateApp />
 </AppFrame>
 
-The **Shop frontend** has no documentation, so the tab explains how a team adds it. The
-button opens the documentation of the **Shop API**. The tab of that entity shows its
-documentation.
+The **Shop frontend** has no documentation, so the tab explains how a team adds it. The button
+opens the documentation of the **Shop API**, an entity that has documentation.
 
 ## The override
 
-A plugin knows its extensions by their ID. `getExtension` returns one of them, and
-`override` creates a copy with changes:
+A plugin knows its extensions by their ID. `getExtension` returns one of them, and `override`
+creates a copy with changes. Here the copy keeps the ID, the attachment point and the output,
+and gets a new factory:
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-The module is for the `techdocs` plugin, and the override has the ID of the original. So
-the app uses it in place of the original.
+The module is for the `techdocs` plugin, and the override has the ID of the original. So the
+app uses it in place of the original.
 
 ## The app
 
-The app has the TechDocs plugin without a backend, see the post about the
-[AddonBlueprint](../addon-blueprint/). It starts on the TechDocs tab of an entity:
+The app has the TechDocs plugin without a backend, as in the post about the
+[AddonBlueprint](../addon-blueprint/). It starts on the TechDocs tab of the Shop frontend:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
 ## Things to know
 
-- The extension attaches to the `emptyState` input of `entity-content:techdocs`. The input
-  takes one extension, and the tab works without it.
+- The extension attaches to the `emptyState` input of `entity-content:techdocs`, the tab from
+  the [EntityContentBlueprint](../entity-content-blueprint/). The input is optional and takes
+  one extension, so the tab also works without it.
 - The tab renders the empty state for an entity that has neither the
   `backstage.io/techdocs-ref` nor the `backstage.io/techdocs-entity` annotation.
-- The element is rendered inside the entity page. `useEntity` returns the entity.
-- TypeScript knows the IDs of the extensions of a plugin: `getExtension` with another ID
-  does not compile.
-- An override can also change `attachTo`, `disabled` and the output, and it can add inputs
-  and config. Its factory gets the original factory as its first argument.
-- `techdocsPlugin.withOverrides({ extensions: [...] })` returns a plugin with the override.
-  An app that installs its plugins by hand can use it instead of a module.
-- An extension from `createExtension` with the same kind, the same name and a module for the
-  same plugin replaces the original as well. Then the attachment point and the output are
-  written again.
-- The same works for the extensions of a blueprint. `override` is the way to change one
-  page or one card of a plugin and to keep the rest.
+- The element is rendered inside the entity page, so `useEntity` returns the entity.
+- TypeScript knows the extension IDs of a plugin: `getExtension` with an unknown ID does not
+  compile.
+- An override can also change `attachTo`, `disabled` and the output, and it can add inputs and
+  config. Its factory gets the original factory as its first argument.
+- `techdocsPlugin.withOverrides({ extensions: [...] })` returns a plugin with the override. An
+  app that installs its plugins by hand can use it instead of a module.
+- An extension from `createExtension` with the same kind and name, in a module for the same
+  plugin, replaces the original as well. But then you must write the attachment point and the
+  output again.
+- The same works for the extensions of a blueprint. `override` is the way to change one page
+  or one card of a plugin and keep the rest.
+
+## Related posts
+
+- [Six ways to change a plugin that is not yours](../changing-a-plugin/): overrides next to
+  config, translations, components and APIs.
+- [The app skeleton](../app-skeleton/): more extensions without a blueprint, and their overrides.
+- [page:techdocs/reader](../techdocs-reader-page/): another single extension of TechDocs, with
+  its config.
+- [app.extensions](../app-extensions-config/): turn extensions on and off in the app-config.yaml.
+- [TechDocs: documentation next to the code](../techdocs/): the basics, for readers new to
+  TechDocs.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).
