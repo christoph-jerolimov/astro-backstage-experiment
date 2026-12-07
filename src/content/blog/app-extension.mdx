@@ -1,6 +1,6 @@
 ---
-title: 'app: the extension around everything'
-description: The first extension of the app skeleton provides the utility APIs and the theme. An override renders a bar above the whole app, the sign-in page included.
+title: 'app: the extension that wraps the whole app'
+description: The outermost extension of the app skeleton provides the utility APIs and the theme. An override adds a bar above the entire app, sign-in page included.
 pubDate: 2026-12-11T10:00:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,50 +12,48 @@ import AppExtensionApp from '../../backstage/app-extension/AppExtensionApp.astro
 import appSource from '../../backstage/app-extension/AppExtensionApp.tsx?raw';
 import moduleSource from '../../backstage/app-extension/environmentBarModule.tsx?raw';
 
-`app` is the first of the five extensions of [the app skeleton](../app-skeleton/). Its
-factory is short: it renders the provider of the utility APIs, the provider of the theme,
-and inside of them the one extension of its `root` input. Everything that an app shows is
-inside of `app`.
+`app` is the first of the five extensions in [the app skeleton](../app-skeleton/). Its factory
+is short: it renders the utility API provider and the theme provider, and inside them the single
+extension attached to its `root` input. Everything an app shows lives inside `app`.
 
-There is no blueprint for it, and most apps never touch it. But it is the place for what has
-to be around the whole app. This app has a bar that names its environment:
+There's no blueprint for it, and most apps never touch it. But it's the right place for anything
+that has to wrap the entire app. This app shows a bar with the name of its environment:
 
 <AppFrame>
   <AppExtensionApp />
 </AppFrame>
 
-The bar is there before a user signs in. Enter a name and sign in: the bar stays.
+The bar is visible before you sign in. Enter a name and sign in: the bar stays.
 
-## The override
+## Override the extension
 
 <Code code={moduleSource} lang="tsx" themes={codeThemes} />
 
-`getExtension` returns the extension of the `app` plugin, `override` changes it. The new
-factory calls the original one and gets its output, with the element of the whole app in
-it.
+`getExtension` returns the `app` plugin's extension, and `override` changes it. The new factory
+calls the original one and gets its output, which contains the element for the whole app.
 
-## The app
+## Configure the app
 
-The override added a config key to the extension. The app sets it like the config of every
-other extension:
+The override adds a config key to the extension. The app sets it like any other extension
+config:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
 ## Things to know
 
-- The ID is `app`: the extension of the `app` plugin that has no kind and no name.
-- It attaches to the `app` input of `root`. That extension is built into the framework, and
-  it is not a part of any plugin.
-- Its `root` input takes one extension, and that is [app/root](../app-root-extension/).
-- What an override renders around the original element is outside of the providers. Hooks
-  like `useApi` don't work there. The factory gets the `apis` in its second argument and can
-  pass what a component needs as props.
-- An [AppRootElementBlueprint](../app-root-element-blueprint/) extension is visible on the
-  sign-in page as well, and it can use the APIs and the router. Use it when an element next
-  to the app is enough. An override of `app` is for what has to wrap the app: a provider
-  that the sign-in page needs, or an error boundary of last resort.
-- In an `app-config.yaml` the config of this post is the entry
-  `- app: { config: { environment: Test } }` under `app.extensions`.
+- The ID is `app`: the `app` plugin's extension with no kind and no name.
+- It attaches to the `app` input of `root`. That extension is built into the framework and
+  belongs to no plugin.
+- Its `root` input takes exactly one extension: [app/root](../app-root-extension/).
+- Whatever an override renders around the original element is outside the providers, so hooks
+  like `useApi` don't work there. The factory gets `apis` in its second argument and can pass
+  what a component needs as props.
+- An [AppRootElementBlueprint](../app-root-element-blueprint/) extension also shows on the
+  sign-in page, and it can use the APIs and the router. Use it when an element next to the app
+  is enough. Override `app` only for things that must wrap the app: a provider the sign-in page
+  needs, or a last-resort error boundary.
+- In `app-config.yaml`, this post's config is the entry `- app: { config: { environment: Test } }`
+  under `app.extensions`.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).

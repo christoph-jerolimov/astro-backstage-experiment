@@ -1,8 +1,8 @@
 ---
-title: 'app/routes: the page for the current location'
-description: The fifth extension of the app skeleton renders the page that matches the path. Its config redirects old paths to new ones.
+title: 'app/routes: render the right page and redirect moved paths'
+description: The fifth extension of the app skeleton renders the page that matches the current path. Configure redirects in app-config.yaml so old links keep working.
 pubDate: 2026-12-11T08:00:00Z
-tags: [backstage, app, users]
+tags: [backstage, app, developers]
 ---
 
 import { Code } from 'astro:components';
@@ -12,27 +12,26 @@ import AppRoutesApp from '../../backstage/app-routes/AppRoutesApp.astro';
 import appSource from '../../backstage/app-routes/AppRoutesApp.tsx?raw';
 import pluginSource from '../../backstage/app-routes/movedPagesPlugin.tsx?raw';
 
-`app/routes` is the fifth extension of [the app skeleton](../app-skeleton/). All pages of
-the app are attached to it. It compares the current path with the paths of the pages and
-renders the page that matches.
+`app/routes` is the fifth extension in [the app skeleton](../app-skeleton/). Every page in your
+app attaches to it. It matches the current path against the page paths and renders the page that
+fits.
 
-It needs no code from an app. But it has a config: a list of redirects, for paths that
-moved. This app has two of them:
+You never need code for it, but it has one config key that's useful when you reorganize your
+app: a list of redirects for paths that moved. This app has two:
 
 <AppFrame>
   <AppRoutesApp />
 </AppFrame>
 
-Select `/svc/payments`: the app opens the page of the payments service, at its new path.
-Go back to **Old links** and select `/info`, which leads to the about page. For
-`/team/checkout` there is no page and no redirect, and `app/routes` renders the page for
-that.
+Select `/svc/payments`: the app opens the payments service page at its new path. Go back to
+**Old links** and select `/info`, which leads to the about page. `/team/checkout` has neither a
+page nor a redirect, so `app/routes` renders its not-found page.
 
-## The config
+## Configure redirects
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-In an `app-config.yaml` the same config looks like this:
+In `app-config.yaml`, the same config looks like this:
 
 ```yaml
 app:
@@ -48,8 +47,7 @@ app:
 
 ## The page with the old links
 
-The links are regular links to paths of the app. Nothing in the plugin knows about the
-redirects:
+The links are plain links to paths in the app. Nothing in the plugin knows about the redirects:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
@@ -57,16 +55,15 @@ redirects:
 
 - The ID is `app/routes`. It attaches to the `content` input of
   [app/layout](../app-layout-extension/).
-- The input `routes` takes the pages of the [PageBlueprint](../page-blueprint/), with their
-  path and their element.
-- A redirect also matches the paths below its `from`. Parameters like `:name` and a `*` for
-  the rest of the path can be used in `to`.
-- A page with a more specific path than a redirect wins. A redirect can't hide such a page.
-- A redirect keeps the query and the hash of the location, unless `to` has its own.
-- A redirect replaces the entry in the history. The back button does not lead to the old
-  path again.
-- The page for a path without a match is the `NotFoundErrorPage`. When a page fails, the
-  `ErrorDisplay` is rendered in its place, and the rest of the app keeps working. Both are
+- The `routes` input takes the pages from [PageBlueprint](../page-blueprint/), with their path
+  and element.
+- A redirect also matches paths below its `from`. You can use parameters like `:name` and a `*`
+  for the rest of the path in `to`.
+- A page with a more specific path than a redirect wins, so a redirect can't hide it.
+- A redirect keeps the query string and hash of the location, unless `to` has its own.
+- A redirect replaces the history entry, so the back button doesn't lead to the old path.
+- A path without a match renders `NotFoundErrorPage`. When a page throws, `ErrorDisplay`
+  renders in its place and the rest of the app keeps working. Both are
   [swappable components](../swappable-component-blueprint/).
 
 This post is part of a series about

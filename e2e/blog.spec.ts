@@ -301,7 +301,7 @@ test.describe('tags', () => {
     await expect(
       page.getByRole('heading', {
         level: 2,
-        name: 'page:catalog: the list of the catalog, in pages or replaced',
+        name: 'page:catalog: paginate or replace the catalog list',
       }),
     ).toBeVisible();
 

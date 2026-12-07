@@ -1,6 +1,6 @@
 ---
-title: 'The app skeleton: five extensions that every app has'
-description: The extensions app, app/root, app/layout, app/nav and app/routes have no blueprint. What each of them does, how they are attached to each other, and where its own post is.
+title: 'The app skeleton: the five extensions every app is built on'
+description: app, app/root, app/layout, app/nav and app/routes have no blueprint. Learn what each one does, how they attach to each other, and how to change them.
 pubDate: 2026-12-10T09:30:00Z
 tags: [backstage, app, developers]
 ---
@@ -12,82 +12,81 @@ import AppSkeletonApp from '../../backstage/app-skeleton/AppSkeletonApp.astro';
 import appSource from '../../backstage/app-skeleton/AppSkeletonApp.tsx?raw';
 import pluginSource from '../../backstage/app-skeleton/skeletonPlugin.tsx?raw';
 
-Every extension is attached to an input of another extension. Follow these attachments
-upwards from any page, card or widget, and the way ends at the same five extensions. They
-belong to the `app` plugin, there is one of each, and no blueprint creates them. This app
-shows its own skeleton:
+Every extension attaches to an input of another extension. Follow those attachments up from any
+page, card or widget and you always end at the same five extensions. They belong to the `app`
+plugin, each exists exactly once, and no blueprint creates them. This app renders its own
+skeleton:
 
 <AppFrame>
   <AppSkeletonApp />
 </AppFrame>
 
-Each box is one of the five extensions. The bold words are its inputs, below them are the
-extensions that are attached. The page reads all of this from the running app.
+Each box is one of the five extensions. The bold labels are its inputs, and below each one are
+the extensions attached to it. The page reads all of this from the running app.
 
-## What the five do
+## What each extension does
 
-Each of the five has its own post, with an app that configures or changes the extension:
+Each extension has its own post, with an app that configures or changes it:
 
 | Extension                              | What it does                                        | Inputs                                           |
 | :------------------------------------- | :-------------------------------------------------- | :----------------------------------------------- |
 | [app](../app-extension/)               | Provides the utility APIs and the theme             | `root`                                           |
-| [app/root](../app-root-extension/)     | Has the router, decides if a user has to sign in    | `children`, `elements`, `wrappers`, `signInPage` |
+| [app/root](../app-root-extension/)     | Holds the router, decides whether users sign in     | `children`, `elements`, `wrappers`, `signInPage` |
 | [app/layout](../app-layout-extension/) | Arranges the navigation and the content             | `nav`, `content`                                 |
 | [app/nav](../app-nav-extension/)       | Renders the navigation, with an item for every page | `content`, `items`                               |
-| [app/routes](../app-routes-extension/) | Renders the page of the current location            | `routes`                                         |
+| [app/routes](../app-routes-extension/) | Renders the page for the current location           | `routes`                                         |
 
-The blueprints of the app attach to these inputs:
+The app blueprints attach to these inputs:
 
-- The pages of the [PageBlueprint](../page-blueprint/) are the `routes` of `app/routes`.
-- A [NavContentBlueprint](../nav-content-blueprint/) extension is the `content` of
-  `app/nav`.
-- [AppRootElementBlueprint](../app-root-element-blueprint/) extensions are the `elements`
-  of `app/root`, [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/) extensions are
-  its `wrappers`, and a [SignInPageBlueprint](../sign-in-page-blueprint/) extension is its
+- [PageBlueprint](../page-blueprint/) pages are the `routes` of `app/routes`.
+- A [NavContentBlueprint](../nav-content-blueprint/) extension is the `content` of `app/nav`.
+- [AppRootElementBlueprint](../app-root-element-blueprint/) extensions are the `elements` of
+  `app/root`, [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/) extensions are its
+  `wrappers`, and a [SignInPageBlueprint](../sign-in-page-blueprint/) extension is its
   `signInPage`.
 
-This app has no wrapper and no sign-in page, so the page does not list these inputs.
+This app has no wrapper and no sign-in page, so those inputs don't appear.
 
-## The page
+## Read the skeleton from the app tree
 
-The app tree API knows all extensions of the app. Every node has the extensions that are
-attached to it, by input:
+The app tree API (`coreApis.appTree`) knows every extension in the app. Each node lists the
+extensions attached to it, grouped by input:
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
-## The app
+## Set up the app
 
 The app only installs the plugin with the page. The five extensions come with `createApp`:
 
 <Code code={appSource} lang="tsx" themes={codeThemes} />
 
-## Changing the skeleton
+## Change the skeleton
 
-An app has three ways to change one of the five, and the posts show each of them:
+There are three ways to change one of the five, and the posts show each of them:
 
-- Config, under `app.extensions`. The post about [app/routes](../app-routes-extension/)
-  sets its redirects.
-- An override, in a module for the `app` plugin. It gets the original factory, and can keep
-  what that returns. The posts about [app](../app-extension/) and
-  [app/nav](../app-nav-extension/) render something next to the original element.
-- A new extension with the same name, in a module for the `app` plugin. The post about
-  [app/layout](../app-layout-extension/) shows the layout that every app of this blog has.
+- **Config**, under `app.extensions`. The [app/routes](../app-routes-extension/) post sets its
+  redirects.
+- **An override**, in a module for the `app` plugin. It receives the original factory and can
+  reuse its output. The [app](../app-extension/) and [app/nav](../app-nav-extension/) posts
+  render something next to the original element.
+- **A new extension with the same ID**, in a module for the `app` plugin. The
+  [app/layout](../app-layout-extension/) post shows the layout every app on this blog uses.
 
 ## Things to know
 
-- The IDs have no kind. `app/layout` is the extension with the name `layout` of the `app`
-  plugin, and `app` is its extension without a name.
-- The `app` plugin is `@backstage/plugin-app`. `createApp` from
-  `@backstage/frontend-defaults` installs it.
-- `app` attaches to `root`, an extension that is built into the framework. All extensions of
-  the [ApiBlueprint](../api-blueprint/) attach to `root` as well.
-- The inputs `wrappers` and `signInPage` of `app/root`, and `content` of `app/nav`, are
-  internal: they only take extensions of the `app` plugin. That is why these blueprints are
-  used in a module for `app`.
-- An extension that replaces a part of the skeleton needs inputs with the same names as the
-  original. Without them, the extensions that attach to these inputs have no place.
-- Of two modules that have an extension with the same ID, the app uses the later one.
-- For a look at the whole tree of an app, install `@backstage/plugin-app-visualizer`.
+- The IDs have no kind. `app/layout` is the `app` plugin's extension named `layout`, and `app`
+  is its extension without a name.
+- The `app` plugin is `@backstage/plugin-app`. `createApp` from `@backstage/frontend-defaults`
+  installs it.
+- `app` attaches to `root`, an extension built into the framework. All
+  [ApiBlueprint](../api-blueprint/) extensions attach to `root` as well.
+- The `wrappers` and `signInPage` inputs of `app/root` and the `content` input of `app/nav` are
+  internal: they only accept extensions from the `app` plugin. That's why you use these
+  blueprints in a module for `app`.
+- A replacement for one of the five needs inputs with the same names as the original. Otherwise
+  the extensions that attach to those inputs have nowhere to go.
+- If two modules provide an extension with the same ID, the app uses the later one.
+- To inspect an app's whole extension tree, install `@backstage/plugin-app-visualizer`.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).
