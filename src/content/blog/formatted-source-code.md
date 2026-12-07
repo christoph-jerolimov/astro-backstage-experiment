@@ -1,12 +1,13 @@
 ---
 title: Formatted source code
-description: Code blocks in different languages, highlighted at build time without any client-side JavaScript.
+description: Code blocks in several languages, highlighted at build time with Shiki in a light and a dark theme, without any client-side JavaScript.
 pubDate: 2026-12-02
 tags: [astro, developers]
 ---
 
-Every fenced code block is highlighted by [Shiki](https://shiki.style) when the page is
-built. The browser receives plain HTML and CSS, no JavaScript is needed.
+[Shiki](https://shiki.style) highlights every fenced code block when the page is built, in
+a light and a dark theme that follow the blog's theme. The browser receives plain HTML and
+CSS; no JavaScript is needed.
 
 ## TypeScript
 
@@ -52,4 +53,4 @@ npm run dev
 + const greeting = 'Hello, world!';
 ```
 
-Inline code like `const answer = 42` works as well.
+Inline code like `const answer = 42` works too.

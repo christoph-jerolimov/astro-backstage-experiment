@@ -1,26 +1,28 @@
 ---
-title: 'Sign-in and identity: who you are in the portal'
-description: A sign-in at Backstage has two parts. A provider says who the person is, and a sign-in resolver finds the user in the catalog.
+title: 'Sign-in and identity: how the portal knows who you are'
+description: Backstage signs people in with your company's existing login and maps each person to a user in the catalog. Learn how providers and sign-in resolvers work together.
 pubDate: 2026-12-17T06:00:00Z
-tags: [backstage, getting-started, app, users]
+tags: [backstage, getting-started, auth, users]
 ---
 
 import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import IdentityIntroApp from '../../backstage/identity/IdentityIntroApp.astro';
 
-The apps of this series had no sign-in page. Everybody was a guest, and a guest owns
-nothing. A real portal knows who you are: the catalog starts with what your team owns, a
-notification finds you, and a template knows who runs it.
+The apps in this series so far had no sign-in page. Everybody was a guest, and a guest owns
+nothing. A real portal knows who you are: the catalog starts with what your team owns,
+notifications reach you, and a template knows who ran it. This post shows how Backstage
+signs people in, and what you need to configure to make it work.
 
-Backstage has no user accounts and no passwords of its own. A sign-in has two parts, and
-both are somebody else's work:
+Backstage has no user accounts or passwords of its own. Sign-in has two parts, and both
+rely on systems you already have:
 
-1. An **auth provider** says who the person is. This is the login of the company: GitHub,
-   Google, Microsoft, Okta, or anything that speaks OpenID Connect.
-2. A **sign-in resolver** finds this person in [the catalog](../software-catalog/). The
-   users and the teams of the company are entities there.
+1. An **auth provider** says who the person is. This is your company's existing login:
+   GitHub, Google, Microsoft, Okta, or anything that speaks OpenID Connect.
+2. A **sign-in resolver** finds that person in [the catalog](../software-catalog/), the
+   portal's inventory of software, teams and people. Each user and team is an **entity**
+   there: a record described in a YAML file.
 
-This app has a sign-in page with one provider. A click on an account is a sign-in at the
+This app has a sign-in page with one provider. Clicking an account signs you in with that
 provider:
 
 <AppFrame>
@@ -28,71 +30,74 @@ provider:
 </AppFrame>
 
 - Sign in as **Grace**. The catalog shows what her team owns, and the panel below the app
-  shows who she is for Backstage: a user entity, and its ownership.
-- **Sign out**, and sign in as **Ada**. She is in another team, and owns another component.
-- **Linus** cannot sign in. The provider knows him with the address of a contractor, and
-  the catalog has him with another one. The message is the one of a real backend.
-- Select **By name**. Now Linus gets in. But so does the stranger, with an address at
-  another company: as Grace, with everything that Grace may do.
-- **By name, two domains** closes this door again.
-- **Everyone** lets the stranger in as nobody: a user that the catalog does not have, in no
-  team, with nothing in the list of owned components.
+  shows who she is to Backstage: a user entity and its ownership.
+- **Sign out**, then sign in as **Ada**. She is on another team and owns a different
+  component.
+- **Linus** can't sign in. The provider knows him by his contractor address, and the
+  catalog lists a different one. The error message is the one a real backend shows.
+- Select **By name**. Now Linus gets in. But so does the stranger with an address at
+  another company, as Grace, with everything Grace is allowed to do.
+- **By name, two domains** closes that hole again.
+- **Everyone** lets the stranger in as nobody: a user the catalog doesn't have, on no
+  team, with no owned components.
 
 ## Two questions, two answers
 
-| Question                | Who answers          | The answer                           |
-| :---------------------- | :------------------- | :----------------------------------- |
-| Who is this person?     | The auth provider    | A profile: a name, an e-mail address |
-| Who is it in Backstage? | The sign-in resolver | A user entity, and its ownership     |
+| Question                  | Who answers          | The answer                          |
+| :------------------------ | :------------------- | :---------------------------------- |
+| Who is this person?       | The auth provider    | A profile: a name, an email address |
+| Who is this in Backstage? | The sign-in resolver | A user entity, and its ownership    |
 
 The second answer is the **identity**. It has two parts:
 
 - The **user entity**, like `user:default/grace`.
-- The **ownership**: the user and the groups that the user is a member of, like
-  `group:default/team-backend`. An entity that one of them owns is owned by the user. This
-  is the list behind **Owned** in the catalog.
+- The **ownership**: the user plus the groups they are a member of, like
+  `group:default/team-backend`. Anything owned by one of these counts as owned by the
+  user. This is the list behind the **Owned** filter in the catalog.
 
-The auth backend signs a token for this user and gives it to the app. The app sends the
-token with every request, so every backend plugin knows who asks.
+The auth backend signs a token for this user and hands it to the app (the frontend that runs
+in your browser). The app sends the token with every request, so every backend plugin knows
+who is asking.
 
-## The resolvers
+## Choose a sign-in resolver
 
-A resolver is a rule that leads from the profile to a user entity. The auth backend has
-some for every provider, and the config chooses:
+A resolver is a rule that maps the provider's profile to a user entity. The auth backend
+ships several for each provider, and you pick them in the config:
 
-| Resolver                               | It finds the user                                    |
-| :------------------------------------- | :--------------------------------------------------- |
-| `emailMatchingUserEntityProfileEmail`  | whose `spec.profile.email` is the address            |
-| `emailLocalPartMatchingUserEntityName` | whose name is the part of the address before the `@` |
-| `usernameMatchingUserEntityName`       | whose name is the user name at the provider          |
+| Resolver                               | Finds the user whose …                             |
+| :------------------------------------- | :------------------------------------------------- |
+| `emailMatchingUserEntityProfileEmail`  | `spec.profile.email` equals the email address      |
+| `emailLocalPartMatchingUserEntityName` | name equals the part of the address before the `@` |
+| `usernameMatchingUserEntityName`       | name equals the username at the provider           |
 
-Most providers have the first two. The third one is for providers with user names, like
-GitHub.
+Most providers offer the first two. The third is for providers with usernames, like GitHub.
 
-The config can have more than one. The backend asks them in their order, and the first
-one that finds a user decides. When none does, the sign-in fails.
+You can list more than one. The backend tries them in order, and the first one that finds
+a user wins. If none does, the sign-in fails.
 
-Two keys make a resolver more strict, or less:
+Two options make a resolver stricter or more lenient:
 
-- `allowedDomains` is a list of domains for the address. Without it, the resolver by name
-  takes `grace@` anything, as the app above shows.
-- `dangerouslyAllowSignInWithoutUserInCatalog` lets a person in that the catalog does not
-  have. The name says what the authors think about it. It is useful for a first try, before
-  the users are in the catalog.
+- `allowedDomains` is a list of allowed email domains. Without it, the name-based resolver
+  accepts `grace@` at any domain, as the app above shows.
+- `dangerouslyAllowSignInWithoutUserInCatalog` lets in people the catalog doesn't know.
+  The name tells you what the authors think of it. It is useful for a first trial, before
+  your users are in the catalog.
 
-## Where the users come from
+## Get your users into the catalog
 
-The resolver needs the users in the catalog. The org file of the first posts has three,
-written by hand. A company does not write them by hand: a module of the catalog backend
-reads the users and the groups from the place where they already are, on a schedule.
-There are modules for GitHub organizations, Microsoft Entra ID, LDAP, GitLab and more.
+The resolver needs the users to be in the catalog. The org file in the earlier posts lists
+three, written by hand. A company doesn't do that: a module of the catalog backend reads
+users and groups from where they already live, on a schedule. There are modules for GitHub
+organizations, Microsoft Entra ID, LDAP, GitLab and more.
 
-A common pair is a provider and the module for the same system: the sign-in with GitHub,
-and the users of the GitHub organization. Then the user names match by themselves.
+A common setup pairs a provider with the module for the same system: sign in with GitHub,
+and import users from the GitHub organization. Then the usernames match automatically.
 
-## The config of a real provider
+## Configure a real provider
 
-The provider of this post does not exist. This is the same for GitHub:
+The provider in this post doesn't exist. Here is the same setup for GitHub. The
+`app-config.yaml` holds the OAuth app's credentials (read from environment variables) and
+the resolver to use:
 
 ```yaml
 auth:
@@ -107,47 +112,52 @@ auth:
             - resolver: usernameMatchingUserEntityName
 ```
 
+The backend needs the auth plugin and the GitHub provider module:
+
 ```ts
 backend.add(import('@backstage/plugin-auth-backend'));
 backend.add(import('@backstage/plugin-auth-backend-module-github-provider'));
 ```
 
-The app needs a sign-in page that offers the provider. The post about the
-[SignInPageBlueprint](../sign-in-page-blueprint/) shows how a page gets into an app. The
-post about [user identity in a plugin](../user-identity/) shows how a plugin asks who is
-signed in.
+The app also needs a sign-in page that offers the provider. The post about
+[SignInPageBlueprint](../sign-in-page-blueprint/) shows how to add one. The post about
+[user identity in a plugin](../user-identity/) shows how a plugin finds out who is signed in.
 
 ## Things to know
 
-- The **guest** provider signs everybody in as the same user, without a question. It is
-  for development: outside of it, the backend refuses it unless the config allows it.
-- The ownership is written at the sign-in. A person who moves to another team owns for the
-  new team after the next sign-in, or when the app gets a new token.
-- Only the groups that the user is a direct member of are in the ownership, not the groups
-  above them. A resolver in code can add more.
-- When no resolver of the config fits, a resolver can be written in code, in a module of
+- The **guest** provider signs everybody in as the same user, without asking. It is meant
+  for development: outside of it, the backend refuses it unless the config explicitly
+  allows it.
+- Ownership is captured at sign-in. Someone who moves to another team owns things for the
+  new team after their next sign-in, or when the app gets a new token.
+- Ownership includes only the groups the user is a direct member of, not their parent
+  groups. A custom resolver can add more.
+- If none of the built-in resolvers fits, you can write your own in code, in a module of
   the auth backend.
-- The catalog can have a user who never signed in, and the other way round is the key with
-  the long name. The catalog is the list of people, the provider is the door.
-- What a signed-in user may do is another question. The answer is in the permission
-  framework, which gets the identity with every request.
-- A portal can offer more than one provider. All of them must lead to the same user
-  entities, or one person is two users.
+- The catalog can contain users who never sign in. The reverse, people signing in who
+  aren't in the catalog, is what the option with the long name is for. The catalog is the
+  list of people; the provider is the door.
+- What a signed-in user may do is a separate question, answered by the permission
+  framework, which receives the identity with every request.
+- A portal can offer more than one provider. All of them must resolve to the same user
+  entities, or one person ends up as two users.
 
 ## What is real in this post
 
-The app has the catalog plugin and the org plugin, and a sign-in page that is an extension
-of the app, as in a real portal. There is no auth backend and no provider:
+The app has the catalog plugin, the org plugin, and a sign-in page that is an app extension
+(a building block of the app), as in a real portal. There is no auth backend and no
+provider:
 
-- The accounts are a list in the page. A real sign-in page opens a window of the provider.
-- A function in the browser does the work of the auth backend, with the logic and the
-  messages of its two common resolvers.
-- The session has no token. Nothing checks it here.
-- **Sign out** starts the app again. In a real portal it is in the menu of the user
-  settings, and loads the sign-in page.
+- The accounts are a list on the page. A real sign-in page opens the provider's login
+  window.
+- A function in the browser does the auth backend's work, with the logic and error messages
+  of its two common resolvers.
+- The session has no token, and nothing checks one here.
+- **Sign out** restarts the app. In a real portal it is in the user settings menu, and
+  takes you back to the sign-in page.
 
-## The series
+## What next
 
-This post belongs to the series for people who are new to Backstage. It starts with
-[What is Backstage?](../what-is-backstage/). The next post is about
-[permissions](../permissions-for-users/).
+This post is part of the series for people new to Backstage, which starts with
+[What is Backstage?](../what-is-backstage/). The next post covers
+[permissions](../permissions-for-users/): what a signed-in user is allowed to do.

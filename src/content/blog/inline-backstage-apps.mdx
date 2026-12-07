@@ -1,6 +1,6 @@
 ---
 title: Two Backstage apps in one blog post
-description: A tiny Backstage app as a React component, rendered twice between the paragraphs of an MDX post.
+description: A tiny Backstage app wrapped in a React component and rendered twice in an MDX post, with in-memory routing and contained layout so both instances stay independent.
 pubDate: 2026-12-05
 tags: [backstage, frontend-system, developers]
 ---
@@ -12,21 +12,21 @@ import source from '../../components/backstage/TinyBackstageApp.tsx?raw';
 
 [Backstage](https://backstage.io) is a framework for building developer portals. A
 Backstage app usually owns the whole page: it reads and writes the URL, pins a sidebar to
-the edge of the window and styles the `body`. This post shows that an app also fits into
+the edge of the window, and styles the `body`. This post shows that an app can also fit in
 a small box between two paragraphs.
 
 <div class="my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <BackstageApp title="First app" client:visible />
 </div>
 
-This is a real app, built with the Backstage frontend system: a plugin with two pages,
-the default app shell with its sidebar, and components from Backstage UI. Use the sidebar
-or the button to navigate, and watch the address bar of your browser: it does not change.
+This is a real app, built with the new Backstage frontend system: a plugin with two pages,
+the default app shell with its sidebar, and components from Backstage UI. Navigate with the
+sidebar or the button, and watch your browser's address bar: it doesn't change.
 
 ## A second app
 
 Here is another instance. It has its own title, starts on the components page, and is
-completely independent of the first app. Navigating in one app does not affect the other:
+completely independent of the first app. Navigating in one doesn't affect the other:
 
 <div class="my-6 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800">
   <BackstageApp title="Second app" initialPath="/components" client:visible />
@@ -42,20 +42,20 @@ Both apps are embedded like any other component of this blog:
 
 ## How it works
 
-- **Loaded in the browser only.** Backstage cannot be rendered on the server. The
+- **Browser-only loading.** Backstage can't be rendered on the server. The
   `BackstageApp` component renders a placeholder first and loads the app once it is
   mounted in the browser.
-- **In-memory routing.** Every app gets its own history that lives in memory, instead of
-  the default one that is bound to the URL of the browser.
-- **Contained layout.** The sidebar of Backstage uses `position: fixed`. The box around
-  the app uses CSS containment, so the sidebar is positioned relative to the box instead
-  of the window.
-- **Scoped page styles.** The Backstage UI stylesheet sets the font and colors of the
-  `body`. A few lines of CSS hand the page back to the blog and apply these styles to the
-  embedded apps instead.
+- **In-memory routing.** Each app gets its own history that lives in memory, replacing the
+  default one that is bound to the browser's URL.
+- **Contained layout.** The Backstage sidebar uses `position: fixed`. The box around the
+  app uses CSS containment, so the sidebar is positioned relative to the box instead of the
+  window.
+- **Scoped page styles.** The Backstage UI stylesheet sets the `body`'s font and colors. A
+  few lines of CSS give the page back to the blog and apply those styles to the embedded
+  apps instead.
 
 ## Source code
 
-This is the complete definition of the app:
+Here is the app's complete definition:
 
 <Code code={source} lang="tsx" themes={codeThemes} />
