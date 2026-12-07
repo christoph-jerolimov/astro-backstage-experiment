@@ -1,6 +1,6 @@
 ---
 title: 'Routes in a tab of the catalog: entity contents and their sub-routes'
-description: A tab of an entity page has a path below the path of the entity. Its route refs work on an entity page, and need one more step from everywhere else.
+description: A tab of an entity page lives below the path of its entity. Its route refs and sub-route refs work on an entity page as they are. From any other page, the route resolution API makes the link.
 pubDate: 2026-12-15T09:30:00Z
 tags: [backstage, catalog, developers]
 ---
@@ -11,13 +11,20 @@ import AppFrame from '../../backstage/embedded/AppFrame.astro';
 import EntityRoutesApp from '../../backstage/entity-routes/EntityRoutesApp.astro';
 import pluginSource from '../../backstage/entity-routes/releasesPlugin.tsx?raw';
 
-The post about [routes and sub-routes](../routes-and-sub-routes/) has pages and sub-pages
-with paths that never change. A tab of the catalog is different: the
-[EntityContentBlueprint](../entity-content-blueprint/) makes one extension, and that extension
-has a path for every entity. This post shows what that means for route refs, sub-route refs
-and links.
+A tab of an entity page can have sub-routes, just like a page. But its path contains the
+entity, so a route ref of the tab has no single path. This post shows how to link into such a
+tab: from the same entity page, from another entity, and from a page outside the catalog,
+without writing a single path by hand.
 
-The app has the catalog plugin and a plugin for releases. The gray line shows the path:
+The post about [routes and sub-routes](../routes-and-sub-routes/) has pages and sub-pages with
+paths that never change. A tab is different: the
+[EntityContentBlueprint](../entity-content-blueprint/) makes one extension, and that extension
+has a path for every entity.
+
+## The demo
+
+The app has the [catalog](../software-catalog/) plugin and a plugin for releases. The gray line
+shows the path:
 
 <AppFrame>
   <EntityRoutesApp />
@@ -27,77 +34,99 @@ The app has the catalog plugin and a plugin for releases. The gray line shows th
   release: `/catalog/default/component/shop-frontend/releases/v128`.
 - **v127** is another release in the tab. Only the last part of the path changes.
 - **It needs v42 of shop-api** leads to the same tab of another entity.
-- **Latest releases** in the navigation is a page outside the catalog. Its links lead into
-  the tabs of two entities.
+- **Latest releases** in the navigation is a page outside the catalog. Its links lead into the
+  tabs of two entities.
 
 ## Who owns which part of the path
 
-| Part of the path                           | Owner                                 | Address                       |
-| :----------------------------------------- | :------------------------------------ | :---------------------------- |
-| `/catalog/default/component/shop-frontend` | The entity page of the catalog plugin | `entityRouteRef`              |
-| `/releases`                                | The tab `entity-content:releases`     | A route ref of the plugin     |
-| `/v128`                                    | The same tab, with routes of its own  | A sub-route ref of the plugin |
+| Part of the path                           | Owner                                 | Address                              |
+| :----------------------------------------- | :------------------------------------ | :----------------------------------- |
+| `/catalog/default/component/shop-frontend` | The entity page of the catalog plugin | `entityRouteRef`                     |
+| `/releases`                                | The tab `entity-content:releases`     | `releasesRouteRef` (a route ref)     |
+| `/v128`                                    | The same tab, with routes of its own  | `releaseRouteRef` (a sub-route ref)  |
 
-The entity page is a page with the path `/catalog/:namespace/:kind/:name`. It takes the
-next part of the path to choose a tab, and the tab gets everything below. So a tab is like
-a sub-page, with one difference: the path above it has parameters.
+The [entity page](../catalog-entity-page/) is a page with the path
+`/catalog/:namespace/:kind/:name`. It uses the next part of the path to choose a tab, and the
+tab gets everything below. So a tab is like a sub-page, with one difference: the path above it
+has parameters.
 
 ## The plugin
+
+The plugin has three extensions: the tab, a card for the overview (an
+[EntityCardBlueprint](../entity-card-blueprint/)) and a page (a
+[PageBlueprint](../page-blueprint/)). It puts all three route refs in `routes`.
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
 ## Links on an entity page
 
-The route ref of the tab has no parameters, and the sub-route ref has one, `version`.
-The parameters of the entity are not part of them. `useRouteRef` takes them from the
-location of the app: on an entity page, the link is to the tab of the entity of that page.
+The route ref of the tab has no parameters, and the sub-route ref has one, `version`. The
+parameters of the entity are not part of them. `useRouteRef` takes them from the current
+location of the app. So on an entity page, the link goes to the tab of that page's entity.
 
-That is all the card and the tab need. The card is in another tab, the overview, and its
-link works the same way, because the overview is on the same entity page.
+That is all the card and the tab need. The card is in another tab, the overview, and its link
+works the same way, because the overview is on the same entity page.
 
 ## Links from everywhere else
 
-A page outside the catalog has no entity in its path. There, `useRouteRef` throws an error
-for the route of a tab:
+A page outside the catalog has no entity in its path. There, `useRouteRef` throws an error for
+the route of a tab:
 
 ```text
 Cannot route to routeRef{id=releases.releases} with parent
 routeRef{id=catalog.catalogEntity} as it has parameters
 ```
 
-The same hook is no help for a link to another entity either: on the page of the shop
-frontend, it always makes paths of the shop frontend.
+The hook doesn't help with a link to another entity either. On the page of the shop frontend,
+it always makes paths of the shop frontend.
 
-For both, the hook `useReleasePath` of the plugin takes two steps:
+For both cases, the plugin's hook `useReleasePath` takes two steps:
 
-1. `entityRouteRef` of `@backstage/plugin-catalog-react` gives the path of the entity page.
-2. The route resolution API (`coreApis.routeResolution`) resolves the route of the tab
-   with that path as `sourcePath`, as if the app were on the page of that entity.
+1. `useRouteRef(entityRouteRef)`, with `entityRouteRef` from `@backstage/plugin-catalog-react`,
+   gives the path of the entity page.
+2. The route resolution API (`coreApis.routeResolution`) resolves the route of the tab with
+   that path as `sourcePath`, as if the app were on the page of that entity.
 
-No part of the path is in the code, and the links follow when the config of an app gives
-the tab another path.
+No part of the path is hard-coded. If the config of an app gives the tab another path, the
+links follow.
 
 ## Things to know
 
-- The path of an entity content can have a slash at its start or not. The entity page
-  removes it.
-- The entity does not come from the path. `useEntity` returns it, and `useRouteRefParams`
-  only has the parameters of the sub-route.
-- The tab gets all paths below its own. A path that none of its routes has shows an empty
-  tab, so add a route for that case if the tab needs one.
-- The entity page of the catalog plugin still uses React Router without the adapter. The
-  routes of a tab work without `ReactRouterV6PageRouter` as well, and then the console has
-  one more warning that asks for it.
-- The config of an app can change the path and the title of a tab:
-  `entity-content:releases` with `config: { path: '/versions' }`. Links that are made from
-  route refs follow. A link that is put together from the path of the entity and the text
-  `/releases` shows "404" in the entity page.
-- The filter of the tab is not part of the route. A link to the tab of an entity that the
-  filter excludes also shows "404" in the entity page. This plugin only links to
+- **Leading slash:** the path of an entity content can start with a slash or not. The entity
+  page removes it.
+- **Where the entity comes from:** not from the path. `useEntity` returns it, and
+  `useRouteRefParams` only has the parameters of the sub-route.
+- **Unknown paths:** the tab gets all paths below its own. A path that matches none of its
+  routes shows an empty tab, so add a route for that case if the tab needs one.
+- **React Router:** the entity page of the catalog plugin still uses React Router without the
+  adapter. The routes of a tab also work without `ReactRouterV6PageRouter`, but then the
+  console shows one more warning that asks for it.
+- **Path from config:** the config of an app can change the path and the title of a tab (see
+  [app.extensions](../app-extensions-config/)). Links made from route refs follow. A link
+  built from the entity path plus the text `/releases` shows "404" on the entity page.
+
+  ```yaml
+  app:
+    extensions:
+      - entity-content:releases:
+          config:
+            path: /versions
+  ```
+
+- **Filter:** the filter of the tab is not part of the route. A link to the tab of an entity
+  that the filter excludes also shows "404" on the entity page. This plugin only links to
   components, as its filter says.
-- With the route refs in `routes` of the plugin, another plugin can link to the tab with
-  an external route. The same limits apply to it: the link works on an entity page, or
-  with the route resolution API.
+- **Other plugins:** with the route refs in `routes` of the plugin, another plugin can link to
+  the tab with an [external route](../route-bindings/). The same limits apply: the link works
+  on an entity page, or with the route resolution API.
+
+## Related posts
+
+- [Routes and sub-routes](../routes-and-sub-routes/): route refs and sub-route refs for pages.
+- [EntityContentBlueprint](../entity-content-blueprint/): the basics of tabs on entity pages.
+- [page:catalog/entity](../catalog-entity-page/): the entity page that hosts the tabs.
+- [External routes and their bindings](../route-bindings/): links between plugins.
+- [Translated titles](../translated-titles/): titles of pages, sub-pages and entity tabs.
 
 This post is part of a series about
 [the extension blueprints of the new frontend system](../extension-blueprints/).
