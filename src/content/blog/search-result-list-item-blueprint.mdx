@@ -1,8 +1,6 @@
 ---
 title: 'SearchResultListItemBlueprint: how a search result looks'
-description:
-  A module that renders the questions of a FAQ plugin in the search results, with its own
-  component next to the item of the catalog. Predicate, props, defaults and analytics.
+description: A module renders FAQ questions in the search results with its own component. Predicate, props, defaults and analytics of the blueprint.
 pubDate: 2026-12-06T10:00:00Z
 tags: [backstage, search, developers]
 ---
@@ -45,8 +43,8 @@ The **`component`** is loaded lazily, when the first result for it is rendered. 
 - `rank`: the position of the result.
 - `icon`: the `icon` param of the extension.
 
-The module uses `pluginId: 'faq'`, so the item belongs to the FAQ plugin. A plugin can also list the
-extension directly.
+The module has `pluginId: 'faq'`, so the item belongs to the FAQ plugin, and an app can install it
+without a change to that plugin. A plugin can also list the item in its own `extensions`.
 
 ## The app
 

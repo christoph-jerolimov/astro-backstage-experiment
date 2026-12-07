@@ -117,8 +117,8 @@ off. [app.extensions in depth](../app-extensions-config/) covers the rest of thi
 - The data refs are the contract between the extensions and their parent. Expose them with
   `dataRefs`, as in `DashboardWidgetBlueprint.dataRefs.widget`, instead of exporting the refs
   one by one.
-- `make` takes `params` only. Use `makeWithOverrides` when an extension needs more, such as an
-  extra input, as the dashboard page does with `PageBlueprint`.
+- `make` only fills in the parameters of a blueprint. Use `makeWithOverrides` when an extension
+  needs more, such as an extra input, as the dashboard page does with `PageBlueprint`.
 - Without a blueprint, an extension is created with `createExtension`. It takes the same options,
   and a factory without parameters.
 - The [app visualizer](../app-visualizer/) shows the new kind, the input and the widgets of a
@@ -126,8 +126,8 @@ off. [app.extensions in depth](../app-extensions-config/) covers the rest of thi
 
 ## Related posts
 
-- [The extension blueprints of the new frontend system](../extension-blueprints/): the
-  blueprints of the framework and its plugins, with an example for each.
+- [SubPageBlueprint](../sub-page-blueprint/): a page that gets its tabs from extensions of other
+  plugins, with a blueprint of the framework.
 - [HomePageWidgetBlueprint](../home-page-widget-blueprint/) and
   [EntityCardBlueprint](../entity-card-blueprint/): blueprints of real plugins that work like
   this one.
