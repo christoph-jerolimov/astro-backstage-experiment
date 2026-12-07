@@ -102,12 +102,17 @@ The tags and their descriptions are in `src/tags.ts`. Every post says who it is 
 | A plugin, like `catalog` | The plugin that the post is mostly about |
 | `users` or `developers`  | Who the post is for                      |
 
-- The tag of the plugin is the ID of the plugin: `app`, `app-visualizer`, `catalog`, `home`,
-  `permission`, `scaffolder`, `search` or `techdocs`. A post about the framework itself,
+- The tag of the plugin is the ID of the plugin: `api-docs`, `app`, `app-visualizer`, `auth`,
+  `catalog`, `home`, `kubernetes`, `notifications`, `permission`, `scaffolder`, `search`,
+  `techdocs` or `user-settings`. A post about the framework itself,
   like the one about the `PageBlueprint`, has `frontend-system` in its place. The posts about
   Backstage UI have `ui`.
-- `users` is for posts that only need the config of an app. `developers` is for posts with
-  code for a plugin or a module.
+- `users` is for technical readers who have not used Backstage yet and want to know what
+  it is and what it does. These posts explain every term and need no Backstage code.
+- `developers` is for people who already work with Backstage: adopters who run and
+  configure an app (with or without their own plugins), plugin authors and maintainers.
+  These posts assume that the reader knows the basics, and go straight to the config and
+  code. A post about the `app.extensions` config is for developers too.
 - The posts of the series for beginners also have `getting-started`. The ones about
   Backstage as a whole have no plugin.
 - The posts about the blog itself have the tag `astro`, and an audience too.
