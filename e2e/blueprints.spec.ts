@@ -6,6 +6,9 @@ import { backstageAppsLoaded } from './helpers';
 
 const OVERVIEW = 'extension-blueprints';
 
+// The start page for developers. The overview links to it for readers who are new to plugins.
+const START_PAGE = 'developing-plugins';
+
 const BLUEPRINT_POSTS = [
   'page-blueprint',
   'sub-page-blueprint',
@@ -91,7 +94,9 @@ test.describe('overview of the blueprints', () => {
     const hrefs = await page
       .locator('article a[href^="../"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-    expect([...new Set(hrefs)].sort()).toEqual(BLUEPRINT_POSTS.map((post) => `../${post}/`).sort());
+    expect([...new Set(hrefs)].sort()).toEqual(
+      [START_PAGE, ...BLUEPRINT_POSTS].map((post) => `../${post}/`).sort(),
+    );
 
     await page.getByRole('link', { name: 'SubPageBlueprint' }).click();
     await expect(page).toHaveURL(/\/blog\/sub-page-blueprint\/$/);

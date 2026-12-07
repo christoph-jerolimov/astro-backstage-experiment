@@ -3,6 +3,136 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 // The guides for plugin developers. Their apps have a plugin of the post beside the real
 // plugins of Backstage.
 
+test.describe('developing plugins', () => {
+  const title = 'Plugin parts app';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/developing-plugins/');
+    return started(page);
+  }
+
+  /** A switch of the panel starts the app again, on the page of the Shop API. */
+  async function started(page: Page): Promise<Locator> {
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(app.getByRole('heading', { name: 'Shop API' })).toBeVisible();
+    return app;
+  }
+
+  const navigation = (app: Locator) => app.getByRole('navigation', { name: 'App navigation' });
+  const tabs = (app: Locator) => app.getByRole('navigation', { name: 'Content navigation' });
+  const part = (page: Page, id: string) =>
+    page.getByRole('checkbox', { name: new RegExp(`^${id} `) });
+  const config = (page: Page) => page.getByLabel('app-config.yaml');
+  const card = (app: Locator) =>
+    app
+      .locator('article')
+      .filter({ has: app.page().getByRole('heading', { name: 'Latest release' }) });
+  const banner = (app: Locator) => app.getByRole('status');
+  const releases = (app: Locator, name: string) =>
+    app.getByRole('list', { name }).getByRole('listitem');
+
+  test('the plugin adds a page, a card, a tab and a banner to the app', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(config(page)).toHaveText('# No entries: all extensions of the plugin are on.');
+    await expect(navigation(app).getByRole('link')).toHaveText(['Catalog', 'Releases']);
+    await expect(banner(app)).toContainText('Release freeze until Monday');
+    await expect(banner(app)).toContainText('Added by app-root-element:releases/freeze');
+    await expect(card(app)).toContainText('v42, yesterday: Faster search');
+    await expect(card(app)).toContainText('Added by entity-card:releases/latest');
+
+    await tabs(app).getByRole('link', { name: 'Releases' }).click();
+    await expect(releases(app, 'Releases of Shop API')).toHaveText([
+      'shop-api v42, yesterday: Faster search',
+      'shop-api v41, last week: Orders endpoint',
+    ]);
+    await expect(app.getByText('Added by entity-content:releases/history')).toBeVisible();
+
+    // The link of the card is the route of the page of the plugin.
+    await tabs(app).getByRole('link', { name: 'Overview' }).click();
+    await card(app).getByRole('link', { name: 'All releases' }).click();
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Releases');
+    await expect(releases(app, 'All releases')).toHaveCount(5);
+    await expect(app.getByText('Added by page:releases')).toBeVisible();
+    // The banner is not a part of a page.
+    await expect(banner(app)).toContainText('Release freeze until Monday');
+  });
+
+  test('the API of the plugin has no switch', async ({ page }) => {
+    await open(page);
+
+    await expect(page.getByRole('checkbox')).toHaveCount(5);
+    await expect(part(page, 'api:releases')).toBeChecked();
+    await expect(part(page, 'api:releases')).toBeDisabled();
+  });
+
+  test('without the card the page of the component has the other parts', async ({ page }) => {
+    await open(page);
+    await part(page, 'entity-card:releases/latest').uncheck();
+    const app = await started(page);
+
+    await expect(config(page)).toHaveText(
+      'app:\n  extensions:\n    - entity-card:releases/latest: false',
+    );
+    await expect(app.getByRole('heading', { name: 'About' })).toBeVisible();
+    await expect(card(app)).toHaveCount(0);
+    await expect(tabs(app).getByRole('link', { name: 'Releases' })).toBeVisible();
+    await expect(banner(app)).toBeVisible();
+
+    // The switch turns it on again.
+    await part(page, 'entity-card:releases/latest').check();
+    await expect(card(await started(page))).toBeVisible();
+    await expect(config(page)).toHaveText('# No entries: all extensions of the plugin are on.');
+  });
+
+  test('without the page there is no item in the navigation and no link in the card', async ({
+    page,
+  }) => {
+    await open(page);
+    await part(page, 'page:releases').uncheck();
+    const app = await started(page);
+
+    await expect(navigation(app).getByRole('link')).toHaveText(['Catalog']);
+    await expect(card(app)).toContainText('v42, yesterday: Faster search');
+    await expect(card(app).getByRole('link', { name: 'All releases' })).toHaveCount(0);
+  });
+
+  test('without the tab and the banner only the card is left', async ({ page }) => {
+    await open(page);
+    await part(page, 'entity-content:releases/history').uncheck();
+    await started(page);
+    await part(page, 'app-root-element:releases/freeze').uncheck();
+    const app = await started(page);
+
+    await expect(config(page)).toHaveText(
+      'app:\n  extensions:\n    - entity-content:releases/history: false\n    - app-root-element:releases/freeze: false',
+    );
+    await expect(card(app)).toBeVisible();
+    await expect(banner(app)).toHaveCount(0);
+    await expect(tabs(app).getByRole('link', { name: 'Releases' })).toHaveCount(0);
+    await expect(navigation(app).getByRole('link', { name: 'Releases' })).toBeVisible();
+  });
+
+  test('the post links to every guide', async ({ page }) => {
+    await page.goto('/blog/developing-plugins/');
+    const path = page.locator('main ol').filter({ hasText: 'Your first plugin' });
+
+    await expect(path.getByRole('link')).toHaveText([
+      'Your first plugin',
+      'Testing a plugin',
+      'User identity in a plugin',
+      'Six ways to change a plugin that is not yours',
+      'Migrating a plugin from the old frontend system',
+    ]);
+    for (const link of await path.getByRole('link').all()) {
+      const response = await page.request.get(
+        new URL((await link.getAttribute('href'))!, page.url()).href,
+      );
+      expect(response.status(), await link.innerText()).toBe(200);
+    }
+  });
+});
+
 test.describe('user identity', () => {
   const title = 'My work app';
 
