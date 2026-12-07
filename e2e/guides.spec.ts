@@ -121,6 +121,7 @@ test.describe('developing plugins', () => {
       'Your first plugin',
       'Testing a plugin',
       'User identity in a plugin',
+      'Config in a plugin',
       'Six ways to change a plugin that is not yours',
       'Migrating a plugin from the old frontend system',
     ]);
@@ -540,6 +541,17 @@ test.describe('testing a plugin', () => {
     });
   }
 
+  test('a click on the selected case keeps the result of the check', async ({ page }) => {
+    const app = await open(page);
+    await expect(card(app)).toContainText(expected[0][1]);
+    await expect(check(page)).toHaveText('Passed. The text is in the app.');
+
+    // The app is complete now, nothing in it changes any more.
+    await cases(page).getByRole('button', { name: expected[0][0] }).click();
+    await expect(cases(page).getByRole('button', { pressed: true })).toHaveText(expected[0][0]);
+    await expect(check(page)).toHaveText('Passed. The text is in the app.');
+  });
+
   test('the check waits when the text is not in the app', async ({ page }) => {
     const app = await open(page);
     await expect(check(page)).toHaveText('Passed. The text is in the app.');
@@ -635,4 +647,150 @@ test.describe('migrating a plugin', () => {
       await expect(shifts(app)).toHaveText(bothShifts);
     });
   }
+});
+
+test.describe('config in a plugin', () => {
+  const title = 'Status portal';
+
+  async function open(page: Page): Promise<Locator> {
+    await page.goto('/blog/plugin-config/');
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(services(app)).toHaveCount(3);
+    return app;
+  }
+
+  /** Another `app-config.yaml` starts the app again. */
+  async function choose(page: Page, name: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'The app-config.yaml of the app' })
+      .getByRole('button', { name, exact: true })
+      .click();
+    return page.locator(`[data-backstage-app="${title}"]`);
+  }
+
+  const services = (app: Locator) =>
+    app.getByRole('list', { name: 'Services' }).getByRole('listitem');
+  /** The file of the app, as its author wrote it. */
+  const file = (page: Page) => page.getByLabel('app-config.yaml', { exact: true });
+  const schema = (page: Page) =>
+    page.getByRole('checkbox', { name: 'The package of the plugin has a config schema' });
+  const valid = (page: Page) => page.getByRole('status', { name: 'The check of the config' });
+  const mistakes = (page: Page) => page.getByRole('alert', { name: 'The check of the config' });
+  /** The part of the file that the browser gets. */
+  const browser = (page: Page) => page.getByLabel('What the app in the browser gets');
+  const notSetUp = 'The status plugin is not set up.';
+
+  test('the plugin reads all its keys, and the browser does not get the token', async ({
+    page,
+  }) => {
+    const app = await open(page);
+
+    await expect(services(app)).toHaveText([
+      'Shop API (shop-api): Operational',
+      'Payments (payments): Degraded',
+      'invoice-worker (invoice-worker): Operational',
+    ]);
+    await expect(app.getByText('The page asks every 30 seconds.')).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Open the status page' })).toHaveAttribute(
+      'href',
+      'https://status.example.com',
+    );
+    await expect(valid(page)).toHaveText('The config is valid.');
+    await expect(file(page)).toContainText('apiToken: ${STATUS_API_TOKEN}');
+    await expect(browser(page)).toContainText('url: https://status.example.com');
+    await expect(browser(page)).toContainText('refreshSeconds: 30');
+    await expect(browser(page)).not.toContainText('apiToken');
+  });
+
+  test('the code has defaults for the optional keys', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'Only the required key');
+
+    await expect(app.getByText('The page asks every 60 seconds.')).toBeVisible();
+    await expect(app.getByText('The config lists no services.')).toBeVisible();
+    await expect(valid(page)).toHaveText('The config is valid.');
+    await expect(browser(page)).toHaveText(
+      'status:\n  provider:\n    url: https://status.example.com',
+    );
+  });
+
+  test('a wrong type is found by the check, and by the config API', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'A wrong type');
+
+    await expect(mistakes(page).getByRole('listitem')).toHaveText([
+      'Config must be number { type=number } at /status/refreshSeconds',
+    ]);
+    await expect(
+      app
+        .getByText(
+          "Unable to convert config value for key 'status.refreshSeconds' in 'app-config.yaml' to a number",
+        )
+        .first(),
+    ).toBeVisible();
+    await expect(services(app)).toHaveCount(0);
+  });
+
+  test('a missing key is found by the check, and by the config API', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'A missing key');
+
+    await expect(mistakes(page).getByRole('listitem')).toHaveText([
+      "Config must have required property 'url' { missingProperty=url } at /status/provider",
+    ]);
+    await expect(
+      app
+        .getByText("Missing required config value at 'status.provider.url' in 'app-config.yaml'")
+        .first(),
+    ).toBeVisible();
+  });
+
+  test('an app without the key of the plugin is valid', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'No key of the plugin');
+
+    await expect(app.getByText(notSetUp)).toBeVisible();
+    await expect(valid(page)).toHaveText('The config is valid.');
+    await expect(browser(page)).toHaveText('Nothing of this file.');
+    await expect(file(page)).toHaveCount(0);
+  });
+
+  test('the page has a config of its own under app.extensions', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'Config of the page');
+
+    await expect(services(app)).toHaveText([
+      'Shop API: Operational',
+      'Payments: Degraded',
+      'invoice-worker: Operational',
+    ]);
+    await expect(app.getByText('Service status').first()).toBeVisible();
+    await expect(browser(page)).toContainText(
+      'app:\n  extensions:\n    - page:status:\n        config:\n          title: Service status\n          compact: true',
+    );
+    await expect(valid(page)).toHaveText('The config is valid.');
+  });
+
+  test('without a schema the browser gets no key of the plugin', async ({ page }) => {
+    const app = await open(page);
+
+    await schema(page).uncheck();
+    await expect(app.getByText(notSetUp)).toBeVisible();
+    await expect(valid(page)).toHaveText(
+      'The config is valid: without a schema, there is nothing to check.',
+    );
+    await expect(browser(page)).toHaveText('Nothing of this file.');
+    await expect(file(page)).toContainText('url: https://status.example.com');
+
+    // The config of an extension needs no schema of the package.
+    await choose(page, 'Config of the page');
+    await expect(app.getByText(notSetUp)).toBeVisible();
+    await expect(app.getByText('Service status').first()).toBeVisible();
+    await expect(browser(page)).toHaveText(
+      'app:\n  extensions:\n    - page:status:\n        config:\n          title: Service status\n          compact: true',
+    );
+
+    await schema(page).check();
+    await expect(services(app)).toHaveCount(3);
+  });
 });

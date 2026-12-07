@@ -66,8 +66,12 @@ export default function TestCasesApp() {
         choices={choices}
         selected={selected}
         onSelect={(index) => {
-          setFound(false);
-          setSelected(index);
+          // Another case starts the app again, and the check with it. The selected case
+          // changes nothing: the app stays, so no change of it would run the check again.
+          if (index !== selected) {
+            setFound(false);
+            setSelected(index);
+          }
         }}
       />
       <div ref={frame}>

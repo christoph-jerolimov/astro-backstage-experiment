@@ -158,6 +158,7 @@ export const sections: Section[] = [
       'your-first-plugin',
       'testing-a-plugin',
       'migrating-a-plugin',
+      'plugin-config',
     ],
   },
   {

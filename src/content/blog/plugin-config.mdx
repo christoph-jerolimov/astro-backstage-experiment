@@ -1,0 +1,239 @@
+---
+title: 'Config in a plugin: a schema, and the config API'
+description: A plugin reads its settings from the app-config.yaml with the config API. A schema in the package says which keys exist, which type they have, and which of them the browser may see.
+pubDate: 2026-12-16T17:00:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PluginConfigApp from '../../backstage/plugin-config/PluginConfigApp.astro';
+import schemaSource from '../../backstage/plugin-config/config.d.ts?raw';
+import readSource from '../../backstage/plugin-config/statusConfig.ts?raw';
+import pluginSource from '../../backstage/plugin-config/statusPlugin.tsx?raw';
+
+A plugin that works for one company has addresses and names in its code. A plugin for
+every company reads them from the config of the app. This guide is about the three parts
+of that:
+
+1. A **schema** in the package of the plugin. It says which keys the plugin has.
+2. The **config API**. The plugin reads its keys with it.
+3. The **config of an extension**. It is a second place for settings, with other rules.
+
+This app has a plugin with the page **Status**. The buttons are `app-config.yaml` files:
+
+<AppFrame>
+  <PluginConfigApp />
+</AppFrame>
+
+- **All keys** is the file as its author meant it. Compare the file with the box **What the
+  app in the browser gets**: the token is not there.
+- **Only the required key** has one key. The page works, with 60 seconds and without
+  services.
+- **A wrong type** and **A missing key** are mistakes. The check finds both. The page shows
+  the error of the config API, with the key in the message.
+- **No key of the plugin** is a valid file. The plugin is installed and not set up, and the
+  page says so.
+- **Config of the page** has two more lines for the page itself: another title, and a short
+  list.
+- Select **All keys** again, and turn **The package of the plugin has a config schema**
+  off. The file is the same. The browser gets nothing of it, and the page says that the
+  plugin is not set up.
+
+The last one is the most common surprise with config in a frontend plugin. The file is
+right, the code is right, and the value is `undefined`.
+
+## The schema
+
+The browser does not get the `app-config.yaml`. The backend that serves the app gives it
+the part of the config that is meant for it, and the schemas of the installed packages say
+which part that is. A key without a schema stays in the backend.
+
+The schema of a plugin is a TypeScript file, `config.d.ts` at the root of the package:
+
+<Code code={schemaSource} lang="ts" themes={codeThemes} />
+
+The file is an interface with the name `Config`. Three things in it are for the config
+loader of Backstage:
+
+- **The types.** A string, a number, a list of objects. `config:check` compares the files
+  of the app with them.
+- **The question marks.** A key without one is required. Here the whole key `status` is
+  optional, so an app can install the plugin before somebody writes its config. Inside
+  `status`, the address is required.
+- **The tags.** `@visibility frontend` gives the value of one key to the browser.
+  `@deepVisibility frontend` does the same for a key and everything below it. That is for
+  lists and objects.
+
+| Visibility | Who gets the value                         | Use it for                         |
+| :--------- | :----------------------------------------- | :--------------------------------- |
+| `frontend` | The app in the browser, and backends       | What the frontend plugin reads     |
+| `backend`  | Only backends. This is the default         | What only the backend plugin reads |
+| `secret`   | Only backends, and `config:print` hides it | Tokens, passwords, keys            |
+
+Two lines in the `package.json` tell Backstage about the file, and put it into the
+published package:
+
+```json
+{
+  "files": ["dist", "config.d.ts"],
+  "configSchema": "config.d.ts"
+}
+```
+
+A frontend plugin and its backend plugin usually have the same keys. Then each package has
+a `config.d.ts` for the keys that it reads. The token above would be in the schema of the
+backend plugin.
+
+## Read the config
+
+The config API is `coreApis.config`. It has a method for every type, each one in two
+forms:
+
+| Method                                                | The answer                                  |
+| :---------------------------------------------------- | :------------------------------------------ |
+| `getString(key)`, `getNumber(key)`, `getBoolean(key)` | The value. Throws when the key is missing   |
+| `getOptionalString(key)`, and so on                   | The value, or `undefined`                   |
+| `getStringArray(key)`                                 | A list of texts                             |
+| `getConfig(key)`, `getOptionalConfig(key)`            | An object, as a config of its own           |
+| `getConfigArray(key)`                                 | A list of objects, each a config of its own |
+| `has(key)`, `keys()`                                  | If a key is there, and which keys are there |
+
+All of them throw for a value of the wrong type. The message names the key and the file:
+`Missing required config value at 'status.provider.url' in 'app-config.yaml'`. That is the
+message that the person who runs the app needs, so let it through.
+
+The plugin of this post reads its config in one function:
+
+<Code code={readSource} lang="ts" themes={codeThemes} />
+
+- **Required means `getString`.** Do not write `getOptionalString(key)!` or a check of your
+  own. The error of the config API is better than yours.
+- **A default is `?? value`.** The schema can't have defaults. Write the default into the
+  comment of the key in the schema, so that people find it.
+- **`getOptionalNumber` takes `'45'`.** A value from a variable of the environment is a
+  text. The config API converts it, and throws for a text that is no number.
+
+## Read it once
+
+A function with a `Config` as its parameter is easy to test, and easy to call. The best
+place for the call is the API of the plugin:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The factory of the API has the config API as a dependency, and reads the settings when the
+app creates the API. The components ask the API. No component has a key of the config in
+its code, and a test of a component needs no config.
+
+When the function throws, it throws in the factory. The first extension that uses the API
+shows the error in its error boundary, and the rest of the app works. That is what the
+buttons **A wrong type** and **A missing key** show.
+
+## The config of an extension
+
+The page of the plugin has one more setting, `compact`. It is not in the `config.d.ts`,
+and it is not under the key `status`. It is the config of one extension:
+
+```yaml
+app:
+  extensions:
+    - page:status:
+        config:
+          title: Service status
+          compact: true
+```
+
+The schema of this config is in the code of the extension, as `configSchema`. A blueprint
+already has one: every page has `path` and `title`. `makeWithOverrides` adds keys to it,
+and the factory gets the values with their types. `z.boolean().default(false)` is a key
+that an app can leave out.
+
+This config needs no visibility. Everything under `app.extensions` is for the browser.
+The app checks it at its start. With a wrong type, the app does not start, and says which
+extension has the problem. See [the config of extensions](../app-extensions-config/) for
+all forms of an entry.
+
+## Which of the two
+
+| The setting                                          | Where                   |
+| :--------------------------------------------------- | :---------------------- |
+| Is a fact about the company: an address, a list      | A key of the plugin     |
+| Is needed by the backend plugin too                  | A key of the plugin     |
+| Is the same for all extensions of the plugin         | A key of the plugin     |
+| Changes how one extension looks or where it is       | Config of the extension |
+| Could have another value for a second copy of a card | Config of the extension |
+
+One address is not in the list: the one of the own backend. A plugin asks the discovery
+API for it, `discoveryApi.getBaseUrl('status')`, or uses the fetch API with a
+`plugin://status/` address. See [User identity in a plugin](../user-identity/).
+
+## Test it
+
+The function takes a `Config`, and `ConfigReader` of `@backstage/config` makes one out of
+an object:
+
+```ts
+import { ConfigReader } from '@backstage/config';
+
+it('has a default for the seconds', () => {
+  const config = new ConfigReader({ status: { provider: { url: 'https://example.com' } } });
+
+  expect(readStatusSettings(config)?.refreshSeconds).toBe(60);
+});
+
+it('names the missing key', () => {
+  const config = new ConfigReader({ status: { provider: {} } });
+
+  expect(() => readStatusSettings(config)).toThrow("'status.provider.url'");
+});
+```
+
+For a test that renders an extension, `mockApis.config({ data })` of
+`@backstage/frontend-test-utils` is a config API with these values, and
+`createExtensionTester(extension, { config })` takes the config of the extension. See
+[Testing a plugin](../testing-a-plugin/).
+
+## Things to know
+
+- **No visibility, no value.** If a key is `undefined` in the browser and has a value in
+  the file, look at the schema first. `yarn backstage-cli config:print --frontend` prints
+  what the browser gets.
+- **Everything with `frontend` is public.** The browser of every visitor has these values.
+  A token with `@visibility frontend` is a leaked token.
+- **The schema is not checked in the browser.** `yarn backstage-cli config:check` compares
+  the files with the schemas, so run it in the CI of the app. The app in the browser trusts
+  what it gets. Read with the methods of the config API: they check the type again.
+- **The file has to be in `files`.** A package that is published without its `config.d.ts`
+  works in the repository of the plugin, and has no config in every other project.
+- **Use one key at the top, with the name of the plugin.** `status.provider.url` and not
+  `statusUrl`. All keys of a plugin are then at one place in the file.
+- **Do not read the keys of other plugins.** Their schema belongs to them and can change.
+  The exceptions are the keys of the framework, like `app.title` and `organization.name`.
+- **Config is for the installation, not for the user.** What a user chooses belongs into
+  the storage API. What changes while the app runs comes from a backend.
+- **Document the keys.** The comments of the schema are the documentation:
+  `yarn backstage-cli config:docs` shows them for all installed packages.
+
+## What is real in this post
+
+- The plugin is a plugin as in a real app. It reads with the config API of the app, and the
+  errors on the page are the errors of `ConfigReader`.
+- The `config.d.ts` is the file as a package has it. The Backstage CLI makes a JSON schema
+  out of such a file. Here that schema is written by hand, and a unit test compares it with
+  the file.
+- There is no backend. Two functions do its part in the browser: one checks a file with
+  the schema, in the words of `config:check`, and one takes the keys with the visibility
+  `frontend`. The real ones also know formats, enums and more keywords of JSON schema.
+- The checkbox takes the schema away, as if the `package.json` had no `configSchema`.
+
+## More
+
+- [The app-config.yaml](../app-config/) is the view of the people who write the file: more
+  than one file, variables of the environment, and the visibilities.
+- [The config of extensions](../app-extensions-config/) has all forms of an entry of
+  `app.extensions`.
+- [Your own blueprint](../custom-extension-blueprint/) has a `configSchema` for all
+  extensions of a kind.
+- [`ApiBlueprint`](../api-blueprint/) is the extension that reads the config here.
+- [Developing plugins for Backstage](../developing-plugins/) lists all guides.
