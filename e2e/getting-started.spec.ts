@@ -2008,3 +2008,520 @@ test.describe('user settings', () => {
     await expect(app.getByText('grace@example.com')).toBeVisible();
   });
 });
+
+test.describe('teams and people', () => {
+  const title = 'Organization portal';
+
+  const open = (page: Page) => openApp(page, 'teams-and-people', title);
+
+  /** A config starts the portal again, on the page of the department. */
+  async function choose(page: Page, name: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'Config of the org plugin' })
+      .getByRole('button', { name })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(entityTitle(app)).toHaveText('Engineering');
+    return app;
+  }
+
+  const config = (page: Page) => page.getByLabel('app-config.yaml');
+  /** A card of the org plugin, by a part of its title. */
+  const card = (app: Locator, name: string | RegExp) =>
+    app.locator('article').filter({ has: app.page().getByRole('heading', { name }) });
+  const members = (app: Locator) => card(app, /members \(/);
+  const ownership = (app: Locator) => card(app, 'Ownership');
+  /** The tiles of the ownership card: a count, a type and a kind. */
+  const tiles = (app: Locator) => ownership(app).getByRole('link');
+
+  const everything = [
+    /2\s*services/i,
+    /1\s*website/i,
+    /1\s*openapi/i,
+    /1\s*system/i,
+    /1\s*database/i,
+  ];
+
+  test('the page of a department has its profile, its member and its teams', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(entityTitle(app)).toHaveText('Engineering');
+    await expect(app.getByRole('link', { name: 'engineering@example.com' })).toBeVisible();
+    await expect(app.getByRole('heading', { name: 'Engineering members (1 of 1)' })).toBeVisible();
+    await expect(members(app)).toContainText('Margaret');
+    await expect(members(app)).toContainText('Head of engineering.');
+    // Without a config only the ownership card has a switch.
+    await expect(app.getByRole('switch')).toHaveCount(1);
+    await expect(config(page)).toHaveCount(0);
+
+    await app.getByRole('link', { name: 'Team Web' }).click();
+    await expect(entityTitle(app)).toHaveText('Team Web');
+    await expect(app.getByRole('heading', { name: 'Team Web members (2 of 2)' })).toBeVisible();
+    await expect(members(app)).toContainText('Ada');
+    await expect(members(app)).toContainText('Alan');
+    // The parent group is a link back.
+    await app.getByRole('link', { name: 'Engineering' }).click();
+    await expect(entityTitle(app)).toHaveText('Engineering');
+  });
+
+  test('a team owns software, and a tile opens the catalog with a filter', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('link', { name: 'Team Backend' }).click();
+
+    await expect(app.getByRole('heading', { name: 'Team Backend members (2 of 2)' })).toBeVisible();
+    await expect(tiles(app)).toHaveText([
+      /2\s*services/i,
+      /1\s*openapi/i,
+      /1\s*system/i,
+      /1\s*database/i,
+    ]);
+
+    await tiles(app).first().click();
+    await expect(
+      app.getByRole('heading', { name: 'All service Components (2)', level: 2 }),
+    ).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop API' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Invoice worker' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toHaveCount(0);
+  });
+
+  test('a department owns nothing itself, and everything with the switch', async ({ page }) => {
+    const app = await open(page);
+
+    await expect(ownership(app)).toBeVisible();
+    await expect(tiles(app)).toHaveCount(0);
+
+    await app.getByText('Include indirect ownership').click();
+    await expect(tiles(app)).toHaveText(everything);
+  });
+
+  test('the page of a person has the teams of the person and what they own', async ({ page }) => {
+    const app = await open(page);
+    await app.getByRole('link', { name: 'Team Backend' }).click();
+    await expect(members(app)).toContainText('Linus');
+
+    await members(app).getByText('Grace', { exact: true }).click();
+    await expect(entityTitle(app)).toHaveText('Grace');
+    await expect(app.getByRole('link', { name: 'grace@example.com' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Team Backend' })).toBeVisible();
+    // For a person the card starts with the groups of the person.
+    await expect(tiles(app)).toHaveText([
+      /2\s*services/i,
+      /1\s*openapi/i,
+      /1\s*system/i,
+      /1\s*database/i,
+    ]);
+  });
+
+  test('a person of the department itself owns nothing', async ({ page }) => {
+    const app = await open(page);
+
+    await members(app).getByText('Margaret', { exact: true }).click();
+    await expect(entityTitle(app)).toHaveText('Margaret');
+    await expect(app.getByRole('link', { name: 'Engineering' })).toBeVisible();
+    await expect(ownership(app)).toBeVisible();
+    await expect(tiles(app)).toHaveCount(0);
+  });
+
+  test('a config gives the members card a switch for the groups below', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'A switch for the members');
+
+    await expect(config(page)).toHaveText(
+      'app:\n  extensions:\n    - entity-card:org/members-list:\n        config:\n          showAggregateMembersToggle: true',
+    );
+    await expect(app.getByRole('switch')).toHaveCount(2);
+    await expect(app.getByRole('heading', { name: 'Engineering members (1 of 1)' })).toBeVisible();
+
+    await app.getByText('Include subgroups').click();
+    await expect(app.getByRole('heading', { name: 'Engineering members (5 of 5)' })).toBeVisible();
+    for (const name of ['Ada', 'Alan', 'Grace', 'Linus', 'Margaret']) {
+      await expect(members(app).getByText(name, { exact: true })).toBeVisible();
+    }
+
+    // The search field of the card filters the list.
+    await members(app).getByRole('searchbox').fill('gra');
+    await expect(members(app).getByText('Grace', { exact: true })).toBeVisible();
+    await expect(members(app).getByText('Ada', { exact: true })).toHaveCount(0);
+  });
+
+  test('a config starts both cards with the groups below', async ({ page }) => {
+    await open(page);
+    const app = await choose(page, 'Everything below, always');
+
+    await expect(app.getByRole('heading', { name: 'Engineering members (5 of 5)' })).toBeVisible();
+    await expect(tiles(app)).toHaveText(everything);
+    await expect(config(page)).toContainText('initialRelationAggregation: aggregated');
+  });
+});
+
+test.describe('registering a service', () => {
+  const title = 'Shop portal';
+  const host = 'https://git.example.com/shop';
+  const paymentsFile = `${host}/payments/blob/main/catalog-info.yaml`;
+
+  /** The portal opens on the page "Register an existing component". */
+  async function open(page: Page): Promise<Locator> {
+    const app = await openApp(page, 'registering-a-service', title);
+    await expect(field(app)).toBeVisible();
+    return app;
+  }
+
+  const field = (app: Locator) => app.locator('input[name="url"]');
+  const panel = (page: Page) => page.locator('#code-host');
+  const locations = (page: Page) =>
+    panel(page).getByRole('list', { name: /Locations that the catalog reads/ });
+
+  /** The panel types one of its four addresses into the field of the page. */
+  async function useAddress(page: Page, index: number) {
+    await panel(page).getByRole('button', { name: 'Use this address' }).nth(index).click();
+  }
+
+  /** The first address is a file that the catalog does not read so far. */
+  async function registerPayments(page: Page, app: Locator) {
+    await useAddress(page, 0);
+    await expect(field(app)).toHaveValue(paymentsFile);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+    await expect(
+      app.getByText('The following entities will be added to the catalog:'),
+    ).toBeVisible();
+    await app.getByRole('button', { name: 'Import' }).click();
+    await expect(
+      app.getByText('The following entities have been added to the catalog:'),
+    ).toBeVisible();
+  }
+
+  test('the catalog reads three files at the start', async ({ page }) => {
+    await open(page);
+
+    await expect(panel(page).getByRole('status')).toHaveText('No pull request so far.');
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+    await expect(locations(page).getByRole('listitem')).toHaveText([
+      `${host}/shop-frontend/blob/main/catalog-info.yaml`,
+      `${host}/shop-api/blob/main/catalog-info.yaml`,
+      `${host}/invoice-worker/blob/main/catalog-info.yaml`,
+    ]);
+  });
+
+  test('a file is registered with all its entities', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 0);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    // The review step lists what the file has. Nothing is saved so far.
+    await expect(
+      app.getByText('The following entities will be added to the catalog:'),
+    ).toBeVisible();
+    await expect(app.getByText('payments-api')).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+
+    await app.getByRole('button', { name: 'Import' }).click();
+    await expect(
+      app.getByText('The following entities have been added to the catalog:'),
+    ).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 4')).toBeVisible();
+    await expect(locations(page).getByRole('listitem').last()).toHaveText(paymentsFile);
+
+    await app.getByRole('button', { name: 'View Component' }).click();
+    await expect(entityTitle(app)).toHaveText('Payments API');
+    await expect(app.getByRole('link', { name: 'Team Backend' }).first()).toBeVisible();
+  });
+
+  test('a file that the catalog already reads is refreshed', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 1);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    await expect(
+      app.getByText('The following locations already exist in the catalog:'),
+    ).toBeVisible();
+    await expect(app.getByRole('button', { name: 'Import' })).toHaveCount(0);
+    await app.getByRole('button', { name: 'Refresh' }).click();
+    await expect(
+      app.getByText('A refresh was triggered for the following locations:'),
+    ).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+  });
+
+  test('a file with a mistake is not registered', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 2);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    await expect(app.getByText("must have required property 'owner'")).toBeVisible();
+    await expect(field(app)).toBeVisible();
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+  });
+
+  test('a repository without a file gets one with a pull request', async ({ page }) => {
+    const app = await open(page);
+
+    await useAddress(page, 3);
+    await app.getByRole('button', { name: 'Analyze' }).click();
+
+    // The form writes the file. It needs an owner.
+    await expect(app.locator('input[name="componentName"]')).toHaveValue('recommendations');
+    await app.getByRole('combobox').first().click();
+    await page.getByRole('option', { name: 'Team Web' }).click();
+    await app.getByRole('button', { name: 'Create PR' }).click();
+
+    await expect(app.getByText('The following Pull Request has been opened:')).toBeVisible();
+    const pullRequests = panel(page).getByRole('list', { name: 'Pull requests at the code host' });
+    await expect(pullRequests.getByRole('listitem')).toContainText([
+      '#1 in recommendations: Add catalog-info.yaml config file (open)',
+    ]);
+
+    // The location is registered before the file is there.
+    await app.getByRole('button', { name: 'Import' }).click();
+    await expect(
+      app.getByText('Your entities will be imported as soon as the Pull Request is merged.'),
+    ).toBeVisible();
+    await expect(locations(page).getByRole('listitem')).toHaveCount(4);
+    await expect(locations(page).getByRole('listitem').last()).toHaveText(
+      `${host}/recommendations/blob/main/catalog-info.yaml`,
+    );
+
+    await navigate(app, 'Catalog');
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'recommendations' })).toHaveCount(0);
+
+    await panel(page).getByRole('button', { name: 'Merge pull request #1' }).click();
+    await expect(pullRequests.getByRole('listitem')).toContainText(['(merged)']);
+    await expect(panel(page).getByRole('button', { name: /Merge pull request/ })).toHaveCount(0);
+
+    // The list of the catalog is read when the page opens.
+    await navigate(app, 'Register Existing Component');
+    await navigate(app, 'Catalog');
+    await expect(app.getByRole('link', { name: 'recommendations' })).toBeVisible();
+    await app.getByRole('link', { name: 'recommendations' }).click();
+    await expect(entityTitle(app)).toHaveText('recommendations');
+    await expect(app.getByRole('link', { name: 'Team Web' }).first()).toBeVisible();
+  });
+
+  test('an entity is unregistered with the location of its file', async ({ page }) => {
+    const app = await open(page);
+    await registerPayments(page, app);
+    await app.getByRole('button', { name: 'View Component' }).click();
+    await expect(entityTitle(app)).toHaveText('Payments API');
+
+    await app.getByRole('button', { name: 'More actions' }).click();
+    await page.getByRole('menuitem', { name: 'Unregister entity' }).click();
+    const dialog = page.getByRole('dialog', { name: /Are you sure you want to unregister/ });
+    await expect(dialog).toContainText('payments-api');
+    await expect(dialog).toContainText(`url:${paymentsFile}`);
+    await dialog.getByRole('button', { name: 'Unregister Location' }).click();
+
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Shop frontend' })).toBeVisible();
+    await expect(app.getByRole('link', { name: 'Payments', exact: true })).toHaveCount(0);
+  });
+
+  test('the panel says where the field for the address is', async ({ page }) => {
+    const app = await open(page);
+
+    await navigate(app, 'Catalog');
+    await useAddress(page, 0);
+    await expect(panel(page).getByRole('alert')).toContainText(
+      'Open "Register Existing Component" first.',
+    );
+
+    await navigate(app, 'Register Existing Component');
+    await useAddress(page, 0);
+    await expect(panel(page).getByRole('alert')).toHaveCount(0);
+    await expect(field(app)).toHaveValue(paymentsFile);
+  });
+
+  test('"Start again" forgets everything', async ({ page }) => {
+    const app = await open(page);
+    await registerPayments(page, app);
+    await expect(panel(page).getByText('Locations that the catalog reads: 4')).toBeVisible();
+
+    await panel(page).getByRole('button', { name: 'Start again' }).click();
+
+    await expect(panel(page).getByText('Locations that the catalog reads: 3')).toBeVisible();
+    await expect(field(app)).toHaveValue('');
+  });
+});
+
+test.describe('the catalog graph', () => {
+  const title = 'Graph portal';
+
+  /** The portal opens on the graph page, with the first question. */
+  async function open(page: Page): Promise<Locator> {
+    const app = await openApp(page, 'catalog-graph', title);
+    await expect(boxes(app).first()).toBeVisible();
+    return app;
+  }
+
+  /** A question starts the portal again with another config of the graph page. */
+  async function ask(page: Page, question: string): Promise<Locator> {
+    await page
+      .getByRole('group', { name: 'Questions for the graph' })
+      .getByRole('button', { name: question })
+      .click();
+    const app = page.locator(`[data-backstage-app="${title}"]`);
+    await expect(boxes(app).first()).toBeVisible();
+    return app;
+  }
+
+  const config = (page: Page) => page.getByLabel('app-config.yaml');
+  const graph = (app: Locator) => app.locator('svg#dependency-graph');
+  /** The boxes of the picture. Each one is an entity. */
+  const boxes = (app: Locator) => graph(app).locator('g[data-testid="node"]');
+  const box = (app: Locator, name: string) =>
+    boxes(app).filter({ has: app.page().getByText(name, { exact: true }) });
+  /** The names on the boxes, sorted. The order in the picture is the one of the layout. */
+  const names = async (app: Locator) => (await boxes(app).locator('text').allTextContents()).sort();
+  /** The names on the lines of the picture. */
+  const lines = (app: Locator) => graph(app).locator('g[data-testid="label"]');
+  const count = async (app: Locator, name: string) =>
+    (await lines(app).allTextContents()).filter((text) => text === name).length;
+
+  const shop = [
+    'Invoice worker',
+    'Orders API',
+    'Orders database',
+    'Shop',
+    'Shop API',
+    'Shop frontend',
+    'Team Backend',
+  ];
+  const payments = ['Payments', 'Payments API', 'Payments database', 'Payments service'];
+
+  test('the first question draws the parts of the shop and its owner', async ({ page }) => {
+    const app = await open(page);
+
+    await expect.poll(() => names(app)).toEqual(shop);
+    await expect.poll(() => count(app, 'hasPart / partOf')).toBe(5);
+    await expect.poll(() => count(app, 'ownerOf / ownedBy')).toBe(1);
+    await expect(lines(app)).toHaveCount(6);
+    await expect(app.getByRole('spinbutton')).toHaveValue('1');
+    await expect(config(page)).toHaveText(
+      'app:\n  extensions:\n    - page:catalog-graph:\n        config:\n          rootEntityRefs:\n            - system:default/shop\n          maxDepth: 1',
+    );
+  });
+
+  test('a question follows only the dependencies of the database', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'What breaks with the database?');
+
+    await expect.poll(() => names(app)).toEqual(['Invoice worker', 'Orders database', 'Shop API']);
+    await expect(lines(app)).toHaveText(['dependsOn / dependencyOf', 'dependsOn / dependencyOf']);
+    await expect(config(page)).toContainText(
+      'selectedRelations:\n            - dependsOn\n            - dependencyOf',
+    );
+  });
+
+  test('the orders API has a consumer in the other system', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'Who uses the orders API?');
+
+    await expect
+      .poll(() => names(app))
+      .toEqual(['Orders API', 'Payments service', 'Shop API', 'Shop frontend']);
+    await expect.poll(() => count(app, 'consumesApi / apiConsumedBy')).toBe(2);
+    await expect.poll(() => count(app, 'apiProvidedBy / providesApi')).toBe(1);
+  });
+
+  test('the ownership of a team has no people', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'What does the backend team own?');
+
+    await expect
+      .poll(() => names(app))
+      .toEqual([...shop.filter((name) => name !== 'Shop frontend'), ...payments].sort());
+    await expect(lines(app)).toHaveCount(9);
+    await expect.poll(() => count(app, 'ownerOf / ownedBy')).toBe(9);
+  });
+
+  test('a graph without limits has every entity of the catalog', async ({ page }) => {
+    await open(page);
+    const app = await ask(page, 'Everything');
+
+    await expect
+      .poll(() => names(app))
+      .toEqual([...shop, ...payments, 'Team Web', 'Ada', 'Grace', 'Linus'].sort());
+    await expect(app.getByRole('spinbutton')).toHaveValue('');
+  });
+
+  test('a click on a box makes it the start, and the depth adds steps', async ({ page }) => {
+    const app = await open(page);
+
+    await box(app, 'Shop API').click();
+    await expect.poll(() => names(app)).toEqual(shop.filter((name) => name !== 'Shop frontend'));
+    await expect.poll(() => count(app, 'dependsOn / dependencyOf')).toBe(2);
+
+    await app.getByRole('spinbutton').fill('2');
+    await expect.poll(() => names(app)).toEqual([...shop, ...payments, 'Grace', 'Linus'].sort());
+  });
+
+  test('the switches draw all relations, and both directions', async ({ page }) => {
+    const app = await open(page);
+    await expect(lines(app)).toHaveCount(6);
+
+    // Without "Simplified", the picture has the relations between the parts too.
+    await app.getByText('Simplified').click();
+    await expect.poll(() => count(app, 'dependsOn / dependencyOf')).toBe(3);
+    await expect.poll(() => count(app, 'ownerOf / ownedBy')).toBe(5);
+    await expect(lines(app)).toHaveCount(15);
+    await expect.poll(() => names(app)).toEqual(shop);
+
+    // Without "Merge relations", a relation is two lines.
+    await app.getByText('Merge relations').click();
+    await expect(lines(app)).toHaveCount(30);
+    await expect.poll(() => count(app, 'hasPart')).toBe(5);
+    await expect.poll(() => count(app, 'partOf')).toBe(5);
+    await expect.poll(() => count(app, 'hasPart / partOf')).toBe(0);
+  });
+
+  test('a box opens its entity page, and the card of the page opens the graph', async ({
+    page,
+  }) => {
+    const app = await open(page);
+
+    await box(app, 'Orders API').click({ modifiers: ['Shift'] });
+    await expect(entityTitle(app)).toHaveText('Orders API');
+    await expect(app.getByRole('heading', { name: 'Relations' })).toBeVisible();
+
+    await app.getByRole('link', { name: 'View graph' }).click();
+    await expect(app.getByRole('spinbutton')).toHaveValue('1');
+    await expect
+      .poll(() => names(app))
+      .toEqual([
+        'Orders API',
+        'Payments service',
+        'Shop',
+        'Shop API',
+        'Shop frontend',
+        'Team Backend',
+      ]);
+  });
+
+  test('the wheel scrolls the post, and zooms the graph only with the Ctrl key', async ({
+    page,
+  }) => {
+    const app = await open(page);
+    await graph(app).evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    const area = (await graph(app).boundingBox())!;
+    const workspace = graph(app).locator('g#workspace');
+    const zoom = await workspace.getAttribute('transform');
+    const scrollY = () => page.evaluate(() => window.scrollY);
+    const before = await scrollY();
+
+    await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2);
+    await page.mouse.wheel(0, 200);
+    await expect.poll(scrollY).toBeGreaterThan(before);
+    expect(await workspace.getAttribute('transform')).toBe(zoom);
+
+    const scrolled = await scrollY();
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await expect.poll(() => workspace.getAttribute('transform')).toContain('scale(');
+    expect(await workspace.getAttribute('transform')).not.toBe(zoom);
+    expect(await scrollY()).toBe(scrolled);
+  });
+});

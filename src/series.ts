@@ -40,6 +40,9 @@ export const sections: Section[] = [
       'api-docs',
       'kubernetes',
       'user-settings',
+      'teams-and-people',
+      'registering-a-service',
+      'catalog-graph',
     ],
   },
   {
@@ -149,11 +152,16 @@ export const sections: Section[] = [
   {
     title: 'Guides for plugin developers',
     posts: [
+      'developing-plugins',
       'user-identity',
       'changing-a-plugin',
       'your-first-plugin',
       'testing-a-plugin',
       'migrating-a-plugin',
+      'plugin-config',
+      'plugin-errors',
+      'extensible-plugin',
+      'publishing-a-plugin',
     ],
   },
   {

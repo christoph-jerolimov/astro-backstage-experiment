@@ -1,0 +1,59 @@
+# A second system of the company. It reads the orders of the shop.
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: payments
+  title: Payments
+  description: Takes the money for the orders of the shop.
+spec:
+  owner: team-backend
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payments
+  title: Payments service
+  description: Takes the money for an order.
+spec:
+  type: service
+  lifecycle: production
+  owner: team-backend
+  system: payments
+  providesApis:
+    - payments-api
+  consumesApis:
+    - orders-api
+  dependsOn:
+    - resource:payments-db
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: payments-api
+  title: Payments API
+  description: Start a payment, and ask for its state.
+spec:
+  type: openapi
+  lifecycle: production
+  owner: team-backend
+  system: payments
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: Payments API
+      version: 1.0.0
+    paths:
+      /payments:
+        post:
+          summary: Start a payment
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: payments-db
+  title: Payments database
+  description: The payments of all orders.
+spec:
+  type: database
+  owner: team-backend
+  system: payments

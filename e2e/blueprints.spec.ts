@@ -6,6 +6,9 @@ import { backstageAppsLoaded } from './helpers';
 
 const OVERVIEW = 'extension-blueprints';
 
+// The start page for developers. The overview links to it for readers who are new to plugins.
+const START_PAGE = 'developing-plugins';
+
 const BLUEPRINT_POSTS = [
   'page-blueprint',
   'sub-page-blueprint',
@@ -91,8 +94,10 @@ test.describe('overview of the blueprints', () => {
     const hrefs = await page
       .locator('article a[href^="../"]')
       .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-    // The overview links every blueprint post, and some posts with the basics.
-    expect(hrefs).toEqual(expect.arrayContaining(BLUEPRINT_POSTS.map((post) => `../${post}/`)));
+    // The overview links the start page and every blueprint post, and some posts with the basics.
+    expect(hrefs).toEqual(
+      expect.arrayContaining([START_PAGE, ...BLUEPRINT_POSTS].map((post) => `../${post}/`)),
+    );
 
     await page.getByRole('link', { name: 'SubPageBlueprint' }).click();
     await expect(page).toHaveURL(/\/blog\/sub-page-blueprint\/$/);
@@ -1012,7 +1017,9 @@ test.describe('AddonBlueprint', () => {
 
     // The reader of TechDocs scrolls the window to the top for a new page.
     await page.evaluate(() => window.scrollTo({ top: 400 }));
-    await app.getByRole('link', { name: 'Deployments' }).click();
+    // Not `click()`: when its first try fails, Playwright scrolls the link to another place
+    // of the window for the next one, and that is not a scroll of the reader.
+    await app.getByRole('link', { name: 'Deployments' }).dispatchEvent('click');
     await expect(article.getByRole('heading', { level: 1 })).toHaveText('Deployments');
     await expect(app.getByRole('status')).toHaveText('34 words, about 1 min to read');
     // It scrolls a moment after the page is there.
