@@ -41,6 +41,7 @@ export const sections: Section[] = [
       'kubernetes',
       'user-settings',
       'teams-and-people',
+      'registering-a-service',
     ],
   },
   {

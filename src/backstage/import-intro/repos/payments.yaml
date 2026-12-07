@@ -1,0 +1,37 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: payments
+  title: Payments
+  description: Takes the money for an order.
+  tags: [kotlin]
+spec:
+  type: service
+  lifecycle: production
+  owner: team-backend
+  system: shop
+  providesApis: [payments-api]
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: payments-api
+  title: Payments API
+  description: Start a payment, and ask for its state.
+spec:
+  type: openapi
+  lifecycle: production
+  owner: team-backend
+  system: shop
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: Payments API
+      version: 1.0.0
+    paths:
+      /payments:
+        post:
+          summary: Start a payment
+          responses:
+            '201':
+              description: The payment
