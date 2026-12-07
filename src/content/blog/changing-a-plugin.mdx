@@ -1,6 +1,6 @@
 ---
-title: 'Six ways to change a plugin that is not yours'
-description: Config, a translation, a swappable component, an API, an override of an extension and an override of the plugin. One app shows all of them on the same plugin.
+title: "Six ways to change a plugin that isn't yours, without forking it"
+description: Config, translations, swappable components, APIs, extension overrides and plugin overrides, compared on one plugin, so you can pick the smallest change that does the job.
 pubDate: 2026-12-16T19:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
@@ -18,30 +18,29 @@ import extensionSource from '../../backstage/overrides/withExtensionOverride.tsx
 import pluginOverrideSource from '../../backstage/overrides/withPluginOverrides.tsx?raw';
 import appSource from '../../backstage/overrides/OverridesApp.tsx?raw';
 
-A plugin from npm is nearly right. The headline is not the word of your company, the page
-should list your services, and a notice above it would be nice. The old answer to this was
-a fork, or props that the authors had to add first.
+A plugin from npm is almost right. The headline doesn't use your company's wording, the page
+should list your services, and a notice at the top would help. In the old frontend system,
+the answer was a fork, or waiting for the authors to add a prop.
 
-The new frontend system has an answer for every size of change. Many posts of this blog
-show one of them. This post puts them next to each other, on one plugin, ordered from the
+The new frontend system has an answer for every size of change. Other posts on this blog
+cover them one at a time; this one puts them side by side on a single plugin, from the
 smallest change to the largest.
 
-The app has a status plugin that it did not write. Every checkbox is one way to change it,
-and the app starts again with all that are on:
+The app below has a status plugin that it didn't write. Each checkbox enables one way to
+change it, and the app restarts with everything that's checked:
 
 <AppFrame>
   <OverridesApp />
 </AppFrame>
 
-- Turn the ways on one by one. Each of them changes another part of the page.
-- Turn all of them on. They do not exclude each other.
-- With **Config** and **Plugin** both on, the title is the one of the config. The config
-  has the last word.
+- Turn the options on one at a time. Each changes a different part of the page.
+- Turn them all on. They combine without conflicts.
+- With both **Config** and **Plugin** on, the title comes from the config. Config has the
+  last word.
 
 ## The plugin
 
-This is the plugin. Think of it as a package in `node_modules`: the app can read it, and
-can't change it.
+Treat this as a package in `node_modules`: the app can read it but not change it.
 
 <Code code={pluginSource} lang="tsx" themes={codeThemes} />
 
@@ -49,7 +48,7 @@ can't change it.
 
 <Code code={configSource} lang="ts" themes={codeThemes} />
 
-In an `app-config.yaml` this is:
+In `app-config.yaml` this is:
 
 ```yaml
 app:
@@ -60,85 +59,84 @@ app:
           path: /health
 ```
 
-The config turns an extension off, sets its config and attaches it to another place. It
-is the only way that needs no code and no build, and it is the first one to try. The limit
-is the config schema of the extension: what the authors did not make configurable is not
-there. The post about [app.extensions](../app-extensions-config/) has all forms of an
+Config can disable an extension, set its config values and attach it somewhere else. It's
+the only option that needs no code and no rebuild, so try it first. Its limit is the
+extension's config schema: if the authors didn't make something configurable, you can't
+configure it. The [app.extensions](../app-extensions-config/) post covers every form of an
 entry.
 
 ## 2. A translation
 
 <Code code={translationSource} lang="ts" themes={codeThemes} />
 
-A plugin that takes its texts from a translation ref lets an app replace every one of
-them, also in the default language. The keys are the ones of the ref, and TypeScript
-checks them. This is the way for another word, not for another layout. More about it is in
-the post about the [TranslationBlueprint](../translation-blueprint/).
+If a plugin takes its text from a translation ref, an app can replace any of those
+strings, including in the default language. The keys come from the ref, and TypeScript
+checks them. Use this for different wording, not a different layout. See the
+[TranslationBlueprint](../translation-blueprint/) post for details.
 
 ## 3. A swappable component
 
 <Code code={componentSource} lang="tsx" themes={codeThemes} />
 
-The authors of a plugin mark a component as swappable when they expect that apps want
-their own. The app gives another component for the same props. The framework has three of
-its own that every app can replace: the progress indicator, the error display and the
-"not found" page. See the post about the
-[SwappableComponentBlueprint](../swappable-component-blueprint/).
+Plugin authors mark a component as swappable when they expect apps to want their own. The
+app provides a different component that takes the same props. The framework itself has
+three that any app can replace: the progress indicator, the error display and the "not
+found" page. See the [SwappableComponentBlueprint](../swappable-component-blueprint/) post.
 
 ## 4. An API
 
 <Code code={apiSource} lang="ts" themes={codeThemes} />
 
-A plugin gets its data from a utility API. The app replaces the implementation and keeps
-the pages: the status page does not know where its services come from. This is how an app
-connects a plugin to the systems of its company, and how the apps of this blog work
-without a backend. The post about the [ApiBlueprint](../api-blueprint/) has the details.
+A plugin gets its data from a utility API. The app swaps the implementation and keeps the
+pages: the status page doesn't know where its services come from. This is how an app wires
+a plugin to its company's systems, and how the apps on this blog run without a backend. The
+[ApiBlueprint](../api-blueprint/) post has the details.
 
-The module is for the plugin of the API, not for the app: `pluginId: 'status'`. The
-extension must get the same ID as the original, here `api:status`. An ID is the kind, the
-plugin and the name.
+The module belongs to the API's plugin, not to the app: `pluginId: 'status'`. The extension
+must end up with the same ID as the original, here `api:status`. An ID is made of the kind,
+the plugin ID and the name.
 
-## 5. An override of an extension
+## 5. Override an extension
 
 <Code code={extensionSource} lang="tsx" themes={codeThemes} />
 
-When the plugin has no config, no text, no component and no API for what you want,
-`override` changes the extension itself. It can change nearly everything: the factory, the
-parameters of the blueprint, the config schema, the inputs, the attachment point and the
-condition. Everything that the override does not name stays.
+When the plugin offers no config, text, component or API for what you need, `override`
+changes the extension itself. It can change almost anything: the factory, the blueprint
+params, the config schema, the inputs, the attachment point and the condition. Anything the
+override doesn't specify stays as it was.
 
-This override calls the original factory and keeps all of its data but one. Other posts
-have other forms:
+This override calls the original factory, passes on its path, title and route ref, and only
+wraps its React element. Other posts show other forms:
 
-- [The page of the catalog](../catalog-page/) calls the original factory with another
-  `loader`, and replaces the content of the page.
-- [The empty state of TechDocs](../techdocs-empty-state/) replaces the factory.
+- [The catalog page](../catalog-page/) calls the original factory with a different
+  `loader` and replaces the page content.
+- [The TechDocs empty state](../techdocs-empty-state/) replaces the factory.
 - [The app extension](../app-extension/) adds a config key.
 
-## 6. An override of the plugin
+## 6. Override the plugin
 
 <Code code={pluginOverrideSource} lang="tsx" themes={codeThemes} />
 
-`withOverrides` returns a new plugin with the same ID. The app installs it in the place of
-the original. It is for what belongs to the plugin as a whole: the title, the icon, the
-info about the plugin, and a condition for all of its extensions. Its `extensions` take the
-overrides of the way before, so a module is not needed for them.
+`withOverrides` returns a new plugin with the same ID, which the app installs instead of
+the original. Use it for things that belong to the plugin as a whole: the title, the icon,
+the plugin info and a condition for all of its extensions. Its `extensions` option takes
+extension overrides like the ones in option 5, so you don't need a module for those.
 
-## Which one
+## Which one to use
 
-| Way                 | Where it lives       | The plugin must have         | Good for                        |
+| Option              | Where it lives       | The plugin must have         | Good for                        |
 | :------------------ | :------------------- | :--------------------------- | :------------------------------ |
 | Config              | `app-config.yaml`    | A config schema with the key | Titles, paths, order, on or off |
-| Translation         | Module of the app    | A translation ref            | Other words                     |
-| Swappable component | Module of the app    | A swappable component        | Another look for one part       |
-| API                 | Module of the plugin | An API ref                   | Other data, another backend     |
-| Extension override  | Module of the plugin | Nothing, only the extension  | Everything else                 |
+| Translation         | App module           | A translation ref            | Different wording               |
+| Swappable component | App module           | A swappable component        | A different look for one part   |
+| API                 | Plugin module        | An API ref                   | Other data, a different backend |
+| Extension override  | Plugin module        | Nothing but the extension    | Everything else                 |
 | Plugin override     | The list of features | Nothing                      | Title, icon, info, condition    |
 
-The first four are agreements with the authors. They said "this can change", and they will
-keep it working. An override of an extension reaches for something that nobody promised:
-the ID of the extension is stable, but the data of its factory and the props of its inner
-components can change with the next version. Take the smallest way that does the job.
+The first four are contracts with the authors: they said "this can change" and will keep
+it working. An extension override reaches into something nobody promised. The extension ID
+is stable, but the data its factory outputs and the props of its inner components can
+change in the next release. Pick the smallest option that does the job.
 
 ## The app
 
@@ -146,26 +144,23 @@ components can change with the next version. Take the smallest way that does the
 
 ## Things to know
 
-- **The order of the words.** The plugin sets defaults. Modules and `withOverrides` change
-  extensions in code. The config applies to the result, and wins.
-- **A module needs the right plugin.** Translations and swappable components are
-  extensions of the `app` plugin. An API or an override of an extension is installed for
-  the plugin that it changes. A module for the wrong plugin makes a new extension with
-  another ID, and the original stays as it is.
-- **`getExtension` knows the IDs.** The IDs of a plugin are in the type of the plugin, so
-  the editor completes `'page:status'`. In a running app,
-  [the app visualizer](../app-visualizer/) shows them.
+- **Who wins.** The plugin sets the defaults. Modules and `withOverrides` change extensions
+  in code. Config is applied to the result, and wins.
+- **A module needs the right plugin ID.** Translations and swappable components are
+  extensions of the `app` plugin. An API or an extension override is installed for the
+  plugin it changes. A module for the wrong plugin creates a new extension with a different
+  ID, and the original stays untouched.
+- **`getExtension` knows the IDs.** A plugin's extension IDs are part of its type, so your
+  editor autocompletes `'page:status'`. In a running app,
+  [the app visualizer](../app-visualizer/) lists them.
 - **`makeWithOverrides` is something else.** It creates a new extension from a blueprint,
-  with more inputs or config than the blueprint has. It does not change an extension that
-  exists. See [your own blueprints](../custom-extension-blueprint/).
-- **Ask the authors too.** When many apps need the same override, the plugin is missing a
-  config key or a swappable component. An issue for the plugin helps everybody.
-- **A fork is still possible.** It is the largest change, and the one that you maintain
-  alone from that day.
+  with more inputs or config than the blueprint offers. It doesn't change an existing
+  extension. See [your own blueprints](../custom-extension-blueprint/).
+- **Talk to the authors too.** When many apps need the same override, the plugin is missing
+  a config key or a swappable component. An issue on the plugin helps everyone.
+- **You can still fork.** It's the largest change, and from then on you maintain it alone.
 
-The next guide writes a plugin from the start:
-[your first plugin](../your-first-plugin/).
+The next guide builds a plugin from scratch: [your first plugin](../your-first-plugin/).
 
-This post is part of the guides for plugin developers. The series about the single
-blueprints starts with
-[the extension blueprints of the new frontend system](../extension-blueprints/).
+This post is part of the guides for plugin developers. The series on individual blueprints
+starts with [the extension blueprints of the new frontend system](../extension-blueprints/).
