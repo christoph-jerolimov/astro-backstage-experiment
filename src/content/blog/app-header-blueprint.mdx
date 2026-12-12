@@ -1,0 +1,109 @@
+---
+title: 'AppHeaderBlueprint: one or more headers for the app'
+description: An own blueprint for what is above the pages of an app. The header of the application, a warning and a note about the environment come from three plugins.
+pubDate: 2026-12-12T09:00:00Z
+tags: [backstage, app, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AppHeadersApp from '../../backstage/app-headers/AppHeadersApp.astro';
+import ConfiguredAppHeadersApp from '../../backstage/app-headers/ConfiguredAppHeadersApp.astro';
+import blueprintSource from '../../backstage/app-headers/AppHeaderBlueprint.tsx?raw';
+import layoutSource from '../../backstage/app-headers/headerLayoutModule.tsx?raw';
+import headersSource from '../../backstage/app-headers/headerPlugins.tsx?raw';
+import appSource from '../../backstage/app-headers/AppHeadersApp.tsx?raw';
+
+Many apps have something above their pages: a bar with a logo and the name of the app, a
+warning about a maintenance window, a line that says "this is staging". Backstage has no
+extension for that. [app/layout](../app-layout-extension/) has two inputs, the navigation
+and the content, and whoever wants a header replaces the whole layout.
+
+This post adds the missing piece as [an own blueprint](../custom-extension-blueprint/). With
+the `AppHeaderBlueprint`, a header is an extension, and an app can have as many as it needs.
+This one has three, from three plugins:
+
+<AppFrame>
+  <AppHeadersApp />
+</AppFrame>
+
+Select **About**: the page changes, the headers stay. **Dismiss** the warning, and the other
+two move up.
+
+## The blueprint
+
+<Code code={blueprintSource} lang="tsx" themes={codeThemes} />
+
+The blueprint has one parameter, the `element`, and one output, the same element in an
+`ExtensionBoundary`. What makes an extension a header is the `attachTo`: the input `headers`
+of `app/layout`.
+
+## The layout
+
+That input does not exist yet. An override of `app/layout` adds it, and decides where the
+headers go:
+
+<Code code={layoutSource} lang="tsx" themes={codeThemes} />
+
+The layout gets a list of elements. It does not know if an element is a bar, an alert or
+nothing at all, and it does not know the plugins that they are from.
+
+## The headers
+
+For the plugins, a header is one call of `make`:
+
+<Code code={headersSource} lang="tsx" themes={codeThemes} />
+
+- The **header of the application** is in a module for the `app` plugin. It reads the title
+  from the config API, a header can use the utility APIs like a page.
+- The **warning** is an `Alert` of Backstage UI with state of its own. A header that renders
+  `null` takes no space.
+- The **note** is a line of text with the warning colors of the theme.
+
+## The app
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+The headers of plugins are rendered in the order of their plugins. Extensions that a module
+adds to a plugin come after all of them, which is why the header of the application is the
+last one, right above the navigation.
+
+## The app can configure it
+
+Headers are extensions, so the config of the app can order them and turn them off. This is
+the same app with these lines in its `app-config.yaml`, as an installation for production
+would have them:
+
+```yaml
+app:
+  extensions:
+    - app-header:app
+    - app-header:environment: false
+```
+
+<AppFrame>
+  <ConfiguredAppHeadersApp />
+</AppFrame>
+
+The header of the application is the first one now: the extensions that the config names
+come before the others. The note about the environment is gone.
+
+## Things to know
+
+- The ID of a header is `app-header:` and the ID of its plugin. A second header of a plugin
+  needs a `name`, as in `app-header:maintenance/incident`.
+- The blueprint and the layout belong together. An app that replaces `app/layout` again
+  needs a layout with the input `headers`, or the headers have nothing to attach to.
+- An [AppRootElementBlueprint](../app-root-element-blueprint/) also renders an element on
+  every page. It has no place in the layout: it is for dialogs, toasts and listeners. A
+  header pushes the navigation and the content down.
+- An override of [app](../app-extension/) can render a bar above everything as well, but
+  outside of the app: without the theme, the router and the utility APIs.
+- The header of a page is something else. It comes from the page, with the title and the
+  tabs of the [PageBlueprint](../page-blueprint/).
+- A plugin that brings a header along decides that every app with this plugin has it. An app
+  that does not want it turns the extension off.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

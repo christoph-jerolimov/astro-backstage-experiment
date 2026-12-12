@@ -25,6 +25,7 @@ const BLUEPRINT_POSTS = [
   'sign-in-page-blueprint',
   'analytics-implementation-blueprint',
   'custom-extension-blueprint',
+  'app-header-blueprint',
   'entity-card-blueprint',
   'entity-content-blueprint',
   'entity-content-layout-blueprint',
@@ -493,6 +494,47 @@ test.describe('custom extension blueprint', () => {
     await app.getByRole('button', { name: 'Page Grace' }).click();
     await expect(app.getByRole('status')).toHaveText('Grace is on her way.');
     await expect(configured.getByRole('status')).toHaveText('Grace is on call.');
+  });
+});
+
+test.describe('app header blueprint', () => {
+  // The headers of an app, in the order of the page.
+  const headers = (app: Locator) => app.locator('[role=note], [role=banner], [role=alert]');
+  const roles = (app: Locator) =>
+    headers(app).evaluateAll((elements) => elements.map((element) => element.getAttribute('role')));
+
+  test('renders the headers of three plugins above the navigation', async ({ page }) => {
+    const app = await openApp(page, 'app-header-blueprint', 'App headers app');
+
+    expect(await roles(app)).toEqual(['note', 'alert', 'banner']);
+    await expect(app.getByRole('banner')).toHaveText('App headers app');
+    await expect(app.getByRole('note', { name: 'Environment' })).toContainText('Staging');
+
+    // The headers stay on every page, above the navigation.
+    await navigate(app, 'About');
+    await expect(app.getByText('Its path is /about')).toBeVisible();
+    await expect(headers(app)).toHaveCount(3);
+    const banner = (await app.getByRole('banner').boundingBox())!;
+    const navigation = (await nav(app).boundingBox())!;
+    expect(navigation.y).toBeGreaterThanOrEqual(banner.y + banner.height);
+
+    // A header without content takes no space, the header below it moves up.
+    await app.getByRole('button', { name: 'Dismiss' }).click();
+    expect(await roles(app)).toEqual(['note', 'banner']);
+    expect((await app.getByRole('banner').boundingBox())!.y).toBeLessThan(banner.y);
+  });
+
+  test('the config of the app orders and turns off headers', async ({ page }) => {
+    const app = await openApp(page, 'app-header-blueprint', 'App headers app');
+    const configured = page.locator('[data-backstage-app="Configured app headers app"]');
+
+    await expect(configured.getByRole('banner')).toHaveText('Configured app headers app');
+    expect(await roles(configured)).toEqual(['banner', 'alert']);
+
+    // Both apps have their own headers.
+    await configured.getByRole('button', { name: 'Dismiss' }).click();
+    expect(await roles(configured)).toEqual(['banner']);
+    expect(await roles(app)).toEqual(['note', 'alert', 'banner']);
   });
 });
 
