@@ -25,6 +25,7 @@ const BLUEPRINT_POSTS = [
   'sign-in-page-blueprint',
   'analytics-implementation-blueprint',
   'custom-extension-blueprint',
+  'header-item-blueprint',
   'entity-card-blueprint',
   'entity-content-blueprint',
   'entity-content-layout-blueprint',
@@ -493,6 +494,64 @@ test.describe('custom extension blueprint', () => {
     await app.getByRole('button', { name: 'Page Grace' }).click();
     await expect(app.getByRole('status')).toHaveText('Grace is on her way.');
     await expect(configured.getByRole('status')).toHaveText('Grace is on call.');
+  });
+});
+
+test.describe('header item blueprint', () => {
+  const header = (app: Locator) => app.getByRole('banner', { name: 'App header' });
+  const items = (app: Locator) =>
+    header(app)
+      .locator('[data-header-item]')
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-header-item')));
+
+  test('the header has the items of the app and of two plugins', async ({ page }) => {
+    const app = await openApp(page, 'header-item-blueprint', 'Header app');
+
+    expect(await items(app)).toEqual([
+      'header-item:app/logo',
+      'header-item:search',
+      'header-item:profile',
+    ]);
+
+    // The field of the search plugin opens the page of that plugin.
+    await header(app).getByRole('searchbox', { name: 'Search' }).fill('orders');
+    await page.keyboard.press('Enter');
+    await expect(app.getByRole('status')).toHaveText('2 of 4 documents have "orders".');
+    await expect(app.getByRole('list', { name: 'Results' }).getByRole('listitem')).toHaveCount(2);
+
+    // The header stays on all pages. The logo leads to the start page.
+    await header(app)
+      .getByRole('link', { name: /Example Corp/ })
+      .click();
+    await expect(app.getByRole('list', { name: 'Services' })).toBeVisible();
+  });
+
+  test('the menu of the user opens the settings and signs out', async ({ page }) => {
+    const app = await openApp(page, 'header-item-blueprint', 'Header app');
+
+    await header(app).getByRole('button', { name: 'Account of Grace' }).click();
+    await page.getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(app.getByRole('status')).toHaveText(
+      'You are signed in as Grace, grace@example.com.',
+    );
+
+    await header(app).getByRole('button', { name: 'Account of Grace' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(app.getByRole('heading', { name: 'You are signed out' })).toBeVisible();
+    // The sign-in page is in the place of the layout, and with it of the header.
+    await expect(header(app)).toHaveCount(0);
+
+    await app.getByRole('button', { name: 'Sign in as Grace' }).click();
+    await expect(header(app).getByRole('button', { name: 'Account of Grace' })).toBeVisible();
+  });
+
+  test('the config of the app moves an item and turns one off', async ({ page }) => {
+    await openApp(page, 'header-item-blueprint', 'Header app');
+    const configured = page.locator('[data-backstage-app="Configured header app"]');
+
+    await expect(header(configured).getByRole('searchbox')).toBeVisible();
+    expect(await items(configured)).toEqual(['header-item:search', 'header-item:profile']);
+    await expect(header(configured).getByRole('link', { name: /Example Corp/ })).toHaveCount(0);
   });
 });
 

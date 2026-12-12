@@ -1,0 +1,125 @@
+---
+title: 'A blueprint for the header of the app'
+description: A header with a logo, a search field and a menu for the user. Every item is an extension, and comes from the app or from a plugin.
+pubDate: 2026-12-05T19:15:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import HeaderApp from '../../backstage/app-header/HeaderApp.astro';
+import ConfiguredHeaderApp from '../../backstage/app-header/ConfiguredHeaderApp.astro';
+import blueprintSource from '../../backstage/app-header/HeaderItemBlueprint.tsx?raw';
+import layoutSource from '../../backstage/app-header/headerLayoutModule.tsx?raw';
+import searchSource from '../../backstage/app-header/searchPlugin.tsx?raw';
+import profileSource from '../../backstage/app-header/profilePlugin.tsx?raw';
+import appSource from '../../backstage/app-header/HeaderApp.tsx?raw';
+
+Many developer portals have a header at the top of every page: the logo of the company, a
+search field, the picture of the user with a menu. Backstage has no extension for such a
+header, and no blueprint for what is in it. This post builds both, in the way that
+[your own extension blueprint](../custom-extension-blueprint/) built the widgets of a
+dashboard.
+
+The header of this app has three items. The logo is from the app, the search field from a
+search plugin, and the picture from a profile plugin:
+
+<AppFrame>
+  <HeaderApp />
+</AppFrame>
+
+Type `orders` into the field and press Enter: the search page opens with two results.
+Select the picture, then **Settings**. **Sign out** in the same menu ends the session.
+
+## The blueprint
+
+The blueprint defines what all items have in common. An item is a React element, and a
+position in the header:
+
+<Code code={blueprintSource} lang="tsx" themes={codeThemes} />
+
+- **`attachTo`** names the parent of the items: the layout of the app, and an input of it
+  that the default layout does not have.
+- **`output`** is what the header gets from an item. The data ref for the position is
+  defined above the blueprint, and `dataRefs` hands it to the header.
+- **`configSchema`** lets an app move an item without a change to its code.
+
+## The header
+
+The other half is the extension that renders the items. A header is above the navigation
+and the content, so it is a part of [app/layout](../app-layout-extension/). This module
+replaces the layout with one that has a third input:
+
+<Code code={layoutSource} lang="tsx" themes={codeThemes} />
+
+The header gets a list of items, and sorts them into its three places. It does not know that
+one of them is a search field.
+
+The logo is at the end of the file. It is made with the same blueprint as the items of the
+plugins, and its ID is `header-item:app/logo`, because the module is one for the `app`
+plugin.
+
+## The search field
+
+The search plugin has a page for its results. The item brings its field to all other pages:
+
+<Code code={searchSource} lang="tsx" themes={codeThemes} />
+
+The field and the page are extensions of the same plugin. The field opens the page by its
+route ref, the header has nothing to do with it.
+
+## The picture and its menu
+
+<Code code={profileSource} lang="tsx" themes={codeThemes} />
+
+The item reads the name and the picture from the identity API, which every extension of an
+app can use. `signOut` is a method of the same API. An item is inside of the router as well,
+so the menu can open a page.
+
+## The app
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+Remove the search plugin from the list, and the header has no search field. No other file
+changes.
+
+## The app can configure it
+
+The items are extensions, so the config of the app can change them. This is the same app
+with these lines in its `app-config.yaml`:
+
+```yaml
+app:
+  extensions:
+    - header-item:search:
+        config:
+          position: end
+    - header-item:app/logo: false
+```
+
+<AppFrame>
+  <ConfiguredHeaderApp />
+</AppFrame>
+
+The search field is at the end of the header now, and before the picture: extensions with
+config are sorted before the others. The logo is turned off.
+
+## Things to know
+
+- The blueprint attaches to `app/layout` by its ID. In an app with the default layout the
+  items have no input to attach to, and the app warns about them when it starts. An app
+  needs the module with the header and the plugins with the items.
+- A plugin that exports the blueprint puts it into a library package, as the catalog does
+  with `@backstage/plugin-catalog-react`. Plugins with items then depend on the library, and
+  not on the module with the layout.
+- The items of one position are in the order of the app: first the ones with an entry under
+  `app.extensions`, then the others in the order of their plugins.
+- An item can have inputs of its own. The entries of the menu could be extensions too, with a
+  second blueprint that attaches to `header-item:profile`.
+- An element that is not inside of the layout, like a banner above everything, needs no
+  layout of its own. The [AppRootElementBlueprint](../app-root-element-blueprint/) is for
+  that.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).

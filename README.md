@@ -185,23 +185,24 @@ Things to know:
 The post `extension-blueprints.mdx` lists the extension blueprints of the new frontend system.
 Every blueprint has a post with a running app and the code of that app:
 
-| Post                                 | App in `src/backstage/` | The app shows                                               |
-| :----------------------------------- | :---------------------- | :---------------------------------------------------------- |
-| `page-blueprint`                     | `pages/`                | Route refs, a path parameter, a path from the config        |
-| `sub-page-blueprint`                 | `sub-pages/`            | A page with tabs, one of them from another plugin           |
-| `plugin-header-action-blueprint`     | `header-actions/`       | Actions on all pages of a plugin, one of them in a module   |
-| `plugin-wrapper-blueprint`           | `plugin-wrapper/`       | State that is shared by the extensions of a plugin          |
-| `api-blueprint`                      | `apis/`                 | A utility API with a dependency, replaced by a module       |
-| `app-root-element-blueprint`         | `root-elements/`        | A banner outside of the layout                              |
-| `nav-content-blueprint`              | `nav-content/`          | A navigation that picks pages with `take` and `rest`        |
-| `app-root-wrapper-blueprint`         | `root-wrapper/`         | A context for all plugins of the app                        |
-| `swappable-component-blueprint`      | `swappable-components/` | Replaced progress, error and not found components           |
-| `theme-blueprint`                    | `themes/`               | Replaced light and dark themes                              |
-| `icon-bundle-blueprint`              | `icons/`                | Icons that are looked up by their key                       |
-| `translation-blueprint`              | `translations/`         | A second language and a replaced message                    |
-| `sign-in-page-blueprint`             | `sign-in/`              | A sign-in page and the identity of the user                 |
-| `analytics-implementation-blueprint` | `analytics/`            | An analytics implementation that lists the events it gets   |
-| `custom-extension-blueprint`         | `dashboard/`            | An own blueprint and extension point, used by other plugins |
+| Post                                 | App in `src/backstage/` | The app shows                                                |
+| :----------------------------------- | :---------------------- | :----------------------------------------------------------- |
+| `page-blueprint`                     | `pages/`                | Route refs, a path parameter, a path from the config         |
+| `sub-page-blueprint`                 | `sub-pages/`            | A page with tabs, one of them from another plugin            |
+| `plugin-header-action-blueprint`     | `header-actions/`       | Actions on all pages of a plugin, one of them in a module    |
+| `plugin-wrapper-blueprint`           | `plugin-wrapper/`       | State that is shared by the extensions of a plugin           |
+| `api-blueprint`                      | `apis/`                 | A utility API with a dependency, replaced by a module        |
+| `app-root-element-blueprint`         | `root-elements/`        | A banner outside of the layout                               |
+| `nav-content-blueprint`              | `nav-content/`          | A navigation that picks pages with `take` and `rest`         |
+| `app-root-wrapper-blueprint`         | `root-wrapper/`         | A context for all plugins of the app                         |
+| `swappable-component-blueprint`      | `swappable-components/` | Replaced progress, error and not found components            |
+| `theme-blueprint`                    | `themes/`               | Replaced light and dark themes                               |
+| `icon-bundle-blueprint`              | `icons/`                | Icons that are looked up by their key                        |
+| `translation-blueprint`              | `translations/`         | A second language and a replaced message                     |
+| `sign-in-page-blueprint`             | `sign-in/`              | A sign-in page and the identity of the user                  |
+| `analytics-implementation-blueprint` | `analytics/`            | An analytics implementation that lists the events it gets    |
+| `custom-extension-blueprint`         | `dashboard/`            | An own blueprint and extension point, used by other plugins  |
+| `header-item-blueprint`              | `app-header/`           | A header with a logo, a search field and a menu for the user |
 
 The catalog and the search plugin have blueprints of their own. The apps of these posts have
 the real `@backstage/plugin-catalog` and `@backstage/plugin-search`, without a backend:
