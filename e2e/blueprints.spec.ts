@@ -25,6 +25,7 @@ const BLUEPRINT_POSTS = [
   'sign-in-page-blueprint',
   'analytics-implementation-blueprint',
   'custom-extension-blueprint',
+  'extension-tree-blueprint',
   'entity-card-blueprint',
   'entity-content-blueprint',
   'entity-content-layout-blueprint',
@@ -493,6 +494,65 @@ test.describe('custom extension blueprint', () => {
     await app.getByRole('button', { name: 'Page Grace' }).click();
     await expect(app.getByRole('status')).toHaveText('Grace is on her way.');
     await expect(configured.getByRole('status')).toHaveText('Grace is on call.');
+  });
+});
+
+test.describe('extension tree blueprint', () => {
+  const sidebar = (app: Locator) => app.getByRole('navigation', { name: 'Sidebar' });
+  // The items of a list of the sidebar, without the items of the lists inside of them.
+  const items = (list: Locator) => list.locator('> li > :first-child');
+
+  test('renders the items of three plugins as one tree', async ({ page }) => {
+    const app = await openApp(page, 'extension-tree-blueprint', 'Sidebar app');
+
+    await expect(items(sidebar(app).locator('> ul'))).toHaveText(['Shop', 'Help']);
+    await expect(items(sidebar(app).getByRole('list', { name: 'Shop' }))).toHaveText([
+      'Overview',
+      'Orders',
+      'Deployments',
+    ]);
+    await expect(items(sidebar(app).getByRole('list', { name: 'Deployments' }))).toHaveText([
+      'Production',
+      'Staging',
+    ]);
+    await expect(items(sidebar(app).getByRole('list', { name: 'Help' }))).toHaveText([
+      'Handbook',
+      'Contact',
+    ]);
+
+    // An item on the third level leads to the page of its plugin.
+    await sidebar(app).getByRole('link', { name: 'Staging' }).click();
+    await expect(app.getByRole('heading', { level: 1 })).toHaveText('Staging');
+    await expect(app.getByText('orders v43 is in staging.')).toBeVisible();
+    await expect(sidebar(app).getByRole('link', { name: 'Staging' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(sidebar(app).getByRole('link', { name: 'Overview' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  test('the config of the app moves an item with its children and turns off a group', async ({
+    page,
+  }) => {
+    await openApp(page, 'extension-tree-blueprint', 'Sidebar app');
+    const configured = page.locator('[data-backstage-app="Configured sidebar app"]');
+
+    await expect(items(sidebar(configured).locator('> ul'))).toHaveText(['Releases', 'Shop']);
+    await expect(items(sidebar(configured).getByRole('list', { name: 'Releases' }))).toHaveText([
+      'Production',
+      'Staging',
+    ]);
+    await expect(items(sidebar(configured).getByRole('list', { name: 'Shop' }))).toHaveText([
+      'Overview',
+      'Orders',
+    ]);
+    await expect(sidebar(configured).getByText('Handbook')).toHaveCount(0);
+
+    // The pages of the plugin with the group that is turned off are still there.
+    await sidebar(configured).getByRole('link', { name: 'Production' }).click();
+    await expect(configured.getByText('orders v42 is in production.')).toBeVisible();
   });
 });
 

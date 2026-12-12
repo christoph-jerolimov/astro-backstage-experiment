@@ -114,7 +114,7 @@ export const sections: Section[] = [
   },
   {
     title: 'Your own blueprints',
-    posts: ['custom-extension-blueprint'],
+    posts: ['custom-extension-blueprint', 'extension-tree-blueprint'],
   },
   {
     title: 'Extensions without a blueprint',

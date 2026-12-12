@@ -202,6 +202,7 @@ Every blueprint has a post with a running app and the code of that app:
 | `sign-in-page-blueprint`             | `sign-in/`              | A sign-in page and the identity of the user                 |
 | `analytics-implementation-blueprint` | `analytics/`            | An analytics implementation that lists the events it gets   |
 | `custom-extension-blueprint`         | `dashboard/`            | An own blueprint and extension point, used by other plugins |
+| `extension-tree-blueprint`           | `sidebar-tree/`         | A sidebar whose items attach to it or to each other         |
 
 The catalog and the search plugin have blueprints of their own. The apps of these posts have
 the real `@backstage/plugin-catalog` and `@backstage/plugin-search`, without a backend:

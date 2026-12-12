@@ -1,0 +1,159 @@
+---
+title: 'A tree of extensions: a blueprint for a sidebar with nested items'
+description: A blueprint whose extensions attach to the sidebar or to each other. Children name their parent, parents get the elements of their children, and the result is a tree of components from several plugins.
+pubDate: 2026-12-12T10:00:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import SidebarTreeApp from '../../backstage/sidebar-tree/SidebarTreeApp.astro';
+import ConfiguredSidebarTreeApp from '../../backstage/sidebar-tree/ConfiguredSidebarTreeApp.astro';
+import blueprintSource from '../../backstage/sidebar-tree/SidebarItemBlueprint.tsx?raw';
+import sidebarSource from '../../backstage/sidebar-tree/sidebarModule.tsx?raw';
+import pluginsSource from '../../backstage/sidebar-tree/sidebarPlugins.tsx?raw';
+
+[Your own extension blueprint](../custom-extension-blueprint/) has a dashboard with
+widgets: one parent, and one level of children. Some parts of an app are deeper than that.
+A sidebar has groups, a group has items, and an item can have items of its own.
+
+A blueprint can describe such a tree. It needs one thing more than the blueprint of the
+widgets: an input that takes what the blueprint itself puts out. Then an extension of the
+blueprint can attach to another extension of the same blueprint.
+
+The sidebar of this app is such a tree. Its items are extensions of three plugins:
+
+<AppFrame>
+  <SidebarTreeApp />
+</AppFrame>
+
+This is the tree of the app, with the IDs of the extensions:
+
+```text
+app/nav
+├── sidebar-item:shop                       Shop
+│   ├── sidebar-item:shop/overview          Overview
+│   ├── sidebar-item:shop/orders            Orders
+│   └── sidebar-item:deployments            Deployments, from another plugin
+│       ├── sidebar-item:deployments/production
+│       └── sidebar-item:deployments/staging
+└── sidebar-item:help                       Help
+    ├── sidebar-item:help/handbook
+    └── sidebar-item:help/contact
+```
+
+## One direction
+
+The tree has two rules, and both go one way:
+
+- **A child names its parent.** Every extension has an `attachTo`, with the ID of its parent
+  and the name of an input. The parent has no list of its children in its code.
+- **Data goes from the child to the parent.** A child puts out data, and the parent reads it
+  from its input. There is no way to send extension data down.
+
+So the app builds the tree from its leaves. The factory of `production` runs first and
+returns an element. The factory of `deployments` gets that element in its input and puts
+it into its own element. `shop` does the same with the element of `deployments`, and
+`app/nav` gets two elements with everything inside.
+
+## The blueprint
+
+<Code code={blueprintSource} lang="tsx" themes={codeThemes} />
+
+The parts that make the tree:
+
+- **`output` and `inputs` have the same data**, a React element. An extension of this
+  blueprint fits into the input of another one.
+- **`attachTo` is a default.** It is the parent of the items at the top. All other items
+  give their own `attachTo` to `make`.
+- **The factory puts the elements of the children into its own element.** The component of
+  an item gets them as `children`, as in every tree of React components. It does not know
+  which plugins they are from.
+
+## The root
+
+A tree needs a start: an extension with the same input that is not an item. Here it is
+`app/nav`, the navigation of every Backstage app. A module for the `app` plugin gives it
+the input, and a layout that puts the navigation to the left:
+
+<Code code={sidebarSource} lang="tsx" themes={codeThemes} />
+
+The root and the blueprint are two halves of one contract: the ID `app/nav`, the name
+`children`, and the data that goes through.
+
+## The plugins
+
+<Code code={pluginsSource} lang="tsx" themes={codeThemes} />
+
+There are four ways to name a parent:
+
+| `attachTo`                                       | The parent                                        | Use it for                    |
+| :----------------------------------------------- | :------------------------------------------------ | :---------------------------- |
+| Nothing                                          | The default of the blueprint, `app/nav`           | An item at the top            |
+| `shopGroup.inputs.children`                      | An extension of the same plugin                   | The children of your own item |
+| `{ id: 'sidebar-item:shop', input: 'children' }` | An extension by its ID                            | An item of another plugin     |
+| `{ relative: { kind: 'sidebar-item' }, input }`  | An extension of the same plugin, by kind and name | A parent in another file      |
+
+The reference to an input is checked by TypeScript: a child without the data of the input
+does not compile. It works inside of one plugin only. For a parent in another plugin, the
+ID is a string, and the deployments plugin does not import the shop plugin.
+
+`deployments` is in the middle of the tree. It is a child of an item of the shop plugin,
+and the parent of two items of its own plugin. No code of the shop plugin knows about it.
+
+## The app can move a branch
+
+The place of an extension is part of what an app can configure. This is the same app with
+these lines in its `app-config.yaml`:
+
+```yaml
+app:
+  extensions:
+    - sidebar-item:deployments:
+        attachTo:
+          id: app/nav
+          input: children
+        config:
+          title: Releases
+    - sidebar-item:help: false
+```
+
+<AppFrame>
+  <ConfiguredSidebarTreeApp />
+</AppFrame>
+
+- The deployments item has a new parent and a new title. Its two children came with it:
+  they are attached to the item, not to a place in the sidebar. It is also first now,
+  because extensions with config are sorted before the others.
+- The help group is turned off, and its children are gone too. An extension without a
+  parent in the tree is never created. The pages of the help plugin are still there, they
+  are attached to another part of the app.
+
+## Things to know
+
+- **A missing parent is not an error.** Without the shop plugin, the item of the
+  deployments plugin has no parent. The app leaves it out, with its children, and says
+  nothing. The same happens to two items that name each other as their parent: a loop is
+  not connected to the root, so it is never part of the tree.
+- **One parent for an extension.** An item is in one place. For the same link in two
+  groups, make two extensions.
+- **The order is the order of the app.** An input has its extensions in the order in which
+  the app has its plugins. That is why the item of the deployments plugin comes after the
+  items of the shop plugin.
+- **Elements or data.** The items of this post give a finished element to their parent,
+  which is the least code. A parent that needs more than that takes data: with a data ref
+  for the title and the path of an item, a sidebar can filter its items or collapse a group
+  with the active page in it. The data ref then has the children of an item in it.
+  [Making a plugin extensible](../extensible-plugin/) compares both.
+- **Context goes down.** Extension data only goes up, but the elements are nested. A group
+  can put a React context around its children, for their depth for example.
+- **The same idea is in Backstage itself.** A page has an input for its sub-pages, and
+  [the page of an entity](../catalog-entity-page/) has one for its tabs, whose overview has
+  one for cards. There the levels have different blueprints. In this post one blueprint
+  makes all levels.
+- **Look at the tree.** [The app visualizer](../app-visualizer/) shows every extension of a
+  running app below its parent.
+
+This post is part of a series about
+[the extension blueprints of the new frontend system](../extension-blueprints/).
