@@ -1,14 +1,146 @@
 ---
-title: 'ScaffolderApi: TODO'
-description: TODO
+title: 'ScaffolderApi: run templates and read their tasks'
+description: The scaffolder API reads the form of a template, starts a task and follows its log. An app calls its methods from an own page, next to the pages of the scaffolder plugin, with an API that runs the template in the browser.
 pubDate: 2026-12-19T06:00:00Z
 tags: [backstage, scaffolder, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ScaffolderApiApp from '../../backstage/scaffolder-api/ScaffolderApiApp.astro';
+import templateSource from '../../backstage/scaffolder-api/template.ts?raw';
+import pageSource from '../../backstage/scaffolder-api/RunnerPage.tsx?raw';
+import taskSource from '../../backstage/scaffolder-api/TaskView.tsx?raw';
+import fieldsSource from '../../backstage/scaffolder-api/formFields.ts?raw';
+import actionsSource from '../../backstage/scaffolder-api/actions.ts?raw';
+import apiSource from '../../backstage/scaffolder-api/actionsScaffolderApi.ts?raw';
+import moduleSource from '../../backstage/scaffolder-api/scaffolderModule.ts?raw';
+
+The scaffolder API is the client of the scaffolder backend. The pages of the scaffolder
+plugin do all their work with it: they read the form of a template, start a **task** (one
+run of a template), follow the log of the task, and list the tasks and the installed
+actions. A plugin can use the same API, for example to start a template from a page of its
+own.
 
 <ApiFacts post="scaffolder-api" />
 
-This post is not written yet.
+The app of this post has the scaffolder plugin, and a plugin with a page that calls the
+API directly. A module replaces the API with one that runs the template in the browser:
+
+<AppFrame>
+  <ScaffolderApiApp />
+</AppFrame>
+
+- The page **Runner** has two text fields. It built them from the answer of
+  `getTemplateParameterSchema`.
+- **Run the template** calls `scaffold`. The page shows the task, the events of its log,
+  and the link of its output. The list of `listTasks` has the task.
+- Change the name to `shop-api` and run again. An action fails, and so does the task.
+- **Create** is the page of the scaffolder plugin. Choose the template, fill its form and
+  create. Back on **Runner**, the list has this task too: both pages talk to one API.
+
+[Software templates](../software-templates/) shows what a template is and what its steps
+do.
+
+## The methods
+
+A template is named by its entity ref, like `template:default/new-service`. A task is named
+by the ID that `scaffold` returns.
+
+| Method                                                 | Returns                                                                 |
+| :----------------------------------------------------- | :---------------------------------------------------------------------- |
+| `getTemplateParameterSchema(templateRef)`              | The title of the template, and a JSON schema for every step of its form |
+| `scaffold({ templateRef, values, secrets })`           | `{ taskId }`, the task runs after the answer                            |
+| `getTask(taskId)`                                      | The task: `status`, `createdAt`, and a `spec` with steps and parameters |
+| `streamLogs({ taskId, after })`                        | An observable of the events of the task                                 |
+| `listTasks({ filterByOwnership, limit, offset })`      | `{ tasks, totalTasks }`, of the user or of all users                    |
+| `cancelTask(taskId)`, `retry(taskId)`                  | Stops a task, starts a failed task again                                |
+| `listActions()`                                        | The installed actions, with ID, description, schemas and examples       |
+| `listTemplatingExtensions()`                           | The filters and globals that templates can use                          |
+| `dryRun({ template, values, directoryContents })`      | The log and the files of a run that changes nothing                     |
+| `getIntegrationsList({ allowedHosts })`                | The SCM hosts of the config, for the picker of a repository             |
+| `autocomplete({ token, provider, resource, context })` | Suggestions from a provider like GitHub                                 |
+
+All methods but `getIntegrationsList` take request options as a last parameter, with a
+`token` for the request.
+
+## The template
+
+The app has one template. Two of its three actions are installed in the app:
+
+<Code code={templateSource} lang="ts" themes={codeThemes} />
+
+## A page that calls the API
+
+The page gets the API with `useApi(scaffolderApiRef)`, from
+`@backstage/plugin-scaffolder-react`:
+
+<Code code={pageSource} lang="tsx" themes={codeThemes} />
+
+The page turns the schema of the template into text fields:
+
+<Code code={fieldsSource} lang="ts" themes={codeThemes} />
+
+## The task and its log
+
+`scaffold` only creates the task. What happens to it is in two other methods. `getTask`
+returns the task as it is at the time of the call. `streamLogs` returns an observable: it
+calls `next` for every event of the task, the ones from before the call too. With `after`,
+it starts behind the event with that ID.
+
+<Code code={taskSource} lang="tsx" themes={codeThemes} />
+
+An event has an `id`, a `type`, a `createdAt` and a `body` with a `message`, and for the
+events of a step a `stepId` and a `status`. The last event has the type `completion`. Its
+body has the output of the template, and the observable of the scaffolder plugin completes
+after it.
+
+A component that wants the steps, the log and the output of a task as one state uses the
+hook `useTaskEventStream(taskId)` of `@backstage/plugin-scaffolder-react`. It calls
+`getTask` and `streamLogs`.
+
+## A scaffolder API without a backend
+
+The scaffolder API of the scaffolder plugin is `ScaffolderClient` of
+`@backstage/plugin-scaffolder-common`. It sends requests to `/api/scaffolder/v2`, and reads
+the log as a stream of server-sent events.
+
+The API of this post is the one that the other posts about the scaffolder use, with a list
+of actions. These are the actions:
+
+<Code code={actionsSource} lang="ts" themes={codeThemes} />
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+A module for the `scaffolder` plugin replaces the API:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+A real app does the same to configure the client. `new ScaffolderClient({ …,
+useLongPollingLogs: true })` reads the log with repeated requests, for a network that
+doesn't let event streams through.
+
+## Things to know
+
+- A task runs in the backend. It goes on when the user closes the page, and `streamLogs`
+  with its ID shows it again later. The page of a task of the scaffolder plugin has the ID
+  in its path.
+- The status of a task is `open`, `processing`, `completed`, `failed`, `cancelled` or
+  `skipped`. `skipped` is for the steps in the events.
+- The values of `secrets` are not a part of the spec of the task, and the backend keeps
+  them out of the log. A [form decorator](../form-decorator-blueprint/) can add a secret.
+- `listTasks` with `owned` asks the [identity API](../identity-api/) for the user, and
+  filters by `createdBy`. The backend checks permissions for templates, actions and tasks,
+  a user may see fewer tasks than there are.
+- Unsubscribe from `streamLogs` when the component leaves the page. The client closes the
+  stream then.
+- `@backstage/frontend-test-utils` has no mock for the scaffolder API. A test passes an
+  object with the methods that the component calls:
+  `apis: [[scaffolderApiRef, { scaffold: jest.fn() }]]`.
+- The ref and the types are exported by `@backstage/plugin-scaffolder-react`. The types
+  moved to `@backstage/plugin-scaffolder-common`, the exports of the React package are
+  deprecated.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
