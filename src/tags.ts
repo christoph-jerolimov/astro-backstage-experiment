@@ -14,8 +14,12 @@ export const tags = {
     'The framework itself: extensions, blueprints and routes that belong to no plugin.',
   app: 'The app plugin: the extensions that every app has, like the navigation, the themes and the sign-in page.',
   'app-visualizer': 'The app visualizer plugin, which shows the extensions of a running app.',
+  'api-docs': 'The API docs plugin: the definitions of the APIs in the catalog.',
   catalog: 'The catalog plugin: its list, the pages of entities, their cards and tabs.',
+  'config-schema': 'The config schema plugin, which shows the schema of the configuration.',
+  devtools: 'The DevTools plugin: information about the running Backstage instance.',
   home: 'The home plugin: the home page and its widgets.',
+  kubernetes: 'The Kubernetes plugin: the workloads of entities in their clusters.',
   notifications:
     'The notifications plugin and the signals plugin: messages for users, pushed to the app.',
   permission: 'The permission plugin: what a viewer may see and do.',

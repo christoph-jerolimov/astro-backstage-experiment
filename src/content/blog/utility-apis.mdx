@@ -1,0 +1,141 @@
+---
+title: The utility APIs of Backstage
+description: All APIs that a plugin can ask for with useApi, from the framework and from the plugins, with their API refs, IDs, API docs, source code and a post with a running example for each.
+pubDate: 2026-12-18T08:00:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import ApiTable from '../../components/ApiTable.astro';
+
+Utility APIs are the services of a [Backstage](https://backstage.io) app: objects that are
+created once per app, and shared by all plugins. A component asks for one with `useApi` and
+an **API ref**:
+
+```tsx
+import { coreApis, useApi } from '@backstage/frontend-plugin-api';
+
+function Title() {
+  const configApi = useApi(coreApis.config);
+  return <h1>{configApi.getString('app.title')}</h1>;
+}
+```
+
+The framework has utility APIs for the config, the identity of the user, requests to the
+backend, dialogs and more. Plugins add their own: the catalog has one for its entities, the
+search for its queries. This post lists the APIs that are in
+[the repository of Backstage](https://github.com/backstage/backstage). Each one has a post
+of its own, with an app that runs inside the post and the complete code of that app.
+
+Every table has the same columns. The name of an API links to its post. The API ref is what
+`useApi` gets, the ID below it is what the app knows the API by. The links lead to the type
+of the API in the [API docs](https://backstage.io/api/stable/), to its source code on GitHub
+and, when there is one, to the closest page of the
+[official documentation](https://backstage.io/docs/frontend-system/utility-apis/index).
+
+To create an API of your own, read the post about the [ApiBlueprint](../api-blueprint/). If
+plugins are new to you, start with [Developing plugins for Backstage](../developing-plugins/).
+
+## Core utility APIs
+
+These APIs are part of the framework, every app has them. Their API refs are the members of
+`coreApis`, an object that `@backstage/frontend-plugin-api` exports.
+
+<ApiTable group="core" />
+
+Every one of these API refs also has an export of its own, like `configApiRef`. These exports
+are deprecated in favor of `coreApis`, both are the same object.
+
+## Core utility APIs for framework integrations
+
+`coreApis.internal` has five more API refs. They are public, but a plugin seldom needs them:
+there is a blueprint or a hook for what they do. The posts show both, the API and what to use
+in its place.
+
+<ApiTable group="internal" />
+
+## A deprecated core API
+
+The alert API is not a member of `coreApis`. It still works, and many plugins use it. New
+code uses the toast API.
+
+<ApiTable group="deprecated" />
+
+## Authentication and source control
+
+The framework has an API ref for every auth provider that Backstage knows, eleven of them.
+They are exported by `@backstage/frontend-plugin-api` next to `coreApis`, and share one post.
+The two APIs for source control are exported by `@backstage/integration-react`.
+
+<ApiTable group="auth" />
+<ApiTable group="integrations" />
+
+## Utility APIs of the catalog
+
+The first three are exported by `@backstage/plugin-catalog-react`, the library of the catalog
+for other plugins. The others belong to plugins around the catalog and are exported by them.
+
+<ApiTable group="catalog" />
+
+## Utility APIs of Kubernetes
+
+These APIs are exported by `@backstage/plugin-kubernetes-react`.
+
+<ApiTable group="kubernetes" />
+
+## Utility APIs of the scaffolder
+
+The first API is exported by `@backstage/plugin-scaffolder-react`. The other two are alpha
+APIs, exported by `@backstage/plugin-scaffolder-react/alpha` and
+`@backstage/plugin-scaffolder/alpha`.
+
+<ApiTable group="scaffolder" />
+
+## Utility APIs of TechDocs
+
+These APIs are exported by `@backstage/plugin-techdocs-react`. The package
+`@backstage/plugin-techdocs` has deprecated exports with the same names and IDs.
+
+<ApiTable group="techdocs" />
+
+## Utility APIs of other plugins
+
+<ApiTable group="plugins" />
+
+## What is not in the list
+
+A few API refs of the repository are not meant for plugins, and have no post:
+
+- `legacyDialogApiRef` (`core.dialog`) and `legacyIconsApiRef` (`core.icons`) of
+  `@backstage/plugin-app` keep the APIs alive that the dialog API and the icons API had
+  before their IDs got a `.v2`.
+- `toastApiForwarderRef` (`app.toast.internal-forwarder`) connects the toast API to the
+  component that shows the toasts.
+- An API with the ID `core.components` gives old plugins the progress, error and not found
+  components of the app.
+- `techdocsAddonsApiRef` (`plugin.techdocs.addons`) collects the addons of TechDocs. Plugins
+  use the [AddonBlueprint](../addon-blueprint/).
+- `localPermissionApiRef` has the ID of the permission API, and a type with the one method
+  that the framework needs for [conditional extensions](../conditional-extensions/).
+
+The packages of the old frontend system, like `@backstage/core-plugin-api`, export the same
+API refs as `@backstage/frontend-plugin-api`. A plugin that is not migrated yet shares its
+APIs with the rest of the app.
+
+## What all utility APIs have in common
+
+- An **API ref** is a key: an ID and a TypeScript type. It has no code, so that a plugin can
+  depend on an API without depending on its implementation.
+- **`useApi`** returns the implementation for an API ref, **`useApiHolder`** the holder that
+  `get`s an API that may not be there. Outside of React, a factory declares the APIs it
+  needs in its `deps`.
+- The app has one implementation of an API, created when it is used for the first time. A
+  module replaces it with an `ApiBlueprint` for the same API ref.
+- An app without a backend can have every one of these APIs. The apps in these posts do:
+  their modules replace the APIs that talk to a backend with ones that answer from memory.
+
+The posts were written with version 1.0 of `@backstage/frontend-plugin-api`, version 1.3 of
+`@backstage/integration-react`, version 4.0 of `@backstage/plugin-catalog-react`, version
+0.6 of `@backstage/plugin-kubernetes-react`, version 3.0 of
+`@backstage/plugin-scaffolder-react` and version 1.5 of `@backstage/plugin-techdocs-react`.
+The links to the source code lead to the `master` branch, which can be ahead of these
+versions.

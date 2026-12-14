@@ -1,0 +1,115 @@
+---
+// The facts about the utility API that a post is about: its API ref, ID and type, and where
+// its API docs, its source code and its documentation are. They come from `src/utility-apis.ts`.
+import { API_DOCS_URL, DOCS_URL, SOURCE_URL, utilityApiOf } from '../utility-apis';
+
+interface Props {
+  /** The ID of the post. */
+  post: string;
+}
+
+const api = utilityApiOf(Astro.props.post);
+const [ref] = api.refs;
+const single = api.refs.length === 1;
+const types = [{ name: api.type, docs: api.typeDocs }, ...(api.moreTypes ?? [])];
+---
+
+<table aria-label="Facts about the API">
+  <tbody>
+    {single && (
+      <tr>
+        <th scope="row">API ref</th>
+        <td>
+          {ref.docs ? (
+            <a href={API_DOCS_URL + ref.docs}>
+              <code>{ref.name}</code>
+            </a>
+          ) : (
+            <code>{ref.name}</code>
+          )}
+          {ref.alias && (
+            <Fragment>
+              , or the deprecated <code>{ref.alias}</code>
+            </Fragment>
+          )}
+        </td>
+      </tr>
+    )}
+    {single && (
+      <tr>
+        <th scope="row">ID</th>
+        <td>
+          <code>{ref.id}</code>
+        </td>
+      </tr>
+    )}
+    <tr>
+      <th scope="row">{types.length > 1 ? 'Types' : 'Type'}</th>
+      <td>
+        {types.map((type, index) => (
+          <Fragment>
+            {index > 0 && ', '}
+            {type.docs ? (
+              <a href={API_DOCS_URL + type.docs}>
+                <code>{type.name}</code>
+              </a>
+            ) : (
+              <code>{type.name}</code>
+            )}
+          </Fragment>
+        ))}
+      </td>
+    </tr>
+    <tr>
+      <th scope="row">Package</th>
+      <td>
+        <code>{api.packageName}</code>
+      </td>
+    </tr>
+    <tr>
+      <th scope="row">Source</th>
+      <td>
+        <a href={SOURCE_URL + api.source}>{api.source.split('/').slice(-1)[0]}</a> on GitHub
+      </td>
+    </tr>
+    {api.docs && (
+      <tr>
+        <th scope="row">Documentation</th>
+        <td>
+          <a href={DOCS_URL + api.docs.path}>{api.docs.title}</a>
+        </td>
+      </tr>
+    )}
+  </tbody>
+</table>
+
+{!single && (
+  <table aria-label="API refs">
+    <thead>
+      <tr>
+        <th>API ref</th>
+        <th>ID</th>
+        <th>Provider</th>
+      </tr>
+    </thead>
+    <tbody>
+      {api.refs.map((item) => (
+        <tr>
+          <td>
+            {item.docs ? (
+              <a href={API_DOCS_URL + item.docs}>
+                <code>{item.name}</code>
+              </a>
+            ) : (
+              <code>{item.name}</code>
+            )}
+          </td>
+          <td>
+            <code>{item.id}</code>
+          </td>
+          <td>{item.note}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+)}
