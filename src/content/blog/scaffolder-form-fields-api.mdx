@@ -1,14 +1,117 @@
 ---
-title: 'ScaffolderFormFieldsApi: TODO'
-description: TODO
+title: 'ScaffolderFormFieldsApi: the form fields that the scaffolder loads'
+description: The form fields API collects the custom fields for the forms of templates. An app lists what the API returns, next to the scaffolder that renders a form with these fields.
 pubDate: 2026-12-19T06:30:00Z
 tags: [backstage, scaffolder, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ScaffolderFormFieldsApiApp from '../../backstage/scaffolder-form-fields-api/ScaffolderFormFieldsApiApp.astro';
+import appSource from '../../backstage/scaffolder-form-fields-api/ScaffolderFormFieldsApiApp.tsx?raw';
+import choicesSource from '../../backstage/scaffolder-form-fields-api/choices.ts?raw';
+import describeSource from '../../backstage/scaffolder-form-fields-api/describeFormField.ts?raw';
+import pluginSource from '../../backstage/scaffolder-form-fields-api/formFieldListPlugin.tsx?raw';
+
+A template of the scaffolder describes a form. A property of that form can name a form
+field, a component that renders it, like `EntityPicker` or a field of your own. The form
+fields API is how the scaffolder finds these fields: it loads the fields of all
+`FormFieldBlueprint` extensions of the app.
+
+The API is the inner side of the scaffolder plugin, and it is `@alpha`. A plugin that wants
+to add a field does not call it. It creates an extension with the
+[FormFieldBlueprint](../form-field-blueprint/), and the API picks the field up. This post
+shows what happens behind the blueprint.
 
 <ApiFacts post="scaffolder-form-fields-api" />
 
-This post is not written yet.
+The app of this post has the scaffolder plugin, the module with the field `ServiceName` from
+the post about the blueprint, and a plugin with one page. The page calls the API and lists
+what it returns:
+
+<AppFrame>
+  <ScaffolderFormFieldsApiApp />
+</AppFrame>
+
+- Look for `ServiceName` in the list. The other ten fields are the ones of the scaffolder
+  plugin itself.
+- Open **Create** and choose the template: the field **Name** of its form is `ServiceName`.
+  It has an example of the repository below it, and **Review** rejects the name
+  `Orders API`.
+- Select **Field turned off** above the app. The list has ten fields now. Open the template
+  again: the scaffolder does not know the field, and renders **Name** as a plain text field.
+  **Review** accepts `Orders API`.
+
+## The API
+
+The API has one method:
+
+| Method             | Returns                | What it does                                        |
+| :----------------- | :--------------------- | :-------------------------------------------------- |
+| `loadFormFields()` | `Promise<FormField[]>` | Loads the form fields of all extensions of the app. |
+
+The page of the app gets the API with `useApi(formFieldsApiRef)` and calls the method:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## What a form field is
+
+The type `FormField` is opaque. It has one property, `$$type`, and nothing that code
+outside of the scaffolder can use. The object behind it is what a module passes to
+`createFormField`: the name, the component, the schema and the validation. The page of this
+app reads some of them, to have something to show:
+
+<Code code={describeSource} lang="ts" themes={codeThemes} />
+
+Do not do this in a plugin. The properties are not a part of the type, and they can change
+with any release.
+
+## Where the fields come from
+
+The scaffolder plugin provides the API with the extension `api:scaffolder/form-fields`. The
+extension has an input with the name `formFields`. Every extension of the
+`FormFieldBlueprint` attaches to this input, and passes a function that loads its field.
+`loadFormFields` calls all these functions, and waits for all of them.
+
+So an extension that is turned off is a field that the API does not return. The buttons
+above the app choose between two configs:
+
+<Code code={choicesSource} lang="ts" themes={codeThemes} />
+
+The app creates the scaffolder without a backend, as the
+[post about the blueprint](../form-field-blueprint/) explains:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Who calls the API
+
+Two parts of the scaffolder plugin call `loadFormFields`:
+
+- The sub-page with the templates, `sub-page:scaffolder/templates`. It loads the fields
+  before it renders, and passes them to the forms of the templates.
+- The sub-page with the editor for templates, `sub-page:scaffolder/editor`. Its preview of a
+  form and its list of custom fields use them.
+
+## Things to know
+
+- A plugin adds a field with the [FormFieldBlueprint](../form-field-blueprint/). The API is
+  for the scaffolder, and for tools that want to show the fields of an app.
+- The API ref is exported from `@backstage/plugin-scaffolder-react/alpha`, and again from
+  `@backstage/plugin-scaffolder/alpha`. Both are the same ref.
+- The API exists in the new frontend system only. An app with the old frontend system
+  passes its fields as children of `ScaffolderFieldExtensions`.
+- Every call of `loadFormFields` runs the loaders again. A loader usually is a dynamic
+  `import()`, which the browser answers from its cache after the first time.
+- One loader that fails makes the whole call fail.
+- The fields that the scaffolder always has, like `EntityPicker`, `OwnerPicker` and
+  `RepoUrlPicker`, are extensions of the scaffolder plugin. The config can turn them off like
+  any other extension.
+- The API also returns fields that are attached to the `formFields` input of
+  `page:scaffolder`. That input is from an earlier version of the plugin.
+- The [scaffolder API](../scaffolder-api/) is the one that talks to the backend. The
+  [form decorators API](../scaffolder-form-decorators-api/) collects the decorators of
+  forms the same way.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
