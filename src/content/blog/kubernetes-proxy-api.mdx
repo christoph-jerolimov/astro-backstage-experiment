@@ -1,14 +1,112 @@
 ---
-title: 'KubernetesProxyApi: TODO'
-description: TODO
+title: 'KubernetesProxyApi: logs, events and the deletion of a pod'
+description: The Kubernetes proxy API sends the usual requests about a pod to a cluster, through the Kubernetes backend. An app reads logs and events and deletes pods of clusters that live in the browser.
 pubDate: 2026-12-19T03:00:00Z
 tags: [backstage, kubernetes, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import { toYaml } from '../../backstage/embedded/toYaml.ts';
+import KubernetesProxyApiApp from '../../backstage/kubernetes-proxy-api/KubernetesProxyApiApp.astro';
+import { proxyConfig } from '../../backstage/kubernetes-proxy-api/proxyConfig.ts';
+import pluginSource from '../../backstage/kubernetes-proxy-api/podsPlugin.tsx?raw';
+import podsSource from '../../backstage/kubernetes-proxy-api/pods.ts?raw';
+import clustersSource from '../../backstage/kubernetes-proxy-api/memoryClusters.ts?raw';
+
+The Kubernetes backend has a proxy: an endpoint that forwards a request to the API of a
+cluster. The Kubernetes proxy API has a method for each of the three requests that the
+[Kubernetes plugin](../kubernetes/) sends this way. It reads the logs of a container, reads
+the events of an object, and deletes a pod.
 
 <ApiFacts post="kubernetes-proxy-api" />
 
-This post is not written yet.
+The app of this post has a page **Pods** that calls the three methods, and the catalog with
+the Kubernetes plugin. The clusters are kept in memory, see below:
+
+<AppFrame>
+  <KubernetesProxyApiApp />
+</AppFrame>
+
+- Click **Logs** and **Events** of the last pod. It is the pod of a release that crashes.
+- Click **Delete** of a pod. The cluster answers with a status, and the list has a pod with
+  a new name: the deployment starts a pod for the one that is gone.
+- Open **Catalog**, then **Shop API**, then the tab **Kubernetes**. Open a cluster, the
+  deployment and a pod. The buttons **Delete Pod** and **Logs** of the plugin call the same
+  API. After a deletion, the table gets the new pod when the plugin reads the cluster
+  again, at most ten seconds later.
+
+## The methods
+
+| Method                                   | Request to the cluster                          | Returns          |
+| :--------------------------------------- | :---------------------------------------------- | :--------------- |
+| `getPodLogs(request)`                    | `GET …/namespaces/<namespace>/pods/<pod>/log`   | `{ text }`       |
+| `getEventsByInvolvedObjectName(request)` | `GET …/namespaces/<namespace>/events`, filtered | A list of events |
+| `deletePod(request)`                     | `DELETE …/namespaces/<namespace>/pods/<pod>`    | `{ text }`       |
+
+Every request names the cluster with `clusterName` and has a `namespace`. The rest depends
+on the method:
+
+| Method                          | More fields of the request                                |
+| :------------------------------ | :-------------------------------------------------------- |
+| `getPodLogs`                    | `podName`, `containerName`, and `previous` if wanted      |
+| `getEventsByInvolvedObjectName` | `involvedObjectName`, the name of a pod or another object |
+| `deletePod`                     | `podName`                                                 |
+
+With `previous: true` the cluster returns the logs of the container before its last
+restart. That is where the reason of a crash is. An event is the `Event` of the package
+`kubernetes-models`, with `type`, `reason`, `message` and `count`.
+
+## A page that calls the API
+
+`useApi(kubernetesProxyApiRef)` returns the API. The page gets the pods of the entity from
+the [Kubernetes API](../kubernetes-api/), which has everything that a request needs:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The names of the cluster, the namespace, the pod and its container are all in the answer of
+the Kubernetes API:
+
+<Code code={podsSource} lang="ts" themes={codeThemes} />
+
+## Clusters in memory
+
+The Kubernetes plugin provides the API with the class `KubernetesProxyClient`. The class
+has one dependency, the Kubernetes API, and sends every request with its method `proxy`.
+So the app of this post doesn't replace the proxy API. It replaces the Kubernetes API with
+a class whose `proxy` answers from memory, and the real `KubernetesProxyClient` talks to it:
+
+<Code code={clustersSource} lang="ts" themes={codeThemes} />
+
+To replace the proxy API itself, a module for the Kubernetes plugin needs an `ApiBlueprint`
+with the name `proxy`. The extension of the plugin has the ID `api:kubernetes/proxy`, and
+an extension with the same ID replaces it.
+
+## The button of the plugin
+
+The Kubernetes plugin shows **Delete Pod** only when the config of the app allows it:
+
+<Code code={toYaml(proxyConfig)} lang="yaml" themes={codeThemes} />
+
+The API itself doesn't read this key, and the page of this post shows its buttons without
+it. A page of your own can read the key with the [config API](../config-api/).
+
+## Things to know
+
+- All three methods reject for a response that is not OK. The message has the status and
+  the body of the cluster, like `Proxy request failed with 404 Not Found, …`.
+- The events are a search by name. An object that doesn't exist has no events, and the
+  result is an empty list.
+- The backend forwards a request only to a cluster that it knows, and checks the
+  [permission](../permission-api/) `kubernetes.proxy` first.
+- A token of the user for the cluster comes from the
+  [Kubernetes auth providers API](../kubernetes-auth-providers-api/). The Kubernetes API
+  adds it to the request, the proxy API has nothing to do with it.
+- For any other request to a cluster, call `proxy` of the
+  [Kubernetes API](../kubernetes-api/) yourself.
+- `@backstage/frontend-test-utils` has no mock for this API. In a test, pass an object with
+  the three methods, or a `KubernetesProxyClient` with a fake Kubernetes API as above.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
