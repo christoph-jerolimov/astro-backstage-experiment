@@ -1,14 +1,109 @@
 ---
-title: 'AppTreeApi: TODO'
-description: TODO
+title: 'AppTreeApi: read the extensions of the running app'
+description: The app tree API has every extension of an app, with its parent, its state and its output. An app lists the extensions of its plugins, and finds the ones that render a path.
 pubDate: 2026-12-18T10:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AppTreeApiApp from '../../backstage/app-tree-api/AppTreeApiApp.astro';
+import pluginSource from '../../backstage/app-tree-api/inspectorPlugin.tsx?raw';
+import factsSource from '../../backstage/app-tree-api/treeFacts.ts?raw';
+import notesSource from '../../backstage/app-tree-api/notesPlugin.tsx?raw';
+
+An app of the new frontend system is a tree of extensions: every extension is attached to
+an input of another one. The app tree API gives this tree to the code that runs in the
+app. Few plugins need it. The navigation of the app reads the pages from it, the
+[app visualizer](../app-visualizer/) draws it, and a utility API can read the extensions
+that are attached to a page of its plugin.
 
 <ApiFacts post="app-tree-api" />
 
-This post is not written yet.
+The app of this post has two plugins. The page **Tree** reads the app tree API, the plugin
+`notes` is there to be looked at:
+
+<AppFrame>
+  <AppTreeApiApp />
+</AppFrame>
+
+- Read the list for the plugin `notes`: two extensions of it are not active, for two
+  different reasons.
+- Choose `app` as **Plugin**. These are the extensions that every app has, most of them
+  are utility APIs.
+- Press **Find the extensions** for `/notes/archive`, then for `/trash` and for `/`.
+
+## The tree
+
+`getTree()` returns an object with the tree. A component can call it while it renders:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+| Part of the tree | What it is                                      |
+| :--------------- | :---------------------------------------------- |
+| `tree.root`      | The node of the extension `app`                 |
+| `tree.nodes`     | A map of all nodes by the ID of their extension |
+| `tree.orphans`   | The nodes whose parent is not in the app        |
+
+`tree.nodes` has every extension that is installed, also the ones that are disabled and
+the orphans.
+
+## A node
+
+A node has three parts:
+
+| Part of the node | What it is                                                                                  |
+| :--------------- | :------------------------------------------------------------------------------------------ |
+| `node.spec`      | What the app knows before it starts: `id`, `attachTo`, `disabled`, `config`, `if`, `plugin` |
+| `node.edges`     | `attachedTo` is the parent and its input, `attachments` are the children by input           |
+| `node.instance`  | The result of the factory of the extension. Missing when the factory did not run            |
+
+`instance.getDataRefs()` lists the extension data that the factory has put out, and
+`instance.getData(ref)` returns one value. This is how the navigation gets the title and
+the icon of a page: with `coreExtensionData.title` and `coreExtensionData.icon`.
+
+The page of this post makes plain facts out of the nodes:
+
+<Code code={factsSource} lang="ts" themes={codeThemes} />
+
+There is no field for the state of a node. A node without an instance is either disabled,
+or the app did not get to it. The plugin `notes` has one of each:
+
+<Code code={notesSource} lang="tsx" themes={codeThemes} />
+
+`page:notes/trash` is disabled in its definition. The card is attached to an extension of
+the catalog, and this app has no catalog. That is no error: a plugin can bring extensions
+for plugins that an app may not have.
+
+## The extensions of a path
+
+`getNodesByRoutePath(path)` returns the nodes that render a path, from the page down to
+its sub-page. A path that no page has gives an empty list. So does `/trash`: a disabled
+page has no route.
+
+The [route resolution API](../route-resolution-api/) answers the same question with
+`resolvePath`, and gives the parameters of the path too.
+
+## Things to know
+
+- The tree is read-only. To change what an app is made of, use
+  [the config of its extensions](../app-extensions-config/) or an override.
+- The factory of another utility API can ask for it with
+  `deps: { appTree: coreApis.appTree }`. It must not call `getTree()` in the factory
+  itself: a factory can run while the app still builds the tree, and the call throws
+  then. Call it in a method of the API.
+- Code that looks for an extension of another plugin by its ID depends on that plugin: it
+  finds nothing when the plugin is not installed or renames its page. Check for a missing
+  node and for a missing instance, as the code of this post does.
+- An app also has a disabled extension that no plugin of this post added:
+  `sign-in-page:app`. The apps of this blog turn it off.
+- In a test, `renderInTestApp` of `@backstage/frontend-test-utils` has a real tree of a
+  small app. `mockApis.appTree.mock({ getTree: … })` creates the API from Jest mock
+  functions, with the methods that the test gives.
+- For a look at the whole tree, with all inputs and all data, install the
+  [app visualizer](../app-visualizer/). [The app skeleton](../app-skeleton/) explains the
+  five extensions at the top.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

@@ -1,14 +1,135 @@
 ---
-title: 'ErrorApi: TODO'
-description: TODO
+title: 'ErrorApi: report errors to the app, and listen to them'
+description: The error API takes the errors of all plugins. The app shows them to the user, and gives them to everybody who listens. An app posts shown and hidden errors, lists what error$ delivers, and replaces the API with a module.
 pubDate: 2026-12-18T12:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ErrorApiApp from '../../backstage/error-api/ErrorApiApp.astro';
+import pluginSource from '../../backstage/error-api/errorsPlugin.tsx?raw';
+import apiSource from '../../backstage/error-api/toastErrorApi.ts?raw';
+import moduleSource from '../../backstage/error-api/toastErrorModule.ts?raw';
+
+The error API is the one place of an app where errors arrive. A plugin posts an error
+that it can't handle better, and the app decides what happens with it. Other code listens:
+a collector that sends all errors of the portal to a service is the usual listener.
+
+The guide [Errors and messages in a plugin](../plugin-errors/) tells when a plugin should
+post an error, and when a message in the page or a toast is the better choice. This post
+is about the API itself.
 
 <ApiFacts post="error-api" />
 
-This post is not written yet.
+The app of this post has a page that posts errors, and that listens to the error API:
+
+<AppFrame>
+  <ErrorApiApp />
+</AppFrame>
+
+- Press **Post the error**. The app shows the message at the bottom of the window, and the
+  list of the page has the error.
+- Turn **Hidden** on and post again. The app shows nothing, the list has the error.
+- Choose **A module** above the app and post an error. The message has a title now.
+- Choose `AbortError` as **Name** and post again. The module does not show errors with
+  this name, and gives them to the listeners as hidden.
+
+## Two methods
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+| Method                 | What it does                                                             |
+| :--------------------- | :----------------------------------------------------------------------- |
+| `post(error, context)` | Gives an error to the app. The context is optional                       |
+| `error$()`             | Returns an observable with the errors that are posted, and their context |
+
+The error is an object with `name`, `message` and optionally `stack`. Every `Error` of
+JavaScript fits. The context has one field:
+
+| Field of the context | What it means                                                           |
+| :------------------- | :---------------------------------------------------------------------- |
+| `hidden`             | `true`: the app does not show the error to the user. `false` by default |
+
+A hidden error still reaches every listener. That is the reason to post an error that the
+page has shown itself: the people who run the portal learn about it.
+
+## Listening
+
+`error$()` returns an observable. `subscribe` takes a function and returns a subscription,
+and `unsubscribe` ends it. Two things to know about the observable of the default error
+API:
+
+- It has no memory. A listener gets the errors that are posted after it subscribed. The
+  page of this post would miss an error that was posted before it was opened.
+- A listener for the whole life of the app is an element of the app root, not a page. See
+  the collector in [the guide](../plugin-errors/#the-error-api), and
+  [AppRootElementBlueprint](../app-root-element-blueprint/).
+
+## What the default does
+
+The error API of the `app` plugin does three things:
+
+1. `post` gives an error that is not hidden to the alert API, with the message of the
+   error and the severity `error`. The app shows alerts in the same place as the toasts
+   of the [toast API](../toast-api/).
+2. `post` gives every error, with its context, to the listeners of `error$()`.
+3. It listens for promises that failed without a handler, the `unhandledrejection` event
+   of the browser, and posts their reason as an error that is not hidden.
+
+## Replace the API
+
+An app that wants other rules brings its own error API. This one shows an error as a
+toast with a title, and keeps the errors of cancelled requests away from the user:
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+A module for the `app` plugin puts it in the place of the default, see
+[ApiBlueprint](../api-blueprint/):
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+`ErrorApiForwarder` and `UnhandledErrorForwarder` are the classes that the default is
+made of, from `@backstage/core-app-api`. A replacement that leaves the second one out has
+no net for forgotten promises.
+
+## In a test
+
+`mockApis.error()` of `@backstage/frontend-test-utils` is strict: it throws for every
+posted error. A component that posts an error by accident fails its test.
+`mockApis.error({ collect: true })` keeps the errors instead:
+
+```tsx
+const errorApi = mockApis.error({ collect: true });
+renderInTestApp(<ExportButton />, { apis: [[coreApis.error, errorApi]] });
+
+fireEvent.click(await screen.findByRole('button', { name: 'Export' }));
+
+const { error, context } = await errorApi.waitForError(/export failed/);
+expect(context).toEqual({ hidden: true });
+expect(errorApi.getErrors()).toHaveLength(1);
+```
+
+The `error$()` of the mock never delivers anything. To test a listener, give it a small
+error API of your own, or `ErrorApiForwarder`.
+
+## Things to know
+
+- `post` returns nothing. The plugin does not learn if anybody showed
+  or collected the error.
+- Give the error a message for a reader without context. The app shows the message alone,
+  without the page that it came from.
+- One error, one message for the user. An error that the page shows is posted as hidden,
+  or not at all.
+- The API does not know which plugin posted an error. Put it into the message, or into the
+  name of the error, if a collector has to tell.
+- The factory of another utility API gets the error API with
+  `deps: { errorApi: coreApis.error }`. The [storage API](../storage-api/) of the app does
+  that to report its errors.
+- An error that a component throws while it renders does not go through this API. The
+  error boundary of the extension catches it, see
+  [the guide](../plugin-errors/#the-error-boundary).
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
