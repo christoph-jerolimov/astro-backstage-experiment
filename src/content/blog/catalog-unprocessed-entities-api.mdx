@@ -1,14 +1,123 @@
 ---
-title: 'CatalogUnprocessedEntitiesApi: TODO'
-description: TODO
+title: 'CatalogUnprocessedEntitiesApi: the entities that the catalog could not process'
+description: The catalog unprocessed entities API lists the entities that failed in the processing of the catalog and the ones that still wait, and deletes their records. An app shows the page of the plugin and a report of its own, with an API from memory.
 pubDate: 2026-12-19T00:00:00Z
 tags: [backstage, catalog, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import CatalogUnprocessedEntitiesApiApp from '../../backstage/catalog-unprocessed-entities-api/CatalogUnprocessedEntitiesApiApp.astro';
+import apiSource from '../../backstage/catalog-unprocessed-entities-api/InMemoryUnprocessedEntitiesApi.ts?raw';
+import moduleSource from '../../backstage/catalog-unprocessed-entities-api/unprocessedApiModule.ts?raw';
+import pluginSource from '../../backstage/catalog-unprocessed-entities-api/unprocessedPlugin.tsx?raw';
+import recordsSource from '../../backstage/catalog-unprocessed-entities-api/unprocessedRecords.ts?raw';
+
+The catalog reads a `catalog-info.yaml` and processes its entities: it checks them and adds
+the relations. Only then an entity is in the catalog. An entity with a mistake fails in
+this step and never shows up in a list, and the [catalog API](../catalog-api/) does not
+know it. The catalog unprocessed entities API does: it lists the entities that failed, and
+the ones that still wait for their processing. The unprocessed entities plugin shows them
+on a page, mostly for the people who run the portal.
 
 <ApiFacts post="catalog-unprocessed-entities-api" />
 
-This post is not written yet.
+The app has the page of the plugin, **Unprocessed Entities**, and a page **Report** that
+reads the same API. The app has no catalog backend, a module replaces the API with four
+records from memory:
+
+<AppFrame>
+  <CatalogUnprocessedEntitiesApiApp />
+</AppFrame>
+
+- Read the report: two entities failed, each with the error of the catalog.
+- Open **Unprocessed Entities**. The tab **Failed** has the same two entities. The arrow
+  at the start of a row shows the errors, the tab **Pending** has the other two.
+- Go back to **Report** and press **Delete** for `component:default/newsletter`. The
+  record is gone, on both pages.
+
+## Three methods
+
+| Method             | Returns        | What it does                                |
+| :----------------- | :------------- | :------------------------------------------ |
+| `failed()`         | `{ entities }` | The entities whose processing had errors    |
+| `pending()`        | `{ entities }` | The entities that wait for their processing |
+| `delete(entityId)` | Nothing        | Deletes the record of an entity             |
+
+Every method takes an optional `{ token }` as its last argument. The client sends it as a
+bearer token. A plugin leaves it out, the [fetch API](../fetch-api/) adds the token of the
+user.
+
+Both lists have items of the type `UnprocessedEntity`. The names of the fields are the
+columns of the table `refresh_state` in the database of the catalog:
+
+| Field                                 | Content                                                       |
+| :------------------------------------ | :------------------------------------------------------------ |
+| `entity_id`                           | The ID of the record, the argument of `delete`                |
+| `entity_ref`                          | The ref of the entity, like `component:default/newsletter`    |
+| `unprocessed_entity`                  | The entity as it was read from the file                       |
+| `processed_entity`                    | The entity after the processing, if there is one              |
+| `errors`                              | The errors of the last processing: `name`, `message`, `cause` |
+| `location_key`                        | Where the entity comes from                                   |
+| `last_discovery_at`, `next_update_at` | When the entity was found, and when the catalog tries again   |
+
+The page of the app loads both lists, and loads them again after a delete:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## An API from memory
+
+The client of the plugin sends its requests to the catalog backend:
+`GET entities/unprocessed/failed`, `GET entities/unprocessed/pending` and
+`DELETE entities/unprocessed/delete/:entityId`. The backend only has these routes with the
+module `@backstage/plugin-catalog-backend-module-unprocessed`.
+
+The API of the app keeps its records in an object:
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+The records look like the ones of a catalog backend:
+
+<Code code={recordsSource} lang="ts" themes={codeThemes} />
+
+A module for the `catalog-unprocessed-entities` plugin replaces the API with the
+[ApiBlueprint](../api-blueprint/):
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+## The page of the plugin
+
+The plugin has its content in two places. The page `page:catalog-unprocessed-entities` is
+off by default, the app of this post turns it on in its config:
+
+```yaml
+app:
+  extensions:
+    - page:catalog-unprocessed-entities
+```
+
+The same content is a tab of the DevTools plugin, without config, in an app that has
+`@backstage/plugin-devtools`.
+
+## Things to know
+
+- A delete removes the row of the table `refresh_state`, not the mistake. A file that is
+  still at a location of the catalog can bring the entity back. Fix the file, or remove the
+  location.
+- `delete` takes `entity_id`, not `entity_ref`. It answers nothing, also for an ID that the
+  backend does not have.
+- The page of the plugin, in the installed version 0.2.37, does not load its table again
+  after a delete. The row stays until the viewer opens the page again. Try it with the bin
+  in the column **Actions**.
+- The backend checks two permissions, `unprocessedEntitiesReadPermission` for the lists and
+  `unprocessedEntitiesDeletePermission` for the delete. Both are in
+  `@backstage/plugin-catalog-unprocessed-entities-common`, see
+  [the permission API](../permission-api/).
+- The interface and the client are in the common package too. The frontend plugin exports
+  the ref and the types again.
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes an object with
+  the three methods for `catalogUnprocessedEntitiesApiRef`.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
