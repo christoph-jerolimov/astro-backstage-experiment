@@ -1,14 +1,92 @@
 ---
-title: 'ToastApi: TODO'
-description: TODO
+title: 'ToastApi: short messages at the bottom of the window'
+description: The toast API shows a message with a title, a status, links and a timeout. An app posts toasts from a form, and closes one of them from code.
 pubDate: 2026-12-18T16:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ToastApiApp from '../../backstage/toast-api/ToastApiApp.astro';
+import pluginSource from '../../backstage/toast-api/toastsPlugin.tsx?raw';
+import toastsSource from '../../backstage/toast-api/toasts.ts?raw';
+import testSource from '../../backstage/toast-api/toasts.test.ts?raw';
+
+A toast is a short message that the app shows above everything else, at the bottom of the
+window. A plugin posts one with the toast API to answer an action of the user: "The order is
+saved", or "The order was not saved". The API replaces the older
+[alert API](../alert-api/), which only has a message and a severity.
 
 <ApiFacts post="toast-api" />
 
-This post is not written yet.
+The app of this post has a plugin with one page. Its form has the fields of a toast:
+
+<AppFrame>
+  <ToastApiApp />
+</AppFrame>
+
+- Press **Post**. The toast is at the bottom of the window of the browser, not in the box of
+  the app. It goes away after five seconds. Post another one and move the pointer over it:
+  the time stops.
+- Choose `danger` as the **Status** and `stays` as the **Timeout**, and post again. This
+  toast waits for its close button.
+- Post a few more. The app shows four toasts as a stack. Move the pointer over the stack to
+  see them all.
+- Press **Start an upload**, then **Finish the upload**: the plugin takes the first toast
+  away, and posts the result.
+
+## One method
+
+`useApi(coreApis.toast)` returns the API. It has the method `post`, which takes a message:
+
+| Field         | Type                | Content                                                                                                   |
+| :------------ | :------------------ | :-------------------------------------------------------------------------------------------------------- |
+| `title`       | `ReactNode`         | The first line. Required                                                                                  |
+| `description` | `ReactNode`         | More text below the title                                                                                 |
+| `status`      | One of five names   | `success`, `info`, `neutral`, `warning` or `danger`, for the color and the icon. The default is `success` |
+| `links`       | `{ label, href }[]` | Links below the text                                                                                      |
+| `timeout`     | `number`            | Milliseconds until the toast goes away. Without it, the toast stays                                       |
+
+The page makes the message from its form:
+
+<Code code={toastsSource} lang="ts" themes={codeThemes} />
+
+## Closing a toast from code
+
+`post` returns an object with one method, `close`. It closes the toast that this call has
+posted. A plugin keeps the object for a toast without a timeout that it wants to take away
+later, like the one of the upload above. Calling `close` again, or after the user has closed
+the toast, does nothing.
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## In a test
+
+`mockApis.toast()` from `@backstage/frontend-test-utils` creates a toast API that keeps the
+messages. `getToasts` returns the ones that are not closed:
+
+<Code code={testSource} lang="ts" themes={codeThemes} />
+
+A test of a component passes the mock to `renderInTestApp`, see
+[Errors in a plugin](../plugin-errors/).
+
+## Things to know
+
+- Give good news a `timeout`, and bad news none: a failure has to wait until the user has
+  read it. [Errors in a plugin](../plugin-errors/) has more about what belongs in a toast,
+  and what belongs in the page or in the [error API](../error-api/).
+- A `timeout` of `0` is no timeout. The time of a toast stops while the pointer is over the
+  toasts, or the focus is in one of them.
+- The title and the description can be React elements. A toast is outside of the page that
+  posts it, so the elements don't have the React contexts of that page.
+- The links are plain `<a>` elements. They load the page again, also for a path of the app.
+- Two extensions of the `app` plugin belong to the API: `api:app/toast` takes the messages,
+  and `app-root-element:app/alert-display` shows them. The element also shows the messages
+  of the alert API as toasts. It reads the messages from an internal API, so an app that
+  replaces `api:app/toast` with an implementation of its own shows them on its own too.
+- A toast is posted from code that runs anyway: a handler of a button, the end of a
+  request. For a question with an answer, use the [dialog API](../dialog-api/).
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
