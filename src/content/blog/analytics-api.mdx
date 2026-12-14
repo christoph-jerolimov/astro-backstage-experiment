@@ -1,14 +1,114 @@
 ---
-title: 'AnalyticsApi: TODO'
-description: TODO
+title: 'AnalyticsApi: capture what users do in a plugin'
+description: The analytics API takes events about what users do in the app. A plugin captures events with the useAnalytics hook, adds attributes with AnalyticsContext, and the app lists every event it gets.
 pubDate: 2026-12-18T08:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AnalyticsApiApp from '../../backstage/analytics-api/AnalyticsApiApp.astro';
+import articlesSource from '../../backstage/analytics-api/HelpArticles.tsx?raw';
+import appSource from '../../backstage/analytics-api/AnalyticsApiApp.tsx?raw';
+import testSource from '../../backstage/analytics-api/HelpArticles.test.tsx?raw';
+
+The analytics API takes events about what users do in a Backstage app: a page they open, a
+link they click, a search they run. Plugins and the framework capture the events. The app
+decides where they go, usually to an analytics service that shows which plugins and pages
+are used.
 
 <ApiFacts post="analytics-api" />
 
-This post is not written yet.
+This post is about the side of a plugin that captures events. The other side, an
+implementation that receives them, is the topic of the post about the
+[AnalyticsImplementationBlueprint](../analytics-implementation-blueprint/). The app of this
+post has the implementation of that post, and lists the events below the plugin:
+
+<AppFrame>
+  <AnalyticsApiApp />
+</AppFrame>
+
+- Click **Helpful** or **Not helpful** of an article. The event has the article in its
+  context, and the rating as value.
+- Click **Capture a raw event**. This event has only the context that the code gives it.
+- Open **About**. The link captures a `click` event, the app a `navigate` event.
+
+## An event
+
+An event is an object with these properties:
+
+| Property     | Type                                      | Example                  |
+| :----------- | :---------------------------------------- | :----------------------- |
+| `action`     | `string`                                  | `rate`, `click`          |
+| `subject`    | `string`                                  | The title of an article  |
+| `value`      | `number`, optional                        | `1`                      |
+| `attributes` | Strings, numbers and booleans, optional   | `{ helpful: true }`      |
+| `context`    | `pluginId`, `extensionId`, and more pairs | `{ article: 'install' }` |
+
+The action says what the user does, the subject says with what. Keep the action a single
+word that many events share, an analytics service groups by it. The value is a number that
+a service can sum up or average.
+
+## Capturing events
+
+A component doesn't call the API. It calls the `useAnalytics` hook and gets a tracker, an
+object with one method: `captureEvent(action, subject, options)`. The tracker creates the
+event, adds the context of the component, and passes it to the API:
+
+<Code code={articlesSource} lang="tsx" themes={codeThemes} />
+
+The context comes from the React tree. Every extension is rendered in a boundary that sets
+`pluginId` and `extensionId`. An `AnalyticsContext` adds attributes to the context of all
+events from inside of it, and a nested one adds more. So the context answers where an event
+happens, without a component that passes values to its children.
+
+`useApi(coreApis.analytics)` returns the API itself. Its only method takes a complete event,
+with a context that the caller writes. That is the way for code that is not a component, like
+the factory of another utility API with `deps: { analytics: coreApis.analytics }`.
+
+## Events of the framework
+
+The list of the app has events that the plugin doesn't capture:
+
+- The app captures a `navigate` event for every change of the location. The subject is the
+  path, the context has the plugin and the extension of the page. For the first location
+  the list has two of them, one with the context of the app and one with the context of the
+  page.
+- The links of Backstage UI, like `Link`, `ButtonLink` and the tabs, capture a `click` event.
+  The subject is the text of the link, the attribute `to` has the target.
+
+The [documentation](https://backstage.io/docs/frontend-system/building-plugins/analytics)
+lists the events of other plugins, like `search` and `create`.
+
+## Where the events go
+
+The `app` plugin creates the analytics API. It passes every event to all analytics
+implementations of the app, and an app without an implementation drops the events. This
+app installs the plugin of the other post, which has an implementation, and turns off the
+page of that plugin:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Testing
+
+`mockApis.analytics()` from `@backstage/frontend-test-utils` is a fake of the API. It keeps
+the events, and `getEvents()` returns them:
+
+<Code code={testSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- A plugin never checks if the app has analytics. `captureEvent` returns nothing and doesn't
+  throw: the tracker catches the error of an implementation and logs a warning.
+- Don't put personal data in the subject or the attributes. The events leave the app.
+- Don't put details in the action, like `rate-install-helpful`. They belong in the subject,
+  the attributes and the context.
+- The value of an attribute or of the context is a string, a number or a boolean, no object.
+- The tracker holds back a `navigate` event when the app doesn't know the plugin of the new
+  location yet. It captures the event before the next one, or when the user leaves the page.
+- A new attribute of an `AnalyticsContext` replaces one with the same key from further up.
+  The keys `pluginId` and `extensionId` can be replaced too, which is rarely a good idea.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
