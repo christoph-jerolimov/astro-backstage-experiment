@@ -1,0 +1,114 @@
+---
+title: 'PluginHeaderActionsApi: the actions for the header of a plugin'
+description: The plugin header actions API returns the header actions of a plugin by its ID. A page reads the actions of three plugins and renders them, next to the blueprints that a plugin uses for the same.
+pubDate: 2026-12-15T16:10:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PluginHeaderActionsApiApp from '../../backstage/plugin-header-actions-api/PluginHeaderActionsApiApp.astro';
+import appSource from '../../backstage/plugin-header-actions-api/PluginHeaderActionsApiApp.tsx?raw';
+import pluginSource from '../../backstage/plugin-header-actions-api/actionsPlugin.tsx?raw';
+import listSource from '../../backstage/plugin-header-actions-api/listActions.ts?raw';
+
+A header action is a button, or any other element, in the header of all pages of a plugin.
+The plugin header actions API is where the app keeps them. It has one method, which returns
+the actions of a plugin.
+
+The API is one of the internal core APIs, `coreApis.internal`. It connects two blueprints of
+the framework: `PluginHeaderActionBlueprint` puts actions in, and `PageBlueprint` takes them
+out for the header of its page. A plugin uses the blueprints.
+
+<ApiFacts post="plugin-header-actions-api" />
+
+The app of this post has the builds plugin of the post about
+[PluginHeaderActionBlueprint](../plugin-header-action-blueprint/), with its two actions. A
+second plugin has the **Actions** page, which asks the API itself:
+
+<AppFrame>
+  <PluginHeaderActionsApiApp />
+</AppFrame>
+
+- Look at the header of the **Builds** page: it has two actions.
+- Go to **Actions**. Its header has no actions, the page belongs to another plugin. The page
+  itself shows the two actions of the builds plugin.
+- Click **Trigger build** on that page. The action works there too: the plugin has one
+  more build.
+
+## What a plugin uses
+
+A plugin that has an action creates it with `PluginHeaderActionBlueprint`. A plugin that has
+a page creates it with `PageBlueprint`, and the header of the page shows the actions of the
+plugin. Neither of them needs the API. The app of this post installs the builds plugin as it
+is:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## The method
+
+| Method                             | Returns                                  |
+| :--------------------------------- | :--------------------------------------- |
+| `getPluginHeaderActions(pluginId)` | An array of React elements, or of `null` |
+
+The page reads the API with `useApi(coreApis.internal.pluginHeaderActions)` and renders what
+it gets:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The function that the page calls asks for one plugin after the other:
+
+<Code code={listSource} lang="ts" themes={codeThemes} />
+
+Code like this is for an integration with the framework: an extension that renders a page
+without `PageBlueprint`, with a header of its own, and that still wants the actions of its
+plugin.
+
+## Where the actions come from
+
+The API is the extension `api:app/plugin-header-actions` of the `app` plugin. It has an input
+with the name `actions`, and every extension of `PluginHeaderActionBlueprint` is attached to
+it. The API groups the elements by the plugin of their extension. That is the plugin that
+provides the extension, also when a module adds it.
+
+An app changes what the API returns with its config, see
+[the config of the extensions](../app-extensions-config/). This entry turns one action off:
+
+```yaml
+app:
+  extensions:
+    - plugin-header-action:builds/cancel: false
+```
+
+## In a test
+
+`mockApis.pluginHeaderActions` from `@backstage/frontend-test-utils` creates the API from an
+object with the plugin IDs as keys:
+
+```tsx
+const headerActionsApi = mockApis.pluginHeaderActions({
+  actions: { builds: [<button key="trigger">Trigger build</button>] },
+});
+
+expect(listActions(headerActionsApi, ['builds', 'catalog']).map(describeActions)).toEqual([
+  'builds: 1 action',
+  'catalog: 0 actions',
+]);
+```
+
+## Things to know
+
+- The API returns an empty array for a plugin without actions, and for an ID that no plugin
+  has.
+- The actions of a plugin are in the order of their extensions. The elements have a key, an
+  array of them can be rendered as it is.
+- The API doesn't change after the app has started. There is nothing to subscribe to.
+- Every element has its own error boundary. An action that fails reports its error to the
+  [error API](../error-api/), the other actions stay.
+- An extension that replaces the API must have the `actions` input too, the action
+  extensions are attached to it. An app that wants other actions adds, replaces or turns off
+  the action extensions.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

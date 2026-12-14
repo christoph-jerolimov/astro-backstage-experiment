@@ -1,0 +1,122 @@
+---
+title: 'SignalApi: listen to messages from the backend'
+description: The signal API gives a plugin the messages that the backend pushes to the app. An app publishes messages to channels, and listens with the API and with the useSignal hook.
+pubDate: 2026-12-16T03:10:00Z
+tags: [backstage, notifications, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import SignalApiApp from '../../backstage/signal-api/SignalApiApp.astro';
+import pluginSource from '../../backstage/signal-api/channelsPlugin.tsx?raw';
+import moduleSource from '../../backstage/signal-api/memorySignalsModule.ts?raw';
+import signalsSource from '../../backstage/notifications-intro/BrowserSignals.ts?raw';
+
+A signal is a small message that a backend plugin pushes to the open pages of a Backstage
+app. Nobody asks for it, it arrives. The signal API is the side of the browser: a plugin
+subscribes to a **channel**, a name that the backend plugin and the frontend plugin agree
+on, and gets every message that is published there. The notifications plugin uses it to
+load its list again when a new notification is there.
+
+<ApiFacts post="signal-api" />
+
+The signal API of the signals plugin needs the signals backend. The app of this post
+replaces it with one that keeps its subscribers in memory, and the page of the app plays
+the backend too:
+
+<AppFrame>
+  <SignalApiApp />
+</AppFrame>
+
+- **Publish** sends the message to the channel `builds`. Two subscribers get it: the hook
+  and the list below it.
+- **Publish three** sends three messages in a row. The list has all of them, the hook
+  shows the third only.
+- Choose the channel `deploys` and publish. Nobody listens there, the message is gone.
+- Choose `deploys` for **Listen on** and publish again: now the list gets the message.
+- **Unsubscribe** stops the list. A message to `builds` still reaches the hook.
+- Change the message to `"passed"`. A signal has to be a JSON object.
+
+Signals for users of Backstage, with the notifications page and a backend that builds
+components, are the topic of [Notifications and signals](../notifications-and-signals/).
+
+## One method
+
+The API has one method:
+
+| Method                          | Parameters                                       | Returns                      |
+| :------------------------------ | :----------------------------------------------- | :--------------------------- |
+| `subscribe(channel, onMessage)` | The name of the channel, a callback for messages | An object with `unsubscribe` |
+
+There is no method to publish. Signals go one way, from the backend to the browser. A
+backend plugin publishes with the signals service, to some users or to everyone:
+
+```ts
+await signals.publish({
+  recipients: { type: 'broadcast' },
+  channel: 'builds',
+  message: { component: 'shop-api', status: 'passed' },
+});
+```
+
+## The hook and the API
+
+`useSignal` from `@backstage/plugin-signals-react` is the short way. It subscribes for as
+long as the component is on the page, and returns the last message. With
+`useApi(signalApiRef)` a component subscribes on its own, and gets a call for every message:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+|                             | `useSignal(channel)`                  | `signalApi.subscribe(channel, onMessage)` |
+| :-------------------------- | :------------------------------------ | :---------------------------------------- |
+| Gives                       | `lastSignal`, `null` before the first | Every message, as a call                  |
+| Several messages in a row   | React renders once, with the last one | One call for each                         |
+| An app without the API      | `isSignalsAvailable` is `false`       | `useApi` throws                           |
+| The end of the subscription | When the component leaves the page    | With `unsubscribe()`                      |
+
+The hook is enough for a page that loads its data again after a signal. A page that counts
+or collects the messages needs the API.
+
+## A signal API from memory
+
+The signal API of `@backstage/plugin-signals` opens one WebSocket to the signals backend
+for all subscribers of the app. It opens it with the first subscription, and closes it
+after the last `unsubscribe`. An app without that backend replaces the API, with an
+`ApiBlueprint` in a module for the `signals` plugin:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+The second API ref of the module is not from Backstage. It gives the page of the app the
+`publish` method of the same object, the part that the backend has in a real app.
+
+The implementation is a map of channels and their callbacks. It is the one of the post
+about [notifications and signals](../notifications-and-signals/):
+
+<Code code={signalsSource} lang="ts" themes={codeThemes} />
+
+`@backstage/frontend-test-utils` has no mock for the signal API. A test passes such an
+object, or one with a `subscribe` of `jest.fn()`, to `renderInTestApp` in its `apis`
+option: `apis: [[signalApiRef, signals]]`.
+
+## Things to know
+
+- A signal is not stored. A page that is not open, or a component that is not on the page,
+  never gets it. Load the data from the backend first, and use signals to know when to
+  load it again.
+- The signals plugin is not a part of every app. `useSignal` reads the API in a way that
+  doesn't throw, a plugin that should work without signals checks `isSignalsAvailable` and
+  polls its backend if it is `false`.
+- The WebSocket needs the token of the user, from the
+  [identity API](../identity-api/). For a user without a token the API of the plugin
+  doesn't connect, and no signal arrives.
+- When the connection breaks, the API of the plugin tries again after five seconds, and
+  subscribes to the channels of the app again. The signals of the time between are lost.
+- The message has the type `JsonObject`. `useSignal<BuildSignal>('builds')` and
+  `subscribe<BuildSignal>(…)` give it a type of the plugin. Nothing checks the type when a
+  message arrives.
+- The ID of the API is `plugin.signal.service`, and the ID of the plugin is `signals`. The
+  module is one for `signals`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

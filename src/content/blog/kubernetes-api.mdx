@@ -1,0 +1,128 @@
+---
+title: 'KubernetesApi: the clusters and the objects of an entity'
+description: The Kubernetes API asks the Kubernetes backend for the clusters and for the objects of an entity on them. An app calls its methods next to the Kubernetes plugin, with clusters that live in the browser.
+pubDate: 2026-12-16T00:40:00Z
+tags: [backstage, kubernetes, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import KubernetesApiApp from '../../backstage/kubernetes-api/KubernetesApiApp.astro';
+import pluginSource from '../../backstage/kubernetes-api/workloadsPlugin.tsx?raw';
+import summarySource from '../../backstage/kubernetes-api/summarizeObjects.ts?raw';
+import fakeSource from '../../backstage/kubernetes-intro/fakeKubernetesApi.ts?raw';
+
+The Kubernetes API is the client of the Kubernetes backend. It answers two questions: which
+clusters does the backend know, and which objects on them belong to an entity of the
+catalog. The [Kubernetes plugin](../kubernetes/) builds its tab with it, and a plugin of
+your own can use it for a card, a page or a check.
+
+<ApiFacts post="kubernetes-api" />
+
+The app of this post has a page **Workloads** that calls the API, and the catalog with the
+Kubernetes plugin. The clusters are not real: a module replaces the API with a class that
+answers in the browser. The buttons above the app choose what happens on the clusters:
+
+<AppFrame>
+  <KubernetesApiApp />
+</AppFrame>
+
+- Choose **getWorkloadsByEntity** as the method. The answer is the same, the request is
+  not, see below. **getCustomObjectsByEntity** has no clusters in its answer.
+- Click **Send**. The form sends a request to the API of the cluster, and shows the logs of
+  a pod. Change the path to `/api/v1/namespaces`: the status is 404, and nothing throws.
+- Choose **A cluster does not answer**. The call still succeeds. The cluster **Staging** has
+  an error and no objects.
+- Open **Catalog**, then **Shop API**, then the tab **Kubernetes**. The plugin shows the
+  same objects, it calls the same API.
+
+## The methods
+
+| Method                               | Returns                                                   |
+| :----------------------------------- | :-------------------------------------------------------- |
+| `getClusters()`                      | The name and the auth provider of every cluster           |
+| `getCluster(clusterName)`            | One cluster of that list                                  |
+| `getObjectsByEntity(request)`        | The objects of an entity, for every cluster               |
+| `getWorkloadsByEntity(request)`      | The same objects, the request names the entity by its ref |
+| `getCustomObjectsByEntity(request)`  | The custom resources of an entity that the request lists  |
+| `proxy({ clusterName, path, init })` | The `Response` of a request to the API of one cluster     |
+
+The three methods with `ByEntity` take the entity and an object `auth`, and return an
+`ObjectsByEntityResponse`. It has one item for every cluster:
+
+| Field of an item | Content                                                              |
+| :--------------- | :------------------------------------------------------------------- |
+| `cluster`        | The name of the cluster, and a title and its dashboard if it has one |
+| `resources`      | A list of groups, each with a `type` like `pods` and the objects     |
+| `podMetrics`     | The CPU and memory of the pods, if the cluster has a metrics server  |
+| `errors`         | What went wrong on this cluster                                      |
+
+The objects are the JSON of Kubernetes. The types of
+`@backstage/plugin-kubernetes-common` describe them, and its functions `groupResponses` and
+`detectErrors` sort them and find the pods that crash.
+
+## A page that calls the API
+
+`useApi(kubernetesApiRef)` returns the API. The page reads the entity from the
+[catalog API](../catalog-api/) first, because a request needs the whole entity:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The page shows a few lines for every cluster. A plain function makes them from the answer:
+
+<Code code={summarySource} lang="ts" themes={codeThemes} />
+
+A component that only needs the objects of an entity does not have to call the API. The
+hook `useKubernetesObjects(entity)` of `@backstage/plugin-kubernetes-react` calls
+`getClusters`, builds `auth` and calls `getObjectsByEntity`, again every ten seconds.
+`useCustomResources` does the same for custom resources.
+
+## What the default implementation sends
+
+The Kubernetes plugin provides the API with the class `KubernetesBackendClient`. It needs
+the [discovery API](../discovery-api/), the [fetch API](../fetch-api/) and the
+[Kubernetes auth providers API](../kubernetes-auth-providers-api/):
+
+| Method                     | Request to the Kubernetes backend                        |
+| :------------------------- | :------------------------------------------------------- |
+| `getClusters`              | `GET /clusters`                                          |
+| `getObjectsByEntity`       | `POST /services/<name of the entity>`, with the entity   |
+| `getWorkloadsByEntity`     | `POST /resources/workloads/query`, with the entity ref   |
+| `getCustomObjectsByEntity` | `POST /resources/custom/query`, with the entity ref      |
+| `proxy`                    | The method of `init`, to `/proxy` followed by the `path` |
+
+`proxy` adds the header `Backstage-Kubernetes-Cluster` with the name of the cluster. When
+the auth provider of the cluster has a token for the user, the token is a second header.
+The [Kubernetes proxy API](../kubernetes-proxy-api/) has methods for the usual requests:
+logs, events, and the deletion of a pod.
+
+## Replacing the API
+
+The app has no backend. A module for the Kubernetes plugin replaces the API with a class
+that implements `KubernetesApi`. It is the module of the post about
+[the Kubernetes plugin](../kubernetes/):
+
+<Code code={fakeSource} lang="ts" themes={codeThemes} />
+
+The extension of the module has no name, like the one of the plugin. Both have the ID
+`api:kubernetes`, so the one of the module wins.
+
+## Things to know
+
+- A cluster that fails doesn't reject the call. Read `errors` of every item. The call
+  rejects when the backend itself fails, with a message like `Request failed with 500 …`.
+- `proxy` returns the response as it is. Check `response.ok` before you read the body.
+- `auth` has the credentials of the user for clusters that want them. For clusters that
+  the backend signs in to itself, `{}` is enough. The
+  [Kubernetes auth providers API](../kubernetes-auth-providers-api/) fills it.
+- The type of `getCluster` allows `undefined`. The `KubernetesBackendClient` throws a
+  `NotFoundError` for an unknown name, and looks the cluster up before every call of
+  `proxy`. Its option `clustersCacheTtlMs` keeps the list of clusters for some time.
+- The backend checks [permissions](../permission-api/) for all of these requests. A user
+  without them gets an error from the API.
+- `@backstage/frontend-test-utils` has no mock for this API. In a test, pass an object with
+  the methods that the component calls, like the class above.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

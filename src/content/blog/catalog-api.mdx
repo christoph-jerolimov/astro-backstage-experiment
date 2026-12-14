@@ -1,0 +1,123 @@
+---
+title: 'CatalogApi: read the entities of the catalog'
+description: The catalog API is the client of the software catalog. An app runs its queries against a catalog in memory, with filters, fields, pages, a text search and counts of values.
+pubDate: 2026-12-15T19:40:00Z
+tags: [backstage, catalog, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import CatalogApiApp from '../../backstage/catalog-api/CatalogApiApp.astro';
+import queriesSource from '../../backstage/catalog-api/queries.ts?raw';
+import pluginSource from '../../backstage/catalog-api/queriesPlugin.tsx?raw';
+import moduleSource from '../../backstage/catalog/inMemoryCatalogModule.ts?raw';
+
+The [software catalog](../software-catalog/) keeps its entities in the catalog backend. The
+catalog API is the client of that backend in the browser. The catalog plugin lists and shows
+entities with it, and so does every other plugin that needs to know about a component, a
+team or a user.
+
+<ApiFacts post="catalog-api" />
+
+The app of this post has the catalog plugin and a plugin with one page, **Queries**. The
+page calls a method of the catalog API and shows the answer. The app has no backend: a
+module replaces the catalog API with one that answers from a list of five entities.
+
+<AppFrame>
+  <CatalogApiApp />
+</AppFrame>
+
+- Open **Example** and select **What a team owns**. A filter can ask for a relation.
+- Select **A page of a sorted list**, then click **Next page**. The second request has
+  the cursor of the first answer in place of the filter and the order.
+- Select **Entities by their refs**. The team that doesn't exist has an empty place in the
+  answer.
+- Select **The locations**. The catalog of this app can't answer this one.
+- Open **Catalog** in the navigation. The catalog plugin gets its entities from the same API.
+
+## Calling the API
+
+`useApi(catalogApiRef)` returns the API. The ref is in `@backstage/plugin-catalog-react`,
+the type `CatalogApi` in `@backstage/catalog-client`. All methods return a promise:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The examples of the page are data, so that the page can show a request and run it:
+
+<Code code={queriesSource} lang="ts" themes={codeThemes} />
+
+## The methods for entities
+
+| Method                                | Returns                                                                   |
+| :------------------------------------ | :------------------------------------------------------------------------ |
+| `getEntityByRef(ref)`                 | One entity, or `undefined`                                                |
+| `getEntitiesByRefs({ entityRefs })`   | `items` with an entity or `undefined` for every ref, in the same order    |
+| `getEntities({ filter, … })`          | `items` with all entities that match                                      |
+| `queryEntities({ filter, limit, … })` | A page of `items`, `totalItems`, and `pageInfo` with the cursors          |
+| `streamEntities({ filter, … })`       | An async iterable with the pages of `queryEntities`, one after the other  |
+| `getEntityFacets({ facets, filter })` | For every field in `facets`, its values and the number of entities        |
+| `getEntityAncestors({ entityRef })`   | The entities that the catalog made this entity from, back to its location |
+| `refreshEntity(ref)`                  | Nothing. The backend reads the source of the entity again soon            |
+| `removeEntityByUid(uid)`              | Nothing. The entity is gone                                               |
+
+The requests share their parts:
+
+- **`filter`** is an object, or a list of objects. An entity has to match all keys of an
+  object, and one of the objects of a list. A key is a path into the entity, like
+  `spec.type` or `metadata.annotations.example.com/uptime`. A value can be a list, then one
+  of its values has to match. Keys and values ignore upper and lower case. The value
+  `CATALOG_FILTER_EXISTS` of `@backstage/catalog-client` matches every entity that has the
+  key.
+- **`fields`** is a list of paths. The answer only has these parts of the entities. A list
+  of names needs no relations and no annotations.
+- **`query`** of `queryEntities` is a filter with operators: `$all`, `$any` and `$not`
+  combine conditions, `$in`, `$exists`, `$hasPrefix` and, in part, `$contains` compare a value.
+- **`fullTextFilter`** of `queryEntities` has a `term`, and the `fields` to look for it.
+- **`orderFields`** and **`limit`** make pages. An answer has `pageInfo.nextCursor` as long
+  as there are more entities. The next request is `{ cursor, limit }`.
+
+The other methods are for locations, the files that the catalog reads entities from:
+`getLocations`, `queryLocations`, `getLocationByRef`, `getLocationByEntity`, `addLocation`,
+`removeLocationById` and more, and `validateEntity` and `analyzeLocation`. The catalog
+import plugin uses them, see [Registering a service](../registering-a-service/).
+
+## A catalog in memory
+
+The catalog plugin provides the API as the extension `api:catalog`. Its implementation is
+the `CatalogClient` of `@backstage/catalog-client`, which sends requests to the catalog
+backend with the [discovery API](../discovery-api/) and the [fetch API](../fetch-api/).
+
+The module of this app replaces that extension:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+`BrowserCatalogClient` is a small subclass of the `InMemoryCatalogClient` from
+`@backstage/catalog-client/testUtils`. That client is made for tests. It has the methods for
+entities with filters, order, pages, the text search and fields. Its methods for locations
+and `validateEntity` throw a `NotImplementedError`, this is what the last example shows.
+
+In a test, `catalogApiMock({ entities })` of `@backstage/plugin-catalog-react/testUtils`
+creates the same client, and `catalogApiMock.mock()` creates a catalog API whose methods are
+mock functions.
+
+## Things to know
+
+- On the page of an entity, `useEntity()` of `@backstage/plugin-catalog-react` has the
+  entity already. A card or a tab asks the catalog API only for other entities.
+- Prefer `queryEntities` to `getEntities` for lists that can grow. The documentation of the
+  backend calls the endpoint behind `getEntities` deprecated: it has no cursor.
+- Ask for `fields` whenever the code needs a few values only. A full entity has all its
+  relations and annotations.
+- `getEntityByRef` takes the ref as a string like `component:default/shop-api`, or as an
+  object with `kind`, `namespace` and `name`. `parseEntityRef` and `stringifyEntityRef` of
+  `@backstage/catalog-model` convert between the two.
+- A plugin in the browser doesn't pass the `token` of the second parameter. The fetch API
+  adds the credentials of the user. With permissions, the backend only returns the entities
+  that the user may see.
+- To show the name of an entity, a plugin doesn't need to load it. The
+  [entity presentation API](../entity-presentation-api/) does that, and collects the
+  requests of a whole page.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

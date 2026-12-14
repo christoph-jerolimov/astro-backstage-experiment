@@ -1,0 +1,108 @@
+---
+title: 'OAuthRequestApi: one place for the login requests of all auth providers'
+description: The OAuth request API collects the login requests of the auth providers, and an element of the app shows them. An app has two fake providers, and its own list of requests in place of the dialog.
+pubDate: 2026-12-15T15:40:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import OAuthRequestApiApp from '../../backstage/oauth-request-api/OAuthRequestApiApp.astro';
+import appSource from '../../backstage/oauth-request-api/OAuthRequestApiApp.tsx?raw';
+import authSource from '../../backstage/oauth-request-api/fakeAuth.ts?raw';
+import requestsSource from '../../backstage/oauth-request-api/LoginRequests.tsx?raw';
+import moduleSource from '../../backstage/oauth-request-api/loginRequestsModule.tsx?raw';
+import pluginSource from '../../backstage/oauth-request-api/officePlugin.tsx?raw';
+
+A plugin asks an auth provider like GitHub or Google for a token. When the user has no session
+with the provider, the provider must open a popup with its login page. A browser only allows
+a popup after a click, and the plugin may ask at any time, also from several places at once.
+So the provider doesn't open the popup. It creates a login request and waits. The app shows
+all requests in one dialog, the popup opens when the user clicks **Log in** there.
+
+The OAuth request API is the list of these requests. It has two sides: the auth providers
+create requests, and one element of the app shows them. It is one of the internal core APIs,
+`coreApis.internal`: a plugin uses an auth provider and never this API.
+
+<ApiFacts post="oauth-request-api" />
+
+The app of this post has two auth providers that need no backend, Calendar and Mail. They
+grant every scope without a popup. The line at the top replaces the dialog of the app:
+
+<AppFrame>
+  <OAuthRequestApiApp />
+</AppFrame>
+
+- Click **Read the events**. The Calendar provider creates a request, the button waits.
+- Click **Add an event** too. There is still one request for Calendar.
+- Click **Log in**. Both buttons get the same token, with both scopes.
+- Click **Read the events** again: the session has the scope, there is no request.
+- Click **Read the mail** and then **Reject**. The promise of the button fails.
+
+## What a plugin uses
+
+A plugin uses the API of an auth provider, see
+[the APIs of the auth providers](../auth-provider-apis/). It asks for a token and waits for the
+promise. The page of the app does the same with the two fake providers:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## The side of the auth providers
+
+An auth provider calls `createAuthRequester` once, with its name and icon and the function
+that logs the user in. It gets a function back, the _requester_. Every call of the requester
+with a set of scopes returns a promise:
+
+<Code code={authSource} lang="ts" themes={codeThemes} />
+
+| Option          | What it is                                                          |
+| :-------------- | :------------------------------------------------------------------ |
+| `provider`      | `id`, `title` and `icon` of the provider, and an optional `message` |
+| `onAuthRequest` | Called with all scopes when the user accepts, returns the session   |
+
+All calls of one requester that wait at the same time are one request. `onAuthRequest` gets
+the union of their scopes, and what it returns resolves all of the promises.
+
+The auth providers of Backstage take the API as an option, for example
+`GithubAuth.create({ oauthRequestApi, discoveryApi, configApi })` from
+`@backstage/core-app-api`. Their `onAuthRequest` opens the popup.
+
+## The side of the app
+
+`authRequest$()` returns an observable, an object that calls its subscribers with every new
+value. A value is the list of all pending requests, with at most one for every requester:
+
+<Code code={requestsSource} lang="tsx" themes={codeThemes} />
+
+| Member of a request | What it does                                                               |
+| :------------------ | :------------------------------------------------------------------------- |
+| `provider`          | What the provider passed to `createAuthRequester`                          |
+| `trigger()`         | Calls `onAuthRequest` at once, so that a popup is still part of the click  |
+| `reject()`          | Fails all waiting promises with an error that has the name `RejectedError` |
+
+The element is at the root of the app, a module for the `app` plugin adds it:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The `app` plugin has such an element already, a dialog with the title "Login Required" and
+the ID `app-root-element:app/oauth-request-dialog`. The app of this post turns it off:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- A request doesn't say which scopes it is for. An element that shows the requests has the
+  provider, and nothing else.
+- The observable has no memory. A subscriber gets the next list, and not the current one. The
+  element must subscribe before the first request, which an element at the root of the app
+  does.
+- The implementation of the `app` plugin has no state besides the pending requests, and no
+  config. An app has no reason to replace it, it replaces the dialog.
+- The auth providers skip the API when a plugin asks with `instantPopup: true`. Then the
+  popup opens at once, which only works in the handler of a click.
+- In a test, `mockApis.oauthRequest()` from `@backstage/frontend-test-utils` creates the real
+  implementation, it needs nothing from the browser.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

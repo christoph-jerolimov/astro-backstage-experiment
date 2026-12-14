@@ -1,0 +1,137 @@
+---
+title: 'OAuthApi and the APIs of the auth providers: tokens, profiles and sessions'
+description: Backstage has a utility API for every auth provider, like GitHub and Google. An app with two providers from memory shows access tokens and scopes, the profile, the Backstage identity, the ID token and the state of the session.
+pubDate: 2026-12-15T18:10:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AuthProviderApisApp from '../../backstage/auth-provider-apis/AuthProviderApisApp.astro';
+import pluginSource from '../../backstage/auth-provider-apis/accountsPlugin.tsx?raw';
+import providerSource from '../../backstage/auth-provider-apis/FakeAuthProvider.ts?raw';
+import moduleSource from '../../backstage/auth-provider-apis/fakeAuthModule.tsx?raw';
+import jwtSource from '../../backstage/auth-provider-apis/fakeJwt.ts?raw';
+
+An auth provider is a service where the user has an account, like GitHub, Google or Okta.
+Backstage has one utility API for each of them. A plugin uses such an API to get an access
+token, and calls the provider with it as the user: it lists the pull requests or the calendar
+of the person who looks at the page. The sign-in page of an app uses the same APIs to find
+out who the user is.
+
+<ApiFacts post="auth-provider-apis" />
+
+All eleven APIs have the same methods. The app of this post has two of them, for GitHub and
+for Google. A module replaces both with a provider from memory: there is no auth backend and
+no request to GitHub or Google.
+
+<AppFrame>
+  <AuthProviderApisApp />
+</AppFrame>
+
+- Press **Get access token**. The app asks to log in, with a dialog. Press **Log in**: the
+  token has the scope `repo`, and the default scope of the provider.
+- Press **Get profile** and **Get Backstage identity**. The session is there, nobody asks.
+- Enter `gist` as the scope and get a token again. The session doesn't have this scope, the
+  dialog comes back.
+- Press **Sign out**, turn **Optional** on and get a token. The answer is empty, and there is
+  no dialog. Turn it off, get a token and press **Reject All**: the call fails.
+- Open the **Google** page. It has a session of its own, and a button for the ID token.
+
+## The methods
+
+The type of a ref is a combination of five small types:
+
+| Type                   | Method                             | Returns                                                         |
+| :--------------------- | :--------------------------------- | :-------------------------------------------------------------- |
+| `OAuthApi`             | `getAccessToken(scope?, options?)` | A token for the API of the provider, with at least these scopes |
+| `OpenIdConnectApi`     | `getIdToken(options?)`             | A signed token that says who the user is at the provider        |
+| `ProfileInfoApi`       | `getProfile(options?)`             | `displayName`, `email` and `picture` of the account             |
+| `BackstageIdentityApi` | `getBackstageIdentity(options?)`   | The Backstage token and the user entity of the user             |
+| `SessionApi`           | `signIn()`                         | Nothing. It starts a session with the default scopes            |
+|                        | `signOut()`                        | Nothing. It ends the session                                    |
+|                        | `sessionState$()`                  | An observable with `SignedIn` or `SignedOut`                    |
+
+Every ref has `OAuthApi`, `ProfileInfoApi`, `BackstageIdentityApi` and `SessionApi`. The refs
+of Google, Okta, GitLab, Microsoft, OneLogin and VMware Cloud also have `OpenIdConnectApi`.
+
+A scope is a permission that the user gives to the app, like `repo` for the repositories at
+GitHub. Every provider has its own names for them. The scopes are a list, or one string with
+spaces or commas between them.
+
+The `options` are the same for the four methods that take them:
+
+| Option         | What it does                                                                                          |
+| :------------- | :---------------------------------------------------------------------------------------------------- |
+| `optional`     | Never asks the user. Without a session with the scopes, the answer is an empty string or `undefined`  |
+| `instantPopup` | Opens the popup of the provider without the dialog of the app before it. Only for a click of the user |
+
+The page of the plugin is the same for both providers, it gets the ref as a prop:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## A session, and the dialog of the app
+
+The APIs of the `app` plugin work with the auth backend. A call that needs a session first
+asks the backend to refresh one, with a cookie. If that fails, the API asks the
+[OAuth request API](../oauth-request-api/) for a login. The app shows the dialog, and after
+**Log in** the API opens a popup with the page of the provider. The call waits for all of
+this, and is rejected when the user rejects the login.
+
+A session has scopes. A call that wants more scopes than the session has starts the login
+again, for the scopes of the session and the new ones.
+
+The provider of this post does the same without a backend and without a popup. It uses the
+real dialog of the app, and grants what the user allows there:
+
+<Code code={providerSource} lang="ts" themes={codeThemes} />
+
+The tokens have the format of a JSON Web Token, and a signature that is none:
+
+<Code code={jwtSource} lang="ts" themes={codeThemes} />
+
+## Replacing a provider
+
+The APIs are extensions of the `app` plugin, with names like `api:app/github-auth`. A module
+replaces them with `ApiBlueprint`, see [its post](../api-blueprint/):
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+A real app has other reasons to do this. `GithubAuth`, `GoogleAuth` and the other classes of
+`@backstage/core-app-api` have a `create` method with options: `defaultScopes` for the scopes
+of every session, `provider` for the ID, the title and the icon, and `environment`. An app
+that wants more default scopes for GitHub replaces the API with
+`GithubAuth.create({ configApi, discoveryApi, oauthRequestApi, defaultScopes: ['read:user', 'repo'] })`.
+
+## Who uses the APIs
+
+- A plugin that calls the API of a provider as the user. It calls `getAccessToken` with the
+  scopes it needs, for every request.
+- The sign-in page. It calls `getBackstageIdentity` and `getProfile` of the provider that
+  the user chooses, and the [identity API](../identity-api/) of the app keeps the answer. See
+  [SignInPageBlueprint](../sign-in-page-blueprint/), [the identity of the user](../user-identity/)
+  and [Sign-in and identity](../sign-in-and-identity/).
+- The [SCM auth API](../scm-auth-api/). It finds the provider for the URL of a repository and
+  asks it for a token.
+- The settings page of `@backstage/plugin-user-settings`. It lists the providers with their
+  profile and a button to sign in and out.
+
+## Things to know
+
+- Don't keep a token in the state of a component. A token expires, and the API refreshes it.
+  `getAccessToken` is cheap when the session is there.
+- Ask for all scopes that a request needs. A session of another plugin may have a missing
+  scope today, and not have it tomorrow.
+- `getBackstageIdentity` is for the sign-in page. A plugin uses the
+  [identity API](../identity-api/): the user may have signed in with another provider.
+- The session of a provider is not the session of Backstage. A user who signed in to the app
+  with Google can still be signed out at GitHub, until a plugin asks for a token.
+- `@backstage/frontend-test-utils` has no mock for these APIs. A test passes its own object
+  for the ref, with the methods that the component calls, like
+  `[githubAuthApiRef, { getAccessToken: async () => 'token' }]`.
+- An app with another provider creates a ref of its own, and an API with `OAuth2.create` of
+  `@backstage/core-app-api`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

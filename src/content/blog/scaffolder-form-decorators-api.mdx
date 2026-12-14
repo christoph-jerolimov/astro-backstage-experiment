@@ -1,0 +1,119 @@
+---
+title: 'ScaffolderFormDecoratorsApi: the decorators that the scaffolder knows'
+description: The form decorators API has the decorators that run when the form of a template is submitted. An app lists what the API returns, next to the scaffolder that runs a template with them.
+pubDate: 2026-12-16T05:10:00Z
+tags: [backstage, scaffolder, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ScaffolderFormDecoratorsApiApp from '../../backstage/scaffolder-form-decorators-api/ScaffolderFormDecoratorsApiApp.astro';
+import appSource from '../../backstage/scaffolder-form-decorators-api/ScaffolderFormDecoratorsApiApp.tsx?raw';
+import choicesSource from '../../backstage/scaffolder-form-decorators-api/choices.ts?raw';
+import describeSource from '../../backstage/scaffolder-form-decorators-api/describeFormDecorator.ts?raw';
+import pluginSource from '../../backstage/scaffolder-form-decorators-api/formDecoratorListPlugin.tsx?raw';
+
+A form decorator is a function that runs when a user submits the form of a template, before
+the scaffolder sends the values to its backend. It can change the values and add secrets,
+like a token of the user. The form decorators API is how the scaffolder finds these
+functions: it has the decorators of all `FormDecoratorBlueprint` extensions of the app.
+
+The API is the inner side of the scaffolder plugin, and it is exported from the alpha entry
+point of the plugin. A plugin that wants to add a decorator does not call it. It creates an
+extension with the [FormDecoratorBlueprint](../form-decorator-blueprint/), and the API has
+the decorator. This post shows what happens behind the blueprint.
+
+<ApiFacts post="scaffolder-form-decorators-api" />
+
+The app of this post has the scaffolder plugin, the module with the decorator
+`requested-by` from the post about the blueprint, and a plugin with one page. The page
+calls the API and lists what it returns:
+
+<AppFrame>
+  <ScaffolderFormDecoratorsApiApp />
+</AppFrame>
+
+- The list has one decorator, with the input that a template passes to it and the utility
+  API that it asks for.
+- Open **Create**, choose the template, and select **Review** and **Create**. The output
+  of the task says who requested the service: the decorator added that value.
+- Select **Decorator turned off** above the app. The list is empty now. Run the template
+  again: the app reports that it failed to find the decorator, and the output has no user.
+
+## The API
+
+The API has one method:
+
+| Method                | Returns                              | What it does                           |
+| :-------------------- | :----------------------------------- | :------------------------------------- |
+| `getFormDecorators()` | `Promise<ScaffolderFormDecorator[]>` | Returns the form decorators of the app |
+
+The page of the app gets the API with `useApi(formDecoratorsApiRef)` and calls the method:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## What a form decorator is
+
+The type `ScaffolderFormDecorator` has the `id` of the decorator, and nothing else that code
+outside of the scaffolder can use. The object behind it is what a module passes to
+`createScaffolderFormDecorator`: the ID, the schema of the input, the utility APIs and the
+function. The page of this app reads some of them, to have more to show than an ID:
+
+<Code code={describeSource} lang="ts" themes={codeThemes} />
+
+Do not do this in a plugin. Only the ID is a part of the type, the rest can change with any
+release.
+
+## Where the decorators come from
+
+The scaffolder plugin provides the API with the extension `api:scaffolder/form-decorators`.
+The extension has an input with the name `formDecorators`. Every extension of the
+`FormDecoratorBlueprint` attaches to this input, and passes its decorator. The API returns
+the decorators of all these extensions.
+
+So an extension that is turned off is a decorator that the API does not have. The buttons
+above the app choose between two configs:
+
+<Code code={choicesSource} lang="ts" themes={codeThemes} />
+
+The app creates the scaffolder without a backend, as the post about the
+[FormFieldBlueprint](../form-field-blueprint/) explains:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Who calls the API
+
+The scaffolder plugin calls `getFormDecorators` in two places: on the page with the form of
+a template, and in the editor for templates, for its dry run. Both do the same with the
+answer:
+
+1. They look up the utility APIs that every decorator asks for.
+2. When the user selects **Create**, they read the list `formDecorators` of the template.
+3. For every entry of the list they look for the decorator with that ID, check the input
+   against the schema of the decorator, and call its function.
+4. The values and the secrets that the decorators leave go to the backend.
+
+A decorator that the API returns and that no template asks for never runs.
+
+## Things to know
+
+- A plugin adds a decorator with the
+  [FormDecoratorBlueprint](../form-decorator-blueprint/). The API is for the scaffolder, and
+  for tools that want to show the decorators of an app.
+- The API ref is exported from `@backstage/plugin-scaffolder/alpha`, the blueprint and
+  `createScaffolderFormDecorator` from `@backstage/plugin-scaffolder-react/alpha`.
+- The plugin exports its implementation as `DefaultScaffolderFormDecoratorsApi`.
+  `DefaultScaffolderFormDecoratorsApi.create({ decorators })` creates the API from a list,
+  which is handy in a test.
+- An app with the old frontend system has the API as well, with an empty list.
+- A template that asks for an ID that the API does not have still runs. The scaffolder
+  posts the error `Failed to find form decorator` to the
+  [error API](../error-api/), and sends the values without the changes of that decorator.
+- The decorators are objects, not loaders. Unlike the fields of the
+  [form fields API](../scaffolder-form-fields-api/), their code is a part of the app from
+  the start.
+- The [scaffolder API](../scaffolder-api/) is the one that talks to the backend.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

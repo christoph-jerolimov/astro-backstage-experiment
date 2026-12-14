@@ -1,0 +1,113 @@
+---
+title: 'KubernetesAuthProvidersApi: the credentials of the user for a cluster'
+description: The Kubernetes auth providers API gets the token of the user for the clusters that want one, and adds it to the requests of the Kubernetes plugin. An app shows the provider of every kind of cluster, with auth APIs from memory.
+pubDate: 2026-12-16T02:10:00Z
+tags: [backstage, kubernetes, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AuthProvidersApp from '../../backstage/kubernetes-auth-providers-api/KubernetesAuthProvidersApiApp.astro';
+import pluginSource from '../../backstage/kubernetes-auth-providers-api/credentialsPlugin.tsx?raw';
+import clusterAuthSource from '../../backstage/kubernetes-auth-providers-api/clusterAuth.ts?raw';
+import moduleSource from '../../backstage/kubernetes-auth-providers-api/authProvidersModule.ts?raw';
+import memoryAuthSource from '../../backstage/kubernetes-auth-providers-api/memoryAuth.ts?raw';
+
+The Kubernetes backend can sign in to a cluster in two ways. For some clusters it has an
+account of its own, and every user sees the same. For others it uses a token of the user,
+and the cluster decides what this user may see. The browser has to get that token and send
+it along. This is the job of the Kubernetes auth providers API: it knows, for the
+`authProvider` of a cluster, where the token comes from and where it goes in a request.
+
+<ApiFacts post="kubernetes-auth-providers-api" />
+
+The app of this post has six clusters, each with another auth provider, and asks the API
+for the credentials of each. The auth APIs behind it are objects in memory. Their tokens
+are text that says what was asked for:
+
+<AppFrame>
+  <AuthProvidersApp />
+</AppFrame>
+
+- Compare the clusters. Two need no token, three get one from Google, Microsoft and Okta,
+  and the last one has an error: the app has no auth API for Keycloak.
+- Click **Decorate a request**. The API builds the `auth` of a request for all clusters,
+  and the one provider that fails stops it.
+- Choose **With Keycloak** above the app and click **Decorate a request** again. The
+  request has four tokens.
+
+## The methods
+
+| Method                                                  | Returns                                        |
+| :------------------------------------------------------ | :--------------------------------------------- |
+| `getCredentials(authProvider)`                          | `{ token }`, or `{}` when the backend signs in |
+| `decorateRequestBodyForAuth(authProvider, requestBody)` | The request body, with the token in its `auth` |
+
+`authProvider` is the value of a cluster from `getClusters` of the
+[Kubernetes API](../kubernetes-api/). For a cluster with `oidc` it is `oidc.` and then the
+`oidcTokenProvider` of the cluster, like `oidc.okta`.
+
+Both methods are for a request to the backend. `decorateRequestBodyForAuth` is for the
+methods that ask for the objects of an entity, they send `auth` in their body.
+`getCredentials` is for `proxy`, which sends the token as a header.
+
+## The providers
+
+The Kubernetes plugin provides the API with the class `KubernetesAuthProviders`. It has a
+provider for these values:
+
+| `authProvider`                                                                | Token                                      | Place in `auth`    |
+| :---------------------------------------------------------------------------- | :----------------------------------------- | :----------------- |
+| `google`                                                                      | An access token of the Google auth API     | `auth.google`      |
+| `aks`                                                                         | An access token of the Microsoft auth API  | `auth.aks`         |
+| `oidc.<name>`                                                                 | An ID token of the auth API with this name | `auth.oidc.<name>` |
+| `serviceAccount`, `googleServiceAccount`, `aws`, `azure`, `localKubectlProxy` | None, the backend signs in                 | Nothing            |
+
+The plugin passes five of the [auth provider APIs](../auth-provider-apis/) of the app as
+OIDC providers: `gitlab`, `google`, `microsoft`, `okta` and `onelogin`. Any other value
+rejects with an error.
+
+## Asking for credentials
+
+`useApi(kubernetesAuthProvidersApiRef)` returns the API:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The two functions of the page are plain TypeScript. The second one is what the hook
+`useKubernetesObjects` of the plugin does before every request:
+
+<Code code={clusterAuthSource} lang="ts" themes={codeThemes} />
+
+## A module with another OIDC provider
+
+A cluster can trust a provider that is not in the list of the plugin, like a Keycloak of
+the company. Then a module for the Kubernetes plugin replaces the API. It creates the same
+class with its own list of OIDC providers:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+Any object with `getIdToken` works as an OIDC provider. In a real app it is an auth API of
+the app, see [the auth provider APIs](../auth-provider-apis/). The app of this post has no
+backend to sign in with, so its auth APIs are this class:
+
+<Code code={memoryAuthSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- A real auth API opens a sign-in window when the user has no session with the provider.
+  A page with the Kubernetes tab can ask a user to sign in to Google for that reason.
+- One provider that rejects fails the whole request of the Kubernetes plugin, for all
+  clusters. Give every `authProvider` of the backend a provider in the app.
+- Use the body that `decorateRequestBodyForAuth` returns. The providers for Google and OIDC
+  change the body that they get, the one for AKS returns a copy.
+- The token for Google has the scope `cloud-platform.read-only`. The token for OIDC is the
+  ID token, not an access token.
+- The extension of the plugin has the ID `api:kubernetes/auth-providers`. An extension of a
+  module needs the name `auth-providers` to replace it.
+- `@backstage/frontend-test-utils` has no mock for this API. In a test, an object with the
+  two methods is enough. For clusters where the backend signs in, `getCredentials` returns
+  `{}` and `decorateRequestBodyForAuth` returns the body.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

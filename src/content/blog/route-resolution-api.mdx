@@ -1,0 +1,118 @@
+---
+title: 'RouteResolutionApi: paths for route refs, and extensions for paths'
+description: The route resolution API knows the paths of all pages of an app. An app turns route refs into paths with it, and asks which extensions render a path.
+pubDate: 2026-12-15T13:10:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import { toYaml } from '../../backstage/embedded/toYaml.ts';
+import RouteResolutionApiApp from '../../backstage/route-resolution-api/RouteResolutionApiApp.astro';
+import { routeBindings } from '../../backstage/route-resolution-api/routeBindings.ts';
+import pluginSource from '../../backstage/route-resolution-api/libraryPlugin.tsx?raw';
+import resolveSource from '../../backstage/route-resolution-api/resolveRoutes.ts?raw';
+
+A plugin doesn't know the paths of its pages: the config of the app can change them. The
+plugin has route refs, and the route resolution API has the paths. It answers two questions:
+which path does a route ref have, and which extensions render a path. Most plugins never call
+it, they use the hook `useRouteRef`, which calls it for them. The framework uses it too: for
+the links of the navigation, to find the page for a location, and for the parameters of a
+route.
+
+<ApiFacts post="route-resolution-api" />
+
+The app of this post has a library plugin with three pages, and a help plugin with one. The
+page **Routes** asks the API for the path of every route ref of the library plugin, and has a
+form for the other direction:
+
+<AppFrame>
+  <RouteResolutionApiApp />
+</AppFrame>
+
+- Press **Match**: two extensions render `/shelves/scifi/books`, a page and one of its
+  sub-pages. Both have the parameter of the page.
+- Match `/books/dune`: the page at `/books` gets all paths below it. Match `/nowhere`: no
+  extension has this path.
+- Follow the links of the list. The route `help` leads to the other plugin, and the route
+  `chat` has no path.
+- Open **Books**: its links are made with `useRouteRef`, and lead to the same paths.
+
+## From a route ref to a path
+
+`resolve` takes a route ref, a sub-route ref or an external route ref. It returns a function
+that makes the path from the parameters of the route, or `undefined`:
+
+<Code code={resolveSource} lang="ts" themes={codeThemes} />
+
+| The route ref                          | What `resolve` returns                              |
+| :------------------------------------- | :-------------------------------------------------- |
+| Of a page or sub-page of the app       | A function for the path of the extension            |
+| A sub-route ref                        | A function for the path of its parent, plus its own |
+| An external route ref with a target    | A function for the path of the target               |
+| An external route ref without a target | `undefined`                                         |
+| Of an extension that is not in the app | `undefined`                                         |
+
+The target of an external route ref comes from the [route bindings](../route-bindings/) of
+the app, or from its default target. This app has one binding:
+
+<Code
+  code={toYaml({ app: { routes: { bindings: routeBindings } } })}
+  lang="yaml"
+  themes={codeThemes}
+/>
+
+## The source path
+
+The route `shelfBooks` is a sub-page of a page with a parameter, `/shelves/:shelfId`. The
+route ref of the sub-page has no parameters, so nothing says which shelf the link is for.
+The option `sourcePath` does: it is the path of the place that the link is in. With
+`/shelves/scifi` the API takes the start of the path from there. Without it, `resolve` throws
+an error that says that the parent has parameters.
+
+`useRouteRef` passes the location of the app as the source path. A link from one tab of a
+shelf to another tab of the same shelf works without any code for it.
+
+## From a path to extensions
+
+`resolvePath` takes a path of the app and returns the matches: the extensions with a route
+that render this path, from the outermost to the innermost.
+
+| Field of a match  | Content                                                      |
+| :---------------- | :----------------------------------------------------------- |
+| `node`            | The extension, as a node of the app tree                     |
+| `basePath`        | The part of the path that belongs to the extension           |
+| `routePattern`    | The pattern of this part, with the names of the parameters   |
+| `params`          | The parameters of the extension and the ones around it       |
+| `contributesPath` | `false` for an extension with a route but with an empty path |
+
+With the option `node`, the API only returns the matches of this node and of the nodes that
+it is attached to. The navigation of the apps in this blog uses `resolvePath` to mark the
+link of the current page: a page is current when it is among the matches of the location.
+
+## The plugin
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- Use `useRouteRef` in components, see [Routes and sub-routes](../routes-and-sub-routes/). It
+  takes the source path from the location, and resolves again when the location changes. The
+  API itself is for code outside of components, like the factory of another utility API
+  with `deps: { routeResolution: coreApis.routeResolution }`, and for code that needs
+  `resolvePath`.
+- The paths are relative to the app. They don't have the base path of an app that is
+  deployed below a path like `/portal`. `useAppHref` adds it. A source path may have it, the
+  API removes it.
+- A page without an extension for the rest of its path still matches: `/books/dune` returns
+  the page at `/books`, and the sub-route `/:bookId` is not in the matches. Sub-routes belong
+  to the router of the page.
+- The framework creates this API from the extension tree. It is not an extension of the
+  `app` plugin, and a module can't replace it.
+- In a test, `mockApis.routeResolution({ routes: [[bookRouteRef, '/books/:bookId']] })` from
+  `@backstage/frontend-test-utils` creates the API from a list of paths. `renderInTestApp`
+  has the option `mountedRoutes` for the same purpose.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

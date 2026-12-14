@@ -1,0 +1,129 @@
+---
+title: 'PermissionApi: ask what the user may do'
+description: The permission API answers one question, may the user do this. An app asks it with the hook, the component and a direct call, lists every call, and replaces the API with one that decides without a backend.
+pubDate: 2026-12-16T03:40:00Z
+tags: [backstage, permission, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PermissionApiApp from '../../backstage/permission-api/PermissionApiApp.astro';
+import permissionsSource from '../../backstage/permission-api/reportPermissions.ts?raw';
+import pluginSource from '../../backstage/permission-api/reportsPlugin.tsx?raw';
+import moduleSource from '../../backstage/permission-api/memoryPermissionModule.ts?raw';
+import policySource from '../../backstage/permission-api/reportPolicy.ts?raw';
+
+The permission API answers one question: may the user of the app do this. A plugin asks
+with a **permission**, an object with a name and an action. The API sends the question to
+the permission backend, where a **policy** decides, and returns the decision. Most plugins
+don't call the API themselves: the hook `usePermission` and the component
+`RequirePermission` do it for them.
+
+<ApiFacts post="permission-api" />
+
+The app of this post has a plugin with two reports. Its permission API decides in the
+browser, and keeps a list of all calls that it gets:
+
+<AppFrame>
+  <PermissionApiApp />
+</AppFrame>
+
+- The list at the end has three calls. The page asked once for every button: two times
+  with the hook, one time with the component.
+- **Authorize** calls the API for `report.delete` and `report:q4`. The decision is `DENY`,
+  and the list has a fourth call.
+- Change the resource ref to `report:q3`: the user wrote this report, the decision is
+  `ALLOW`.
+- Choose `report.read` and clear the resource ref. A basic permission needs no resource.
+- Choose `report.delete` with an empty resource ref. The API rejects the call.
+
+[Permissions](../permissions/) shows the hook, the component and the `if` of an extension
+in a plugin. [Permissions for users](../permissions-for-users/) shows the policies of a
+backend. This post is about the API between the two.
+
+## Permissions
+
+A plugin creates its permissions with `createPermission` from
+`@backstage/plugin-permission-common`. A **basic permission** is about an action as a whole.
+A **resource permission** has a `resourceType`, and is about one resource:
+
+<Code code={permissionsSource} lang="ts" themes={codeThemes} />
+
+## One method
+
+| Method               | Parameter                                   | Returns                                 |
+| :------------------- | :------------------------------------------ | :-------------------------------------- |
+| `authorize(request)` | `{ permission, resourceRef? }`, one request | A promise of `{ result }`, the decision |
+
+`result` is a value of `AuthorizeResult`: `ALLOW` or `DENY`. The `resourceRef` is a string
+that the backend of the plugin understands, for the catalog it is an entity ref.
+
+The page of the app asks in three ways. The row of a report uses the hook, the button for
+new reports is in the component, and the form calls `authorize` of
+`useApi(permissionApiRef)`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+| Way                          | Gives                            | While the answer loads |
+| :--------------------------- | :------------------------------- | :--------------------- |
+| `usePermission(…)`           | `{ allowed, loading, error }`    | `allowed` is `false`   |
+| `<RequirePermission>`        | Its children, or the `errorPage` | Renders nothing        |
+| `permissionApi.authorize(…)` | A promise of the decision        | The caller decides     |
+
+A call of the API is the right way outside of a component, for example in the factory of
+another utility API, or right before an action.
+
+## A permission API without a backend
+
+The permission API of an app is `IdentityPermissionApi`, the app plugin provides it as
+`api:app/permission`. It collects the calls that are made at the same moment, and sends
+them in one request to `/api/permission/authorize`, with the token of the user from the
+[identity API](../identity-api/).
+
+An app replaces it with an `ApiBlueprint` in a module for the `app` plugin. The API of this
+post takes the user from the identity API too, and decides on its own:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+The decisions are the work of a function that plays the policy of a backend:
+
+<Code code={policySource} lang="ts" themes={codeThemes} />
+
+## In a test
+
+`mockApis.permission()` of `@backstage/frontend-test-utils` creates a permission API that
+allows everything. It takes a result, or a function that decides for each request:
+
+```tsx
+import { mockApis, renderInTestApp } from '@backstage/frontend-test-utils';
+import { AuthorizeResult } from '@backstage/plugin-permission-common';
+import { permissionApiRef } from '@backstage/plugin-permission-react';
+
+const permissionApi = mockApis.permission({
+  authorize: (request) =>
+    request.permission.name === 'report.create' ? AuthorizeResult.DENY : AuthorizeResult.ALLOW,
+});
+
+renderInTestApp(<ReportsPage />, { apis: [[permissionApiRef, permissionApi]] });
+```
+
+## Things to know
+
+- The answer is for the user interface. It disables a button or hides a link, it protects
+  nothing. The backend of the plugin asks the permission backend again before it acts.
+- Without `permission.enabled: true` in the config, `IdentityPermissionApi` answers every
+  call with `ALLOW`, and sends no request.
+- For a resource permission without a `resourceRef`, the backend answers with conditions,
+  like "is the owner". `IdentityPermissionApi` accepts `ALLOW` and `DENY` only, the call
+  fails. The hook doesn't ask in this case: `allowed` is `false` until the `resourceRef` is
+  there, for example while an entity loads.
+- `usePermission` keeps the answers in a cache, by permission and `resourceRef`. Two
+  components that ask the same question cause one call. A direct call of `authorize` is
+  never cached.
+- A failed call rejects the promise. The hook returns it as `error`, with `allowed: false`.
+- The `if` of an extension with `permissions` asks the same API, once, when the app starts.
+  See [Permissions](../permissions/).
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

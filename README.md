@@ -103,7 +103,7 @@ The tags and their descriptions are in `src/tags.ts`. Every post says who it is 
 | `users` or `developers`  | Who the post is for                      |
 
 - The tag of the plugin is the ID of the plugin: `app`, `app-visualizer`, `catalog`, `home`,
-  `permission`, `scaffolder`, `search` or `techdocs`. A post about the framework itself,
+  `permission`, `scaffolder`, `search` or `techdocs`, to name some. A post about the framework itself,
   like the one about the `PageBlueprint`, has `frontend-system` in its place. The posts about
   Backstage UI have `ui`.
 - `users` is for posts that only need the config of an app. `developers` is for posts with
@@ -315,6 +315,75 @@ The posts show the source files of their apps, imported with `?raw`. A change to
 files changes the screenshots of its post.
 
 `e2e/blueprints.spec.ts` tests the apps of these posts.
+
+## Posts about the utility APIs
+
+The post `utility-apis.mdx` lists the utility APIs of Backstage that a plugin can ask for with
+`useApi`: the ones of the framework, and the ones of the plugins in the repository of
+Backstage. Every API has a post with a running app and the code of that app. The app of a
+post is in the directory of `src/backstage/` that has the name of the post.
+
+| Post                                    | The app shows                                                                                                       |
+| :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| `analytics-api`                         | Events captured with `useAnalytics`, attributes from nested `AnalyticsContext`, and the list of all captured events |
+| `app-history-api`                       | The snapshot of the history, push, replace, back and forward, and an API that logs every navigation                 |
+| `app-language-api`                      | Three languages, a price and a date formatted with the selected one, and the API replaced by one in memory          |
+| `app-theme-api`                         | Selecting a theme and clearing the selection, and chart colors by the variant of the theme                          |
+| `app-tree-api`                          | The extensions of a plugin with their parent, state and output, and the extensions that render a path               |
+| `config-api`                            | Required and optional values, a list of objects, and a form that calls a method with any key                        |
+| `dialog-api`                            | A confirmation, a dialog that asks for a name, and a dialog with two steps, each with its result                    |
+| `discovery-api`                         | Base URLs with the default, with `discovery.endpoints`, and with a module that replaces the API                     |
+| `error-api`                             | Shown and hidden errors, what `error$` delivers, and a module that replaces the API                                 |
+| `feature-flags-api`                     | Flags of two plugins, saved with and without merge, one registered at runtime, kept in memory                       |
+| `fetch-api`                             | `plugin://` URLs and the token of the user on backend URLs only, for a signed-in user and a guest                   |
+| `icons-api`                             | A lookup of a key with a fallback, a search in the keys, and the catalog showing an icon of an entity               |
+| `identity-api`                          | A sign-in page with three accounts, the answers of the four methods, and a sign-out                                 |
+| `route-resolution-api`                  | The paths of route refs, sub-route refs and external route refs, and the extensions of a path                       |
+| `storage-api`                           | A form that writes to buckets, components that follow with `snapshot` and `observe$`, a storage in memory           |
+| `toast-api`                             | Toasts with status, description, link and timeout, and a toast that the plugin closes itself                        |
+| `translation-api`                       | Messages with values, plurals, formats and elements in two languages, and the API outside of a component            |
+| `alert-api`                             | Alerts that are posted and observed, the same messages with the toast API, and an error that becomes an alert       |
+| `app-lifecycle-api`                     | A sign-in page, an element that shows whether the app is finalized, and a log that subscribes to the lifecycle      |
+| `oauth-request-api`                     | Two fake auth providers that create login requests, and a list of them in place of the dialog of the app            |
+| `plugin-header-actions-api`             | A page that reads the header actions of three plugins from the API and renders them itself                          |
+| `plugin-wrapper-api`                    | A page that asks for the wrapper of another plugin and renders a component of that plugin in it                     |
+| `swappable-components-api`              | What `getComponent` returns with and without a replacement of the app                                               |
+| `auth-provider-apis`                    | GitHub and Google auth APIs from memory: tokens with scopes, profile, identity and session state                    |
+| `scm-auth-api`                          | `ScmAuth.merge` for three hosts with auth providers from memory, and a host without a provider                      |
+| `scm-integrations-api`                  | The integrations from the config, the integration of a URL, and resolved paths and edit links                       |
+| `catalog-api`                           | Queries against a catalog in memory: filters, fields, pages, a text search and counts                               |
+| `entity-presentation-api`               | Titles of entities as they arrive from the catalog, and a module with another renderer and other icons              |
+| `starred-entities-api`                  | Stars toggled with the hook and the API, shared with the catalog plugin, kept in memory                             |
+| `catalog-graph-api`                     | The relations that the catalog graph knows, and a module that adds a pair for a custom relation                     |
+| `catalog-import-api`                    | The three methods of the import API step by step, next to the import page of the plugin                             |
+| `catalog-unprocessed-entities-api`      | Failed and pending entities from memory, on the page of the plugin and in a report with a delete button             |
+| `kubernetes-api`                        | `getClusters`, the three `…ByEntity` methods and `proxy`, next to the catalog with the Kubernetes plugin            |
+| `kubernetes-proxy-api`                  | Logs, events and the deletion of pods with the real client, over clusters in memory                                 |
+| `kubernetes-cluster-link-formatter-api` | The links of all built-in formatters, and a module that replaces one and adds one                                   |
+| `kubernetes-auth-providers-api`         | Credentials and decorated requests for six clusters, and a module that adds an OIDC provider                        |
+| `scaffolder-api`                        | A page that calls the methods of the API directly, next to the scaffolder plugin                                    |
+| `scaffolder-form-fields-api`            | The form fields that the API returns, next to the scaffolder, with a config that turns one field off                |
+| `scaffolder-form-decorators-api`        | The form decorators that the API returns, and a template that runs with and without one                             |
+| `techdocs-api`                          | The metadata of an entity with and without documentation, next to the reader                                        |
+| `techdocs-storage-api`                  | A storage in memory that builds the documentation at the first sync, next to the reader                             |
+| `api-docs-config-api`                   | The widget that the API docs plugin picks for every API, and a module with a widget for a custom type               |
+| `config-schema-api`                     | A schema from memory, in the viewer of the config schema plugin and on a page of its own                            |
+| `dev-tools-api`                         | Information about the instance, its config and its dependencies from memory                                         |
+| `visits-api`                            | Visits that are saved and listed with fixed times, kept in memory                                                   |
+| `notifications-api`                     | Notifications from memory: the list, the status, and marking them as read                                           |
+| `signal-api`                            | A page that publishes messages to channels, and listens with `useSignal` and with `subscribe`                       |
+| `permission-api`                        | A basic and a resource permission, asked with the hook, the component and `authorize`                               |
+| `search-api`                            | `query` with a term, types, filters and a page cursor, and a list of every query the API got                        |
+
+- `src/utility-apis.ts` has the facts about every API: the name of its API ref, its ID and
+  type, and where its API docs, its source code and its documentation are. The tables of the
+  overview (`ApiTable.astro`) and the facts at the start of every post (`ApiFacts.astro`) are
+  rendered from it. A unit test checks that every API has a post.
+- The eleven API refs of the auth providers share the post `auth-provider-apis`.
+- The apps have no backend. Where an API needs one, a module of the app replaces the API
+  with one that answers from memory, and the post shows that module too.
+- `e2e/utility-apis/` has one file with tests for every post, and `helpers.ts` with the test
+  that all posts share. A post without such a file fails the test of the overview.
 
 ## Posts about Backstage UI
 

@@ -1,0 +1,137 @@
+---
+title: 'EntityPresentationApi: the name and the icon of an entity'
+description: The entity presentation API decides how an entity is shown, wherever a plugin has only its ref. An app shows the titles as they arrive from the catalog, and a module replaces the API to show the entities in another way.
+pubDate: 2026-12-15T20:10:00Z
+tags: [backstage, catalog, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import EntityPresentationApiApp from '../../backstage/entity-presentation-api/EntityPresentationApiApp.astro';
+import ShopPresentationApp from '../../backstage/entity-presentation-api/ShopPresentationApp.astro';
+import pluginSource from '../../backstage/entity-presentation-api/namesPlugin.tsx?raw';
+import watchSource from '../../backstage/entity-presentation-api/watchPresentation.ts?raw';
+import rendererSource from '../../backstage/entity-presentation-api/shopRenderer.ts?raw';
+import moduleSource from '../../backstage/entity-presentation-api/shopPresentationModule.tsx?raw';
+
+A plugin often has only the ref of an entity, like `group:default/team-backend`: the owner
+of a component, the author of a comment, the target of a relation. The entity presentation
+API turns the ref into what a person wants to read: a title, a longer text for a tooltip,
+and an icon. The catalog plugin provides it, and the components `EntityRefLink` and
+`EntityDisplayName` of `@backstage/plugin-catalog-react` use it.
+
+<ApiFacts post="entity-presentation-api" />
+
+The app of this post has the catalog plugin, with a catalog in memory, and a plugin with the
+page **Names**. The page has four refs and shows each of them in three ways. Below them, it
+calls the API itself and lists the titles in the order they arrive:
+
+<AppFrame>
+  <EntityPresentationApiApp />
+</AppFrame>
+
+- Read the list at the end. The snapshot had only the name from the ref, the update has the
+  title of the entity from the catalog.
+- Click **Ask again**. Now the snapshot has the title: the API keeps what it loaded.
+- Look at `user:default/ada`. The catalog doesn't have this user, the name from the ref is
+  all there is.
+- Click **Shop API**. The link leads to the page of the entity in the catalog plugin.
+
+## Components and the hook
+
+A plugin rarely calls the API. `EntityRefLink` renders a link to the page of the entity,
+`EntityDisplayName` only the name, both with the icon and a tooltip. The hook
+`useEntityPresentation` returns the values for a layout of its own:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+All three take a ref as a string, a ref as an object, or an entity. With an entity that the
+plugin has loaded anyway, there is nothing to wait for.
+
+| Value of the snapshot | Content                                                       |
+| :-------------------- | :------------------------------------------------------------ |
+| `entityRef`           | The ref of the entity                                         |
+| `primaryTitle`        | The name to show                                              |
+| `secondaryTitle`      | More about the entity, for a tooltip. Optional                |
+| `Icon`                | A component for the icon, `false` for no icon, or `undefined` |
+
+## The API itself
+
+The API has one method, `forEntity(entityOrRef, context)`. It returns at once, with three
+ways to get the presentation:
+
+| Value      | Content                                                                     |
+| :--------- | :-------------------------------------------------------------------------- |
+| `snapshot` | The best presentation that the API has right now                            |
+| `update$`  | An observable with better snapshots, when the API loads something. Optional |
+| `promise`  | Resolves to the snapshot after loading. For code that can wait              |
+
+The optional `context` has `defaultKind` and `defaultNamespace`. With a `defaultKind`, a
+name that is made from the ref starts with the kind if it is another one. The namespace is
+part of such a name unless it is `default`.
+
+The list at the end of the page uses `snapshot` and `update$`:
+
+<Code code={watchSource} lang="ts" themes={codeThemes} />
+
+Code that has no component and can't wait, like the function that sorts a column, calls
+`entityPresentationSnapshot(entityOrRef, context, entityPresentationApi)` of
+`@backstage/plugin-catalog-react`. It returns the snapshot.
+
+## What the default does
+
+The catalog plugin provides the API as the extension `api:catalog/entity-presentation`, with
+the `DefaultEntityPresentationApi` of `@backstage/plugin-catalog`:
+
+- The title is the first of `spec.profile.displayName`, `metadata.title` and the name from
+  the ref. The second title has the ref, `spec.type` and `metadata.description`.
+- The icon depends on the kind.
+- For a ref, it asks the [catalog API](../catalog-api/) for the entity. It waits 50
+  milliseconds and sends all refs of that time in one `getEntitiesByRefs` request, for
+  seven fields only.
+- It keeps an entity for 10 seconds. After that, the snapshot still has the old title, and
+  the entity is loaded again.
+
+## Replacing the API
+
+This app has the same plugins, and a module that shows the entities of the shop in another
+way: components with their type, teams without the word "Team", and other icons.
+
+<AppFrame>
+  <ShopPresentationApp />
+</AppFrame>
+
+The page of the plugin didn't change, and the pages of the catalog plugin show the new
+names too. The module doesn't write the API from scratch. `DefaultEntityPresentationApi.create`
+takes a `renderer`, the function that makes a snapshot from an entity, and `kindIcons`:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The renderer is called twice for a ref that is new: with `loading: true` and no entity, and
+again when the answer of the catalog is there. The entity is `undefined` then, if the
+catalog doesn't have it:
+
+<Code code={rendererSource} lang="ts" themes={codeThemes} />
+
+An app that needs more, like names from another system, implements `EntityPresentationApi`
+itself. An object with `forEntity` is enough.
+
+## Things to know
+
+- A renderer gets a partial entity for a ref: the default implementation loads `kind`,
+  `metadata.name`, `metadata.namespace`, `metadata.title`, `metadata.description`,
+  `spec.profile.displayName` and `spec.type`. Other fields are only there when the caller
+  passed a full entity.
+- With an entity as the argument, the API doesn't ask the catalog. An entity that was
+  loaded with a short list of `fields` gets a poor name. Pass its ref then.
+- `useEntityPresentation`, `EntityRefLink` and `EntityDisplayName` also work in an app
+  without the API, like a test. They show the name from the ref then.
+- `DefaultEntityPresentationApi.createLocal()` creates an API that never asks the catalog.
+- `humanizeEntityRef` of `@backstage/plugin-catalog-react` is deprecated. It shortens a ref
+  and knows no titles.
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes an object with
+  `forEntity`, or the `createLocal()` API, to `TestApiProvider`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

@@ -1,0 +1,114 @@
+---
+title: 'IdentityApi: the profile, the identity and the token of the user'
+description: The identity API tells a plugin who is signed in. An app with a sign-in page calls its four methods for three accounts, and shows where the answers come from.
+pubDate: 2026-12-15T12:40:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import IdentityApiApp from '../../backstage/identity-api/IdentityApiApp.astro';
+import pluginSource from '../../backstage/identity-api/whoAmIPlugin.tsx?raw';
+import accountsSource from '../../backstage/identity-api/accounts.ts?raw';
+import signInSource from '../../backstage/identity-api/accountSignInModule.tsx?raw';
+import appSource from '../../backstage/identity-api/IdentityApiApp.tsx?raw';
+import testSource from '../../backstage/identity-api/whoAmIPage.test.tsx?raw';
+
+The identity API answers one question for all plugins of an app: who is signed in? It has
+the profile of the user for texts like a greeting, the identity of the user in Backstage
+for everything that decides something, and the token that backends accept. The post
+[Sign-in and identity](../sign-in-and-identity/) explains these terms for users, and
+[User identity in a plugin](../user-identity/) uses the API together with the catalog and
+a backend. This post is about the API itself.
+
+<ApiFacts post="identity-api" />
+
+The app of this post has a sign-in page with three accounts, and a page that calls the
+methods of the API:
+
+<AppFrame>
+  <IdentityApiApp />
+</AppFrame>
+
+- Sign in as **Ada**. The page shows what three methods return, and which of three
+  components are hers: the one of her group, and the one that she owns herself.
+- Press **Sign out**. The page calls the fourth method, and the app shows the sign-in page
+  again.
+- Sign in as **Grace**. She is in two groups, and both are in `ownershipEntityRefs`.
+- Sign out, and sign in as **Demo user**. The profile has no address, the identity has no
+  group, and `getCredentials()` returns an object without a token.
+
+## The methods
+
+All four methods are asynchronous.
+
+| Method                   | Returns                                                              |
+| :----------------------- | :------------------------------------------------------------------- |
+| `getProfileInfo()`       | `displayName`, `email` and `picture`, all of them optional           |
+| `getBackstageIdentity()` | `type`, which is `'user'`, `userEntityRef` and `ownershipEntityRefs` |
+| `getCredentials()`       | An object with a `token`, or without one                             |
+| `signOut()`              | Nothing. It ends the session and loads the start page of the app     |
+
+The `userEntityRef` is the reference of the user in the catalog, like `user:default/ada`.
+The `ownershipEntityRefs` are the user and the groups of the user. The user owns an entity
+when the owner of the entity is in that list.
+
+## A plugin that uses the API
+
+`useApi(coreApis.identity)` returns the identity API:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Where the answers come from
+
+The identity API is not an extension of the `app` plugin, and an app does not replace it
+with an [ApiBlueprint](../api-blueprint/). The framework creates it, empty. The sign-in page
+of the app fills it: after the sign-in it calls `onSignInSuccess` with an object of the type
+`IdentityApi`, and the identity API of the app passes every call on to that object. So an
+app that wants another identity API writes another sign-in page, see
+[SignInPageBlueprint](../sign-in-page-blueprint/).
+
+This is the sign-in page of the app of this post:
+
+<Code code={signInSource} lang="tsx" themes={codeThemes} />
+
+In a real app the object comes from an auth provider and the auth backend. Here it is made
+of an entry of a list:
+
+<Code code={accountsSource} lang="ts" themes={codeThemes} />
+
+The app turns the sign-in page on, and starts again after a sign-out:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## In a test
+
+`mockApis.identity` from `@backstage/frontend-test-utils` creates an identity API for the
+user of a test:
+
+<Code code={testSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The methods answer after the sign-in. A call that is made earlier waits. For the pages
+  of a plugin that makes no difference, the app renders them after the sign-in.
+- An app without a sign-in page has a guest: `user:default/guest` with the display name
+  `Guest`, who owns only what is their own, and has no token. The other apps of this blog
+  are like that.
+- `signOut()` of the app calls `signOut()` of the object of the sign-in page, and then
+  loads the start page of the app. The app of this post starts again in the place of that,
+  a new page would replace the post.
+- A plugin rarely needs `getCredentials()`. The [fetch API](../fetch-api/) calls it for
+  every request to the backend and adds the token. Call it again when you need the token
+  again, and do not keep the token: an implementation can return a newer one.
+- Use `userEntityRef` and `ownershipEntityRefs` to decide something, not the profile. A
+  name is not unique. The `userEntityRef` has to be a full reference with kind, namespace
+  and name, the app logs a warning for another one.
+- What a plugin hides for a user is not protected. The backend checks the token, and the
+  [permission API](../permission-api/) asks what the user may do.
+- The app takes the object of the sign-in page once. Another user means a sign-out and a
+  new start of the app.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

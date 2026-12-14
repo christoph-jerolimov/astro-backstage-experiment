@@ -1,0 +1,93 @@
+---
+title: 'IconsApi: look up the icons of the app by their key'
+description: The icons API gives a plugin the icon for a key that comes from data, and the list of all keys. An app looks up keys with a fallback, searches the list, and shows the catalog plugin doing the same.
+pubDate: 2026-12-15T12:10:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import IconsApiApp from '../../backstage/icons-api/IconsApiApp.astro';
+import lookupSource from '../../backstage/icons-api/iconLookup.ts?raw';
+import pluginSource from '../../backstage/icons-api/iconsPlugin.tsx?raw';
+import moduleSource from '../../backstage/icons-api/linkIconsModule.tsx?raw';
+import testSource from '../../backstage/icons-api/iconLookup.test.tsx?raw';
+
+A Backstage app has a set of icons, each with a key like `docs` or `kind:component`. The
+icons API is the way to that set. A plugin needs it when data names an icon: a link of an
+entity with `icon: dashboard` in its YAML file, a group of tabs in the config, the kind of
+an entity. Code that knows its icon imports it and needs no API.
+
+<ApiFacts post="icons-api" />
+
+The app of this post has a page that calls the two methods of the API, and the catalog
+plugin of Backstage:
+
+<AppFrame>
+  <IconsApiApp />
+</AppFrame>
+
+- Change the **Key** to `web`, then to `pager`. No icon has the key `pager`, the page shows
+  the icon of `help` in its place. A key is taken as it is written: `Web` has no icon.
+- Empty the field **Keys with the text**. The list has all icons of the app. Two of them,
+  `web` and `runbook`, are from a module of this app.
+- Open **Catalog** and there **Shop frontend**. The card **Links** has the
+  link **Shop**. The entity names its icon with `icon: web`, and the catalog plugin asks the
+  app for that key.
+
+## The methods
+
+| Method           | Returns                                                            |
+| :--------------- | :----------------------------------------------------------------- |
+| `icon(key)`      | The icon as an `IconElement`, or `undefined` for a key without one |
+| `listIconKeys()` | The keys of all icons of the app                                   |
+
+An `IconElement` is a React element like `<RiGlobalLine />`, or `null`. It is not a
+component: a plugin puts it into its JSX as it is, in braces. An icon is 24 pixels wide and
+high, unless the component around it gives it another size.
+
+## Looking up a key
+
+Nobody checks the keys in data. The code that looks one up has to expect `undefined`, and
+decides what to show then. These two functions are all the logic of the page:
+
+<Code code={lookupSource} lang="ts" themes={codeThemes} />
+
+The page gets the API with `useApi(coreApis.icons)`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Adding icons
+
+The implementation of the `app` plugin starts with the icons of Backstage and adds the icons
+of all bundles. An app that needs more icons adds a bundle, see
+[IconBundleBlueprint](../icon-bundle-blueprint/). It does not replace the API:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+## In a test
+
+`mockApis.icons` from `@backstage/frontend-test-utils` creates an icons API with the icons
+of a test. Without the option `icons` it has none.
+
+<Code code={testSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- Compare the result of `icon` with `undefined`. The value `null` is an icon that renders
+  nothing.
+- The keys are plain strings, in upper and lower case as they were added. The icons of the
+  kinds of the catalog have the prefix `kind:` and the kind in lower case.
+- The set is complete when the app starts, and it does not change after that. A component
+  can call `icon` while it renders.
+- The catalog plugin looks up the icons of links, of the kinds of entities and of the groups
+  of the [tabs of an entity](../catalog-entity-page/). The scaffolder plugin does it for the
+  links in the output of a template.
+- Plugins of the old frontend system get the same icons from `useApp().getSystemIcon(key)`,
+  as components. The card **Links** of the catalog still uses that.
+- The icon of a page, a plugin or a navigation item is not a key. It is passed as an element
+  to the blueprint, see [PageBlueprint](../page-blueprint/).
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

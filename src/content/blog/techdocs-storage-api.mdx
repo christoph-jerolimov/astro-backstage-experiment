@@ -1,0 +1,134 @@
+---
+title: 'TechDocsStorageApi: load and build the pages of the documentation'
+description: The TechDocs storage API returns the built pages of the documentation of an entity, and asks the backend to build them. An app loads a page and starts a sync on a page of its own, next to the reader of TechDocs.
+pubDate: 2026-12-16T06:40:00Z
+tags: [backstage, techdocs, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TechDocsStorageApiApp from '../../backstage/techdocs-storage-api/TechDocsStorageApiApp.astro';
+import storageSource from '../../backstage/techdocs-storage-api/InMemoryDocsStorage.ts?raw';
+import appSource from '../../backstage/techdocs-storage-api/TechDocsStorageApiApp.tsx?raw';
+import moduleSource from '../../backstage/techdocs-storage-api/docsStorageModule.ts?raw';
+import pluginSource from '../../backstage/techdocs-storage-api/storagePlugin.tsx?raw';
+import summarizeSource from '../../backstage/techdocs-storage-api/summarizeDocsPage.ts?raw';
+
+TechDocs builds the documentation of an entity with MkDocs, and keeps the result in a
+storage: a folder of the backend, or a bucket. The TechDocs storage API is the way of the
+frontend to that storage. It returns the HTML of a built page, and it asks the backend to
+check whether the pages are up to date, which is called a sync. The
+[TechDocs API](../techdocs-api/) is its sibling for the metadata.
+
+The reader of TechDocs is the main user of the API. A plugin of your own can use it to show
+a page of the documentation somewhere else, or to start a build.
+
+<ApiFacts post="techdocs-storage-api" />
+
+The app of this post has the catalog and the TechDocs plugin, and a plugin with the page
+**Storage**. The storage of the app is empty at the start, as it is for an entity whose
+documentation nobody has opened yet:
+
+<AppFrame>
+  <TechDocsStorageApiApp />
+</AppFrame>
+
+- Select **Load page**: the storage has no page yet.
+- Select **Sync**. The log of the build arrives line by line, then the method returns
+  `updated`. Select **Sync** again: it returns `cached`.
+- Select **Load page** again, then type `deploy` as the path and load that page.
+- Select **Show the backend** for the three methods without an entity.
+- Reload the post, open **Docs** and the documentation of the Shop API right away. The
+  reader does the same: it finds no page, starts the sync, waits, and loads the page again.
+
+## The methods
+
+| Method                                    | Returns                 | What it does                                             |
+| :---------------------------------------- | :---------------------- | :------------------------------------------------------- |
+| `getEntityDocs(entityRef, path)`          | `string`                | Returns the HTML of a page                               |
+| `syncEntityDocs(entityRef, logHandler?)`  | `'cached'`, `'updated'` | Builds the documentation when it is out of date          |
+| `getBaseUrl(oldBaseUrl, entityRef, path)` | `string`                | Resolves a link of a page to a URL of the storage        |
+| `getApiOrigin()`                          | `string`                | The base URL of the TechDocs backend                     |
+| `getStorageUrl()`                         | `string`                | The URL below which the pages are                        |
+| `getBuilder()`                            | `string`                | `local` when the backend builds, `external` when CI does |
+
+All methods return a promise. `entityRef` is a `CompoundEntityRef`, an object with `kind`,
+`namespace` and `name`. `path` is the path of a page in the documentation, empty for the
+first page.
+
+## Loading a page
+
+`getEntityDocs` returns a whole HTML document, the `index.html` that MkDocs wrote for the
+page. The page of the app parses it, as the reader does, and shows some of its parts:
+
+<Code code={summarizeSource} lang="ts" themes={codeThemes} />
+
+A built page links its stylesheets and images relative to itself. `getBaseUrl` turns such a
+link into a URL that the browser can load. The reader calls it for every image, script,
+stylesheet and download link of a page before it shows the page.
+
+## Starting a sync
+
+`syncEntityDocs` asks the backend to check the documentation of an entity. The backend
+builds it when it is missing or out of date, and sends the log of the build while it runs.
+The method returns `updated` after a build, and `cached` when there was nothing to do.
+
+The page of the app has a form for `getEntityDocs`, and a button for each of the others:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## What the reader does with the API
+
+The reader calls `getEntityDocs` and `syncEntityDocs` at the same time when it opens:
+
+- With a page and `cached`, it shows the page.
+- With a page and `updated`, it shows the page that it has, and a notice that a newer
+  version is ready.
+- Without a page, it waits for the sync. After a second it says that the documentation is
+  prepared for the first time, and offers the log of the build. After `updated` it loads the
+  page again.
+- Without a page and with `cached`, it shows that the documentation was not found.
+
+## A storage in memory
+
+The TechDocs plugin provides the API with the extension `api:techdocs/storage`. Its
+implementation is the `TechDocsStorageClient` of `@backstage/plugin-techdocs`, which sends
+requests to the TechDocs backend with the [fetch API](../fetch-api/).
+
+The app of this post has no backend. Its storage is a class that keeps the pages in memory,
+and builds them at the first sync:
+
+<Code code={storageSource} lang="ts" themes={codeThemes} />
+
+A module for the `techdocs` plugin replaces the API of the plugin. Its extension has the
+name of the one that it replaces:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+The app adds the module after the features that bring TechDocs:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- `TechDocsStorageClient` reads two keys of the [config](../config-api/):
+  `techdocs.storageUrl` for `getStorageUrl`, and `techdocs.builder` for `getBuilder`. Without
+  them the storage URL is `/static/docs` of the TechDocs backend, and the builder is `local`.
+- `getEntityDocs` of the client requests
+  `<storage URL>/<namespace>/<kind>/<name>/<path>/index.html`. It throws a `NotFoundError`
+  with the message `Page not found.` for a 404, and an error about the build for a 500.
+- `syncEntityDocs` of the client reads a stream of events from `/sync/:namespace/:kind/:name`
+  of the backend. The promise is rejected when the backend sends an error.
+- With the builder `external` the backend does not build. A pipeline writes the pages to
+  the storage, and a sync has nothing to build.
+- A sync that is faster than the first request for the page confuses the reader: it does
+  not load the page again. This is why the build of this app takes its time.
+- The HTML of `getEntityDocs` is not safe to render as it is. The reader sanitizes it and
+  renders it in a shadow root, with the styles of the page kept inside.
+- `@backstage/frontend-test-utils` has no mock for the API. A test passes an object with the
+  methods that the component calls, as the pair `[techdocsStorageApiRef, fakeStorageApi]` in
+  the `apis` option of `renderInTestApp`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

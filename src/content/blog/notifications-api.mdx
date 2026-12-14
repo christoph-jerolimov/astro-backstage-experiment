@@ -1,0 +1,120 @@
+---
+title: 'NotificationsApi: read and update the notifications of a user'
+description: The notifications API gives a plugin the notifications of the signed-in user, their status and their settings. An app replaces it with an inbox from memory, shows the page of the notifications plugin, and filters and updates the notifications on a page of its own.
+pubDate: 2026-12-16T02:40:00Z
+tags: [backstage, notifications, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import NotificationsApiApp from '../../backstage/notifications-api/NotificationsApiApp.astro';
+import appSource from '../../backstage/notifications-api/NotificationsApiApp.tsx?raw';
+import inboxSource from '../../backstage/notifications-api/inbox.ts?raw';
+import filtersSource from '../../backstage/notifications-api/inboxFilters.ts?raw';
+import pluginSource from '../../backstage/notifications-api/inboxPlugin.tsx?raw';
+import moduleSource from '../../backstage/notifications-api/notificationsModule.tsx?raw';
+
+Backend plugins send notifications to users: a pipeline failed, a certificate expires. The
+notifications backend stores them. The notifications API is the way of the browser to this
+backend. It reads the notifications of the signed-in user, counts them, and marks them as
+read or saved. The page of the notifications plugin uses it, and any other plugin can.
+[Notifications and signals](../notifications-and-signals/) shows the whole way of a
+notification.
+
+<ApiFacts post="notifications-api" />
+
+The app of this post has the notifications plugin, with an API that answers from memory.
+**Inbox** is a page of a small plugin that uses the same API:
+
+<AppFrame>
+  <NotificationsApiApp />
+</AppFrame>
+
+- Choose `High severity` for **Filter**, then `The oldest two`.
+- Choose `Unread`, and press **Mark as read** next to a notification. It leaves the list, and
+  the counts change.
+- Open **Notifications**. The page of the plugin shows the unread ones, without the one
+  that was just read.
+- Go back to **Inbox** and press **Mark these as read**.
+
+## The methods of the API
+
+| Method                                        | Returns                                                             |
+| :-------------------------------------------- | :------------------------------------------------------------------ |
+| `getNotifications(options?)`                  | One page of notifications, and the `totalCount` of all that match   |
+| `getNotification(id)`                         | One notification                                                    |
+| `getStatus()`                                 | `{ unread, read }`, two counts                                      |
+| `updateNotifications({ ids, read?, saved? })` | The changed notifications                                           |
+| `getTopics(options?)`                         | `{ topics }`, the topics of the notifications that match            |
+| `getNotificationSettings()`                   | For which channels, origins and topics the user wants notifications |
+| `updateNotificationSettings(settings)`        | The stored settings                                                 |
+
+The API has no method that sends a notification. Sending is a job for the backend, with the
+notification service.
+
+A notification has an `id`, the `user` (`null` for a broadcast to everyone), the `origin`
+that sent it, the dates `created`, `updated`, `read` and `saved`, and a `payload`. The
+payload has a `title`, and optionally a `description`, a `link`, a `severity`, a `topic`, a
+`scope`, an `icon` and `metadata`.
+
+## Options for the list
+
+| Option              | Meaning                                                   |
+| :------------------ | :-------------------------------------------------------- |
+| `read`, `saved`     | `true` or `false`. Without it, both kinds                 |
+| `minimumSeverity`   | `critical`, `high`, `normal` or `low`: this one and above |
+| `topic`             | Only this topic                                           |
+| `search`            | A text to look for                                        |
+| `createdAfter`      | A `Date`                                                  |
+| `sort`, `sortOrder` | `created`, `topic` or `origin`, and `asc` or `desc`       |
+| `offset`, `limit`   | The page                                                  |
+
+The page of the app has a few of them, with names:
+
+<Code code={filtersSource} lang="ts" themes={codeThemes} />
+
+## Using the API in a plugin
+
+`useApi(notificationsApiRef)` returns the API. The plugin also exports a hook,
+`useNotificationsApi`, which calls the API, keeps the result, and has a `retry` to ask again:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## An API from memory
+
+The notifications plugin creates the API in its extension `api:notifications`, with a
+client for the backend. A module for the plugin replaces it:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The implementation is the small backend of
+[Notifications and signals](../notifications-and-signals/). This file fills it, with a clock
+that does not depend on the day:
+
+<Code code={inboxSource} lang="ts" themes={codeThemes} />
+
+The app has the two plugins and the module:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The types say that `created`, `read` and the other dates are `Date` objects. The client
+  for the backend returns what the JSON has: strings. `new Date(notification.created)`
+  works for both.
+- The API does not tell when a new notification arrives. The notifications plugin learns
+  that from the [signal API](../signal-api/), on the channel `notifications`, and then asks
+  again. This app has no signals: the page of the plugin shows a change after it is opened
+  again.
+- `updateNotifications` with `read: false` makes a notification unread again, and
+  `saved: false` removes it from the saved ones. A key that is left out does not change.
+- A real portal needs `@backstage/plugin-notifications-backend`. The client throws a
+  `ResponseError` when the backend does not answer with a success.
+- The user of the notifications is the user of the request. The API has no parameter for
+  another user.
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes an object with
+  the methods that the component calls to `TestApiProvider`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
