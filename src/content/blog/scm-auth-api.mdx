@@ -1,14 +1,108 @@
 ---
-title: 'ScmAuthApi: TODO'
-description: TODO
+title: 'ScmAuthApi: credentials for the URL of a repository'
+description: The SCM auth API gets a token for the host of a repository URL, from the auth provider of that host. An app with GitHub, GitHub Enterprise and GitLab shows the scopes, write access, and a host without a provider.
 pubDate: 2026-12-18T20:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ScmAuthApiApp from '../../backstage/scm-auth-api/ScmAuthApiApp.astro';
+import pluginSource from '../../backstage/scm-auth-api/repositoriesPlugin.tsx?raw';
+import createSource from '../../backstage/scm-auth-api/createScmAuth.ts?raw';
+import moduleSource from '../../backstage/scm-auth-api/scmAuthModule.tsx?raw';
+
+SCM stands for source code management: GitHub, GitLab, Bitbucket, Azure DevOps. A plugin that
+works with repositories often has only a URL, and doesn't know which of them is behind it.
+The SCM auth API takes the URL and returns a token of the user for its host. It asks the
+[API of the auth provider](../auth-provider-apis/) for that host, with the scopes that a
+repository needs. The scaffolder and the catalog import plugin use it to act as the user.
 
 <ApiFacts post="scm-auth-api" />
 
-This post is not written yet.
+The app of this post knows three hosts: `github.com`, `ghe.example.com` and `gitlab.com`.
+Their auth providers are from memory, the app sends no request to any of them.
+
+<AppFrame>
+  <ScmAuthApiApp />
+</AppFrame>
+
+- Press **Get credentials**. The app asks to log in at GitHub, with a dialog. Press **Log
+  in**: the token has the scopes to read a repository.
+- Turn **Write access** on and get the credentials again. The session needs one more scope,
+  the dialog comes back.
+- Change the host to `ghe.example.com`, then to `gitlab.com`. Each has its own provider, and
+  GitLab has other scopes.
+- Change the host to `bitbucket.org`. The app has no provider for it, the call fails.
+
+## Getting credentials
+
+The API has one method, `getCredentials(options)`:
+
+| Option                         | Value                                                                               |
+| :----------------------------- | :---------------------------------------------------------------------------------- |
+| `url`                          | The URL of the repository, or of anything on its host. Only the host counts         |
+| `additionalScope.repoWrite`    | `true` adds the scopes to write, for example to create a pull request               |
+| `additionalScope.customScopes` | More scopes for each kind of provider: `github`, `gitlab`, `bitbucket`, `azure`     |
+| `optional`, `instantPopup`     | The options of the auth provider APIs. `optional` gets an empty token and no dialog |
+
+The answer has the `token`, and `headers` with `Authorization: Bearer <token>` for a request
+to the host.
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## One ScmAuth for every host
+
+The class `ScmAuth` implements the API for one host. It has a static method for every kind
+of provider, which takes an auth provider API and knows the scopes:
+
+| Method                       | Default host    | Scopes to read                                                     | More scopes to write                                |
+| :--------------------------- | :-------------- | :----------------------------------------------------------------- | :-------------------------------------------------- |
+| `ScmAuth.forGithub`          | `github.com`    | `repo`, `read:org`, `read:user`                                    | `gist`                                              |
+| `ScmAuth.forGitlab`          | `gitlab.com`    | `read_user`, `read_api`, `read_repository`                         | `write_repository`, `api`                           |
+| `ScmAuth.forAzure`           | `dev.azure.com` | `vso.build`, `vso.code`, `vso.graph`, `vso.project`, `vso.profile` | `vso.code_manage`                                   |
+| `ScmAuth.forBitbucket`       | `bitbucket.org` | `account`, `team`, `pullrequest`, `snippet`, `issue`, `project`    | `pullrequest:write`, `snippet:write`, `issue:write` |
+| `ScmAuth.forBitbucketServer` | None            | `PUBLIC_REPOS`, `REPO_READ`                                        | `REPO_WRITE`                                        |
+| `ScmAuth.forAuthApi`         | None            | From its `scopeMapping`                                            | From its `scopeMapping`                             |
+
+The scopes of Azure DevOps have the ID of its API in front, like
+`499b84ac-1321-427f-aa17-267ca6975798/vso.code`. All methods take a `host` option. `ScmAuth.merge` makes one API out of many, it picks the
+first one whose host is the host of the URL:
+
+<Code code={createSource} lang="ts" themes={codeThemes} />
+
+## The API of the app
+
+The `app` plugin has the API as the extension `api:app/scm-auth`. It merges GitHub, GitLab,
+Azure DevOps and Bitbucket, each for its default host. An app with a host of its own, like a
+GitHub Enterprise, replaces the extension in a module. It also needs a ref and an API for the
+auth provider of that host:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+A real app creates the API for `gheAuthApiRef` with `GithubAuth.create` of
+`@backstage/core-app-api`, with a `provider` whose ID is the one of the provider in the auth
+backend. The provider of this app is the one of the post about
+[the auth provider APIs](../auth-provider-apis/). Its token shows the scopes, a real token
+doesn't.
+
+## Things to know
+
+- The host has to be the same, with its port. A token for `github.com` is not offered for
+  `api.github.com`.
+- The URL has to be absolute. A value without `https://` fails with `Invalid URL`.
+- The API doesn't read the `integrations` of the config. The
+  [SCM integrations API](../scm-integrations-api/) does that. An app with a host in the config
+  still has to add a `ScmAuth` for it.
+- `customScopes` are ignored by a `ScmAuth` that is made with `forAuthApi`.
+- The user logs in at the provider when the first token is needed, not before. The
+  [OAuth request API](../oauth-request-api/) shows the dialog.
+- The scaffolder uses the API in its field for the URL of a repository: with
+  `requestUserCredentials` the field gets a token with write access and passes it to the
+  template as a secret.
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes its own object,
+  like `[scmAuthApiRef, { getCredentials: async () => ({ token: 't', headers: {} }) }]`.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
