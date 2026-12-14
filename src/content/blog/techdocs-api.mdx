@@ -1,14 +1,114 @@
 ---
-title: 'TechDocsApi: TODO'
-description: TODO
+title: 'TechDocsApi: the metadata of the documentation of an entity'
+description: The TechDocs API asks the TechDocs backend what it knows about the documentation of an entity. An app calls its methods on a page of its own, next to the reader of TechDocs that uses the same answers.
 pubDate: 2026-12-19T08:00:00Z
 tags: [backstage, techdocs, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TechDocsApiApp from '../../backstage/techdocs-api/TechDocsApiApp.astro';
+import appSource from '../../backstage/techdocs-api/TechDocsApiApp.tsx?raw';
+import pluginSource from '../../backstage/techdocs-api/docsInfoPlugin.tsx?raw';
+import loadSource from '../../backstage/techdocs-api/loadDocsInfo.ts?raw';
+import techdocsSource from '../../backstage/techdocs/inMemoryTechDocs.ts?raw';
+
+TechDocs shows the documentation that teams write next to their code. Its frontend talks to
+the TechDocs backend with two utility APIs. The TechDocs API, the one of this post, has the
+metadata: the name and the description of the documentation of an entity, and the entity
+itself. The [TechDocs storage API](../techdocs-storage-api/) has the pages.
+
+The reader of TechDocs calls the API for its header. A plugin of your own can call it too,
+for example to show the name of the documentation of an entity on another page.
 
 <ApiFacts post="techdocs-api" />
 
-This post is not written yet.
+The app of this post has the catalog and the TechDocs plugin, and a plugin with the page
+**Metadata**. The page calls the API for an entity of the catalog:
+
+<AppFrame>
+  <TechDocsApiApp />
+</AppFrame>
+
+- The page starts with `component:default/shop-api`, the entity with documentation.
+- Choose `component:default/invoice-worker` as the **Entity**. It has no documentation, both
+  methods fail.
+- Select **Ask for a cookie**, for the two methods that take no entity.
+- Open **Docs** and then the documentation of the Shop API. The header of the reader has
+  the name of the documentation, and the owner and the lifecycle of the entity. They come
+  from the same two methods.
+
+## The methods
+
+| Method                           | Returns                  | What it is                                         |
+| :------------------------------- | :----------------------- | :------------------------------------------------- |
+| `getTechDocsMetadata(entityRef)` | `TechDocsMetadata`       | The name and the description of the documentation  |
+| `getEntityMetadata(entityRef)`   | `TechDocsEntityMetadata` | The entity, and where its documentation comes from |
+| `getApiOrigin()`                 | `string`                 | The base URL of the TechDocs backend               |
+| `getCookie()`                    | `{ expiresAt: string }`  | Asks the backend for a cookie for the browser      |
+
+All methods return a promise. `entityRef` is a `CompoundEntityRef`, an object with `kind`,
+`namespace` and `name`.
+
+`TechDocsMetadata` has `site_name` and `site_description`. TechDocs builds the documentation
+with MkDocs, both values come from the `mkdocs.yml` of the documentation. The build writes
+them to a file `techdocs_metadata.json` next to the pages, and the backend reads that file.
+
+`TechDocsEntityMetadata` is the entity as the catalog has it, plus `locationMetadata`: the
+`type` and the `target` of the place where the backend found the Markdown files.
+
+## Calling the API
+
+The page of the app calls the two methods with an entity in one function:
+
+<Code code={loadSource} lang="ts" themes={codeThemes} />
+
+`useApi(techdocsApiRef)` returns the API. The page loads again when the entity changes:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## In an addon
+
+An addon of TechDocs, or another component inside of the reader, does not need the API. The
+reader has called both methods already, and the hook `useTechDocsReaderPage` of
+`@backstage/plugin-techdocs-react` returns the answers as `metadata` and `entityMetadata`.
+Both are objects with `loading`, `error` and `value`. The post about the
+[AddonBlueprint](../addon-blueprint/) has addons.
+
+## Without a backend
+
+The TechDocs plugin provides the API with the extension `api:techdocs`. Its implementation
+is the `TechDocsClient` of `@backstage/plugin-techdocs`, which sends requests to the
+TechDocs backend with the [discovery API](../discovery-api/) and the
+[fetch API](../fetch-api/).
+
+This blog has no backend. A module for the `techdocs` plugin replaces the API with an object
+that answers from the catalog of the app. The same file replaces the storage API:
+
+<Code code={techdocsSource} lang="ts" themes={codeThemes} />
+
+The app adds its plugin to these features:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- `TechDocsClient` requests `/metadata/techdocs/:namespace/:kind/:name` and
+  `/metadata/entity/:namespace/:kind/:name` of the TechDocs backend. For an answer that is
+  not OK it throws a `ResponseError` of `@backstage/errors`.
+- The metadata of the documentation exists after the first build. For an entity whose
+  documentation was never built, `getTechDocsMetadata` fails while `getEntityMetadata`
+  answers.
+- The reader does not call `getCookie`. It gets the cookie that the browser needs for the
+  images of the documentation from the `CookieAuthRefreshProvider` of
+  `@backstage/plugin-auth-react`. This is why the module above also replaces the fetch API.
+- To list the entities that have documentation, ask the
+  [catalog API](../catalog-api/) for entities with the annotation
+  `backstage.io/techdocs-ref`. The TechDocs API has no method for that.
+- `@backstage/frontend-test-utils` has no mock for the API. A test passes an object with the
+  four methods, as the pair `[techdocsApiRef, fakeTechdocsApi]` in the `apis` option of
+  `renderInTestApp`.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
