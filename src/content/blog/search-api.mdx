@@ -1,14 +1,153 @@
 ---
-title: 'SearchApi: TODO'
-description: TODO
+title: 'SearchApi: send a query to the search'
+description: The search API has one method that takes a query and returns a page of results. An app calls it from an own page, shows every query that the search page and the search context send, and replaces the API with one that searches in the browser.
 pubDate: 2026-12-19T07:30:00Z
 tags: [backstage, search, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import SearchApiApp from '../../backstage/search-api/SearchApiApp.astro';
+import queryPageSource from '../../backstage/search-api/QueryPage.tsx?raw';
+import contextPageSource from '../../backstage/search-api/ContextPage.tsx?raw';
+import pagedApiSource from '../../backstage/search-api/pagedSearchApi.ts?raw';
+import moduleSource from '../../backstage/search-api/pagedSearchModule.ts?raw';
+import memoryApiSource from '../../backstage/search/inMemorySearchApi.ts?raw';
+
+The search API is the way from the browser to the search of Backstage. It has one method:
+`query` takes a term, types, filters and a page, and returns the documents that match. The
+search page, the search bar and the search context of `@backstage/plugin-search-react` all
+use it. A plugin can call it too, for a list of results in a place of its own.
 
 <ApiFacts post="search-api" />
 
-This post is not written yet.
+The app of this post has the search plugin, and a plugin with two pages of its own. A
+module replaces the search API with one that searches five documents in the browser, and
+tells the app about every query that it gets:
+
+<AppFrame>
+  <SearchApiApp />
+</AppFrame>
+
+- The page **Query** has sent one query, with an empty term. It matches all five
+  documents, the page limit cuts them to two.
+- **Next page** sends the same query with a `pageCursor`, the one of the last answer.
+- Enter the term `shop`, choose the type `faq` or the owner `team-web`, and press
+  **Query**.
+- The page **Context** uses the search context. It sends nothing at first. Type `shop`:
+  the context sends a query for every change of its term.
+- The page **Search** is the one of the search plugin. Type there, choose a result type,
+  and go back to **Query**: the list has the queries of that page too.
+
+[Search](../backstage-search/) shows what the search does for the users of a portal, and
+where the documents come from.
+
+## The query and the result
+
+| Method                  | Parameters                        | Returns                          |
+| :---------------------- | :-------------------------------- | :------------------------------- |
+| `query(query, options)` | A `SearchQuery`, and `{ signal }` | A promise of a `SearchResultSet` |
+
+The types are in `@backstage/plugin-search-common`. A query has these fields, only `term`
+is required:
+
+| Field        | Type         | Meaning                                                            |
+| :----------- | :----------- | :----------------------------------------------------------------- |
+| `term`       | `string`     | The words to search for. An empty term matches all documents.      |
+| `types`      | `string[]`   | The types of documents, like `software-catalog` and `techdocs`.    |
+| `filters`    | `JsonObject` | Fields of the documents, with the value or values that they need.  |
+| `pageLimit`  | `number`     | The number of results of a page.                                   |
+| `pageCursor` | `string`     | The page to return, from the answer before. Missing for the first. |
+
+The result set has `results`, and three optional fields: `numberOfResults`,
+`nextPageCursor` and `previousPageCursor`. A result has a `type`, a `document` with `title`,
+`text` and `location`, and optionally a `rank` and a `highlight`. Documents of a type can
+have more fields, the ones of the catalog have `kind`, `owner` and `lifecycle`.
+
+A cursor is a string that only the search backend understands. A caller doesn't build one,
+it takes the cursor of an answer and sends it back with the same query. An answer without
+`nextPageCursor` was the last page.
+
+## A page that calls the API
+
+The page **Query** gets the API with `useApi(searchApiRef)`, and builds the query from its
+form:
+
+<Code code={queryPageSource} lang="tsx" themes={codeThemes} />
+
+## The search context
+
+Most components don't call the API. They are below a `SearchContextProvider`, and read and
+change the state of the search with `useSearch`. The context holds `term`, `types`,
+`filters`, `pageLimit` and `pageCursor`, and calls `query` with all five when one of them
+changes:
+
+<Code code={contextPageSource} lang="tsx" themes={codeThemes} />
+
+The context does some things on top of the call:
+
+- It sends no query for the first render when term, types and filters are all empty. The
+  result is an empty list then.
+- It goes back to the first page when the term or the filters change.
+- `fetchNextPage` and `fetchPreviousPage` set the cursor of the last result. They are
+  `undefined` when the result has no such cursor.
+- It cancels the request before with the `signal` of the options, and sends an analytics
+  event `search` for every query with a term, see the
+  [analytics API](../analytics-api/).
+
+## A search API without a backend
+
+The search API of the search plugin is a small client. It writes the query into the query
+string of a request to `/api/search/query`, and returns the JSON of the answer. Searching
+and paging are the work of the backend.
+
+The app of this post has two layers in place of it. The first one searches a list of
+documents, other posts of this blog use it too:
+
+<Code code={memoryApiSource} lang="ts" themes={codeThemes} />
+
+The second one adds the pages, and reports the queries:
+
+<Code code={pagedApiSource} lang="ts" themes={codeThemes} />
+
+A module for the `search` plugin replaces the API. The second extension of the module is
+the list of queries that the pages show:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+## In a test
+
+`@backstage/plugin-search-react` exports `MockSearchApi`. It returns the result set of its
+constructor for every query, or no results without one:
+
+```tsx
+import { renderInTestApp } from '@backstage/frontend-test-utils';
+import { MockSearchApi, searchApiRef } from '@backstage/plugin-search-react';
+
+const searchApi = new MockSearchApi({
+  results: [{ type: 'faq', document: { title: 'How?', text: 'So.', location: '/faq' } }],
+});
+
+renderInTestApp(<QueryPage />, { apis: [[searchApiRef, searchApi]] });
+```
+
+## Things to know
+
+- Without a `pageLimit`, the default search engine returns 25 results. The backend rejects
+  a limit above 100, or above `search.maxPageLimit` of the config, and a type that it has
+  no documents for.
+- Which fields `filters` knows depends on the documents of a type. A filter value can be a
+  list, a document then needs one of the values.
+- With permissions turned on, the backend only returns documents that the user may see.
+- `numberOfResults` is optional, a search engine may leave it out.
+- `location` is a path of the app or a URL. The search page turns a result into a link, and
+  picks the component for it by its type, see the
+  [search result list item blueprint](../search-result-list-item-blueprint/).
+- `rank` starts at 1 and counts over all pages.
+- A component that only wants a search field and results uses `SearchBar` and
+  `SearchResult` in a `SearchContextProvider`. A direct call is for the cases without that
+  state, like a list of related documents on a page of an entity.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
