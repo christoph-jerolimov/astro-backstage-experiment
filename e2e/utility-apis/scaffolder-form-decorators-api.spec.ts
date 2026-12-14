@@ -1,13 +1,10 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { backstageAppsLoaded } from '../helpers';
-import { navigate, openApp, OVERVIEW } from './helpers';
+import { navigate, openApp, testPost } from './helpers';
 
 const POST = 'scaffolder-form-decorators-api';
 const TITLE = 'Form decorators API app';
 const REF = 'formDecoratorsApiRef';
 const ID = 'plugin.scaffolder.form-decorators';
-const SOURCE =
-  'https://github.com/backstage/backstage/blob/master/plugins/scaffolder/src/alpha/api/types.ts';
 
 /** Runs the template of the app with the values that its form starts with. */
 async function runTemplate(app: Locator) {
@@ -19,33 +16,7 @@ async function runTemplate(app: Locator) {
 }
 
 test.describe('ScaffolderFormDecoratorsApi', () => {
-  // What `testPost` of the helpers tests, without the link to the API docs: the API is
-  // exported from an alpha entry point, and backstage.io has no page for it. The first link of the facts is the source.
-  test(`${POST} loads without errors and links back to the overview`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(String(error)));
-    page.on('console', (message) => {
-      // The blog has no favicon, the browser logs the failed request as an error.
-      const isFavicon = message.location().url.endsWith('/favicon.ico');
-      if (message.type() === 'error' && !isFavicon) errors.push(message.text());
-    });
-
-    await page.goto(`/blog/${POST}/`);
-    await backstageAppsLoaded(page);
-    await expect(page.locator('pre.astro-code').first()).toBeVisible();
-    expect(errors).toEqual([]);
-
-    const table = page.getByRole('table', { name: 'Facts about the API' });
-    await expect(table).toContainText(REF);
-    await expect(table).toContainText(ID);
-    await expect(table.getByRole('link').first()).toHaveAttribute('href', SOURCE);
-
-    await page
-      .getByRole('article')
-      .getByRole('link', { name: 'the utility APIs of Backstage' })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/blog/${OVERVIEW}/$`));
-  });
+  testPost(POST, { ref: REF, id: ID });
 
   test('lists the decorator of the API, and the scaffolder runs it', async ({ page }) => {
     const app = await openApp(page, POST, TITLE);

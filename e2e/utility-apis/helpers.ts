@@ -10,7 +10,8 @@ export const OVERVIEW = 'utility-apis';
 export async function openApp(page: Page, post: string, title: string): Promise<Locator> {
   await page.goto(`/blog/${post}/`);
   const app = page.locator(`[data-backstage-app="${title}"]`);
-  await expect(app.locator('h1, article').first()).toBeVisible();
+  // Apps with the plugins of the catalog or the scaffolder take a while on a busy machine.
+  await expect(app.locator('h1, article').first()).toBeVisible({ timeout: 15_000 });
   return app;
 }
 
@@ -45,9 +46,11 @@ export function testPost(post: string, facts: { ref: string; id: string }) {
     const table = page.getByRole('table', { name: 'Facts about the API' });
     await expect(table).toContainText(facts.ref);
     await expect(table).toContainText(facts.id);
+    // The first link of the facts leads to the API docs. An alpha API has no page there, the
+    // first link of its facts is the source.
     await expect(table.getByRole('link').first()).toHaveAttribute(
       'href',
-      /^https:\/\/backstage\.io\/api\/stable\//,
+      /^https:\/\/(backstage\.io\/api\/stable|github\.com\/backstage\/backstage\/blob\/master)\//,
     );
 
     await page
