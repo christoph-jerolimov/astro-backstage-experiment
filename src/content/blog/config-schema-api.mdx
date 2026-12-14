@@ -1,14 +1,113 @@
 ---
-title: 'ConfigSchemaApi: TODO'
-description: TODO
+title: 'ConfigSchemaApi: the schema of the config for a reference page'
+description: The config schema API gives the JSON schema of the app-config.yaml to the config schema plugin. An app provides the schema from memory, shows the reference page of the plugin, and lists the keys on a page of its own.
 pubDate: 2026-12-19T01:00:00Z
 tags: [backstage, config-schema, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ConfigSchemaApiApp from '../../backstage/config-schema-api/ConfigSchemaApiApp.astro';
+import apiSource from '../../backstage/config-schema-api/MemoryConfigSchemaApi.ts?raw';
+import pluginSource from '../../backstage/config-schema-api/configSchemaPlugin.tsx?raw';
+import keysSource from '../../backstage/config-schema-api/keysPlugin.tsx?raw';
+import listSource from '../../backstage/config-schema-api/listKeys.ts?raw';
+import schemasSource from '../../backstage/config-schema-api/schemas.ts?raw';
+
+Every package of Backstage can describe its part of the `app-config.yaml` with a schema. The
+config schema API gives the schema of the whole config to the browser. The
+`@backstage/plugin-config-schema` uses it for one page: a reference of all keys, for the
+people who set up the portal. The plugin has no implementation of the API. The app decides
+where the schema comes from.
 
 <ApiFacts post="config-schema-api" />
 
-This post is not written yet.
+The app of this post has two pages. **Keys** is a page of a small plugin that lists the keys
+of the schema. **Config schema** is the page of the config schema plugin. Both read the same
+API, which has its schema from memory:
+
+<AppFrame>
+  <ConfigSchemaApiApp />
+</AppFrame>
+
+- Choose `secret` for **Visibility**: one key is left, the password of the database.
+- Choose `The app and the shop plugin` for **Schema**, then open **Config schema**: the
+  reference has the keys of the shop too.
+- Go back to **Keys**, choose `No schema` and open **Config schema** again: the page says
+  that no schema is available.
+
+## The schema
+
+The API works with one JSON schema for the whole config. The Backstage CLI prints it for an
+app with `yarn backstage-cli config:schema --merge --format=json`. The app of this post has
+two short ones in a file:
+
+<Code code={schemasSource} lang="ts" themes={codeThemes} />
+
+`visibility` is a keyword that Backstage adds to JSON schema. It comes from the
+`@visibility` tags in the `config.d.ts` files of the packages, see
+[Config in a plugin](../plugin-config/).
+
+## The API has one method
+
+| Method      | Returns                                                                      |
+| :---------- | :--------------------------------------------------------------------------- |
+| `schema$()` | An observable of `{ schema?: Schema }`, `Schema` is the type of `jsonschema` |
+
+An observable is a value that arrives later and can arrive more than once. A consumer calls
+`subscribe` and gets every result. A result without `schema` means that there is none.
+
+The plugin exports one implementation, the `StaticSchemaLoader`. It fetches a JSON file when
+a consumer subscribes, and gives one result. A missing file (status 404) is a result without
+a schema, every other failure is an error of the observable:
+
+```ts
+new StaticSchemaLoader({ url: '/config-schema.json' });
+```
+
+The app of this post has an implementation of its own. It keeps the schema in memory, and
+gives a new result to all subscribers when the schema changes:
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+## The plugin in a new app
+
+The config schema plugin is a plugin for the old frontend system. It has one page and no
+`/alpha` export for the new system. A few lines make a plugin for the new system from it, with
+the helpers of `@backstage/core-compat-api`. The same file adds the API:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+[Migrating a plugin](../migrating-a-plugin/) has more about these helpers, and
+[ApiBlueprint](../api-blueprint/) about the extension for the API.
+
+## Using the API in a plugin
+
+The page with the keys subscribes in an effect, and keeps the last result in its state:
+
+<Code code={keysSource} lang="tsx" themes={codeThemes} />
+
+A function walks through the schema and returns one row for every key that holds a value:
+
+<Code code={listSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- Without a factory for the API, the page of the plugin fails: `useApi` throws when no
+  implementation is registered.
+- The `StaticSchemaLoader` fetches `config-schema.json` by default. That is a relative
+  address, the browser resolves it against the address of the current page. Pass a `url`
+  that starts with a slash.
+- The schema is not the config. It says which keys exist, also the keys of the backend and
+  the secret ones, but it has no values. The values that the browser may see are in the
+  [config API](../config-api/).
+- The schema of a real app is large. The page is a tool for the people who run the portal,
+  not for its users.
+- `yarn backstage-cli config:docs` opens the same kind of reference for a project, without
+  the plugin.
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes an object with
+  `schema$` to `TestApiProvider`, the class of this post works for that too.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

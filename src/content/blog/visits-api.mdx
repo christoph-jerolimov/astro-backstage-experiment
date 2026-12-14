@@ -1,14 +1,135 @@
 ---
-title: 'VisitsApi: TODO'
-description: TODO
+title: 'VisitsApi: the pages that a user has visited'
+description: The visits API of the home plugin saves the pages that a user opens, and lists them for the widgets of the home page. An app keeps the visits in memory, leaves pages out, gives them names, and asks the API with its own queries.
 pubDate: 2026-12-19T02:00:00Z
 tags: [backstage, home, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import VisitsApiApp from '../../backstage/visits-api/VisitsApiApp.astro';
+import appSource from '../../backstage/visits-api/VisitsApiApp.tsx?raw';
+import queriesSource from '../../backstage/visits-api/visitQueries.ts?raw';
+import rulesSource from '../../backstage/visits-api/visitRules.ts?raw';
+import modulesSource from '../../backstage/visits-api/visitsModules.tsx?raw';
+import pluginSource from '../../backstage/visits-api/visitsPlugin.tsx?raw';
+
+The visits API remembers which pages of the portal a user has opened, how often, and when.
+It belongs to the home plugin: the widgets **Recently Visited** and **Most Visited** of the
+[home page](../home-page/) read it. A part of the home plugin that is called the visit
+listener writes it. Any other plugin can do both.
 
 <ApiFacts post="visits-api" />
 
-This post is not written yet.
+The app of this post has the home plugin with the two widgets, a page that lists the visits,
+and two guides to visit. The user has been here before, the API starts with two visits:
+
+<AppFrame>
+  <VisitsApiApp />
+</AppFrame>
+
+- Choose `Most visited` for **Query**: the same visits in another order.
+- Open **Deploying**, then **Go to step 2**, then **Visits** again. The guide has two more
+  hits, and it is the most recent visit.
+- Press **Save a visit**: the form does what the listener does. Then enter `/home` as
+  **Pathname** and save again. The API does not store this one.
+- Open **Home**. The widgets of the home plugin show the same visits.
+
+## The API
+
+| Method                         | What it does                                                        |
+| :----------------------------- | :------------------------------------------------------------------ |
+| `save({ visit })`              | Stores a visit with a `name`, a `pathname` and maybe an `entityRef` |
+| `list(queryParams?)`           | Returns visits, filtered, ordered and limited                       |
+| `transformPathname?(pathname)` | Optional. Changes the path of a visit before anything else          |
+| `canSave?(visit)`              | Optional. Says whether a visit is stored                            |
+| `enrichVisit?(visit)`          | Optional. Returns more fields for the visit                         |
+
+A stored `Visit` has three more fields: an `id`, the `hits`, and a `timestamp` in
+milliseconds. A second visit of the same `pathname` does not add an entry. It raises the
+hits of the first one and sets a new time.
+
+The home plugin has an implementation, `VisitsStorageApi`. It keeps the visits of a user as
+one list in the [storage API](../storage-api/) of the app. `VisitsWebStorageApi.create`
+returns the same class around the `localStorage` of the browser, for apps without a storage
+API of their own.
+
+## Turning it on
+
+The home plugin has an extension for the API and one for the listener. Both are off by
+default, an `app-config.yaml` turns them on:
+
+```yaml
+app:
+  extensions:
+    - api:home/visits: true
+    - app-root-element:home/visit-listener: true
+```
+
+That API has no options. The app of this post has a module with its own extension in place
+of `api:home/visits`, and a storage API that keeps everything in memory:
+
+<Code code={modulesSource} lang="tsx" themes={codeThemes} />
+
+## Rules for a visit
+
+`VisitsStorageApi.create` takes three functions that run inside of `save`, in this order:
+`transformPathname`, `canSave`, `enrichVisit`. This file has them, and the visits that the
+app starts with:
+
+<Code code={rulesSource} lang="ts" themes={codeThemes} />
+
+The listener finds the name of a visit itself. For the page of an entity it is the name of
+the entity, and the visit gets an `entityRef`. For a path with one part like `/settings`, it
+is that part. For every other path it is the title of the browser tab, which is why the
+guides get their name from `enrichVisit`.
+
+## Queries
+
+`list` takes an object with three optional keys:
+
+| Key        | Type                           | Meaning                                                  |
+| :--------- | :----------------------------- | :------------------------------------------------------- |
+| `orderBy`  | `{ field, direction }[]`       | Fields of the visit, `asc` or `desc`. The first one wins |
+| `filterBy` | `{ field, operator, value }[]` | `==`, `!=`, `<`, `<=`, `>`, `>=` or `contains`           |
+| `limit`    | `number`                       | How many visits to return, 8 by default                  |
+
+These are the queries of the page:
+
+<Code code={queriesSource} lang="ts" themes={codeThemes} />
+
+## The plugin
+
+The page with the list calls `list` and `save`. The pages of the guides do not use the API
+at all:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The app turns on the listener, and gives the home page its two widgets:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- Without an implementation of the API, the two widgets say "Visit tracking is not
+  enabled." Without the listener, they stay empty.
+- `VisitsStorageApi` keeps the 100 most recent visits, the option `limit` of `create`
+  changes that. It filters and orders in memory.
+- `save` of `VisitsStorageApi` returns a visit also when `canSave` says no. That visit has
+  an empty `id` and no hits.
+- `list` of `VisitsStorageApi` reverses the `orderBy` and `filterBy` lists of the object
+  that it gets. Pass a new object with every call, or a query with two fields gives another
+  order every second time.
+- The key of the storage has the entity reference of the user. With the default storage API
+  the visits stay in one browser. With the storage API of
+  [the user settings](../user-settings/) backend they follow the user.
+- The config keys `home.recentVisits.filterBy` and `home.topVisits.filterBy` filter what the
+  two widgets ask for, with the same fields as `filterBy` of a query.
+- The interface is small, a backend can implement it too: a class with `save` and `list`
+  that calls a service of the company is a visits API.
+- `@backstage/frontend-test-utils` has no mock for this API. `VisitsStorageApi.create` with
+  `mockApis.storage()` and `mockApis.identity()` is a real one for a test.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
