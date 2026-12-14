@@ -1,14 +1,108 @@
 ---
-title: 'DialogApi: TODO'
-description: TODO
+title: 'DialogApi: open a dialog and wait for its result'
+description: The dialog API renders a dialog of a plugin at the root of the app, and gives its result back as a promise. An app asks for a confirmation and for a name, and has a dialog with two steps.
 pubDate: 2026-12-18T11:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import DialogApiApp from '../../backstage/dialog-api/DialogApiApp.astro';
+import pluginSource from '../../backstage/dialog-api/filesPlugin.tsx?raw';
+import dialogsSource from '../../backstage/dialog-api/dialogs.tsx?raw';
+import testSource from '../../backstage/dialog-api/filesPage.test.tsx?raw';
+
+A dialog is usually a component with a state: a flag for open, a place in the page where
+it is rendered, and callbacks for its buttons. The dialog API turns that into one call. A
+plugin gives a dialog to the API and waits for a promise with the answer of the user. The
+app renders the dialog, outside of the page that asked for it. This also works where no
+page is around, in a method of another utility API for example.
 
 <ApiFacts post="dialog-api" />
 
-This post is not written yet.
+The app of this post has a plugin with a list of files. Every button of the page opens a
+dialog with the dialog API, and the line below the list shows the result:
+
+<AppFrame>
+  <DialogApiApp />
+</AppFrame>
+
+- Press **Delete** for a file, and then **Cancel**. The result is `false`. Do it again and
+  press **Delete** in the dialog: the result is `true`, and the file is gone.
+- Press **Rename**, and close the dialog with the Escape key. The result is `undefined`.
+- Press **Rename** again, and save the name of another file. The dialog stays open.
+- Press **New file** and go through the two steps. Both steps are one dialog with one
+  result.
+
+## Open a dialog, wait for the result
+
+`useApi(coreApis.dialog)` returns the dialog API. It has one method, `open`. The type
+parameter is the type of the result:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+`open` takes a component, or an element. A component gets one prop, `dialog`. `open`
+returns the same object, the handle of the dialog:
+
+| Method of the handle | What it does                                                              |
+| :------------------- | :------------------------------------------------------------------------ |
+| `result()`           | Returns a promise that resolves with the result when the dialog is closed |
+| `close(result)`      | Closes the dialog. The component of the dialog calls it                   |
+| `update(dialog)`     | Replaces what the dialog shows, with a component or an element            |
+
+`close` needs a result, unless the type of the result includes `undefined`. So
+`open<boolean>` forces every button to give an answer, and `open<string | undefined>`
+allows a plain `dialog.close()` for a user who cancels.
+
+## The dialogs
+
+The API renders what it gets, and nothing around it. The component brings the whole
+dialog: the overlay, the title, the buttons. The dialogs of this post use the `Dialog` of
+[Backstage UI](../backstage-ui-data/), with `isOpen` set: the dialog is open as long
+as the API renders it.
+
+<Code code={dialogsSource} lang="tsx" themes={codeThemes} />
+
+- **Every way out calls `close`.** `onOpenChange` is called for the Escape key and for a
+  click next to the dialog. A dialog that forgets it stays on the screen, and the promise
+  never resolves.
+- **The dialog decides when it is done.** `NameDialog` checks the name and stays open for
+  a wrong one. The page that opened it only gets valid names.
+- **`update` keeps the dialog.** The second step of `NewFileDialog` replaces the first, and
+  closes with the result of both. The code that waits for `result()` does not see the
+  steps.
+
+## In a test
+
+A test of a page should not click through dialogs. It replaces the dialog API with one
+that answers at once:
+
+<Code code={testSource} lang="tsx" themes={codeThemes} />
+
+`@backstage/frontend-test-utils` has `mockApis.dialog.mock({ open: … })` for the same,
+made of Jest mock functions. Without a replacement, `renderInTestApp` has the real dialog
+API, and a test can press the buttons of the dialog.
+
+## Things to know
+
+- The app renders the dialog as an element of the app root, see
+  [AppRootElementBlueprint](../app-root-element-blueprint/). `useApi` and links work in a
+  dialog. A React context of the page that opened it is not there: give the dialog what it
+  needs as props.
+- The app shows one dialog at a time, the one that was opened last. A dialog that opens
+  another dialog comes back when the second one is closed.
+- A dialog does not close when the user goes to another page, and not when the component
+  that opened it is removed. Keep the handle and call `close` if that matters.
+- `result()` never rejects. A dialog for a task that can fail shows the error itself, or
+  closes with a result that says so.
+- The ID of the API ends with `v2`. The first version had the methods `show` and
+  `showModal`, which put the content into a dialog that the app brought. They are gone.
+  Plugins that still ask for `core.dialog` get an API whose `open` works, and whose other
+  methods throw.
+- An app can replace the API with an [ApiBlueprint](../api-blueprint/) in a module for the
+  `app` plugin. The element that renders the dialogs belongs to the default
+  implementation: a replacement has to render its dialogs itself.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
