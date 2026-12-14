@@ -1,14 +1,130 @@
 ---
-title: 'ScmIntegrationRegistry: TODO'
-description: TODO
+title: 'ScmIntegrationRegistry: the source control hosts of the app'
+description: The SCM integrations API has the source control hosts from the config of the app. An app lists them, finds the integration of a URL, and resolves paths and edit links the way each host writes them.
 pubDate: 2026-12-18T21:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import { toYaml } from '../../backstage/embedded/toYaml.ts';
+import ScmIntegrationsApiApp from '../../backstage/scm-integrations-api/ScmIntegrationsApiApp.astro';
+import { integrationsConfig } from '../../backstage/scm-integrations-api/integrationsConfig.ts';
+import describeSource from '../../backstage/scm-integrations-api/describeUrl.ts?raw';
+import pluginSource from '../../backstage/scm-integrations-api/sourcesPlugin.tsx?raw';
+
+SCM stands for source control management: GitHub, GitLab, Bitbucket and the like. A Backstage
+app names its hosts under `integrations` in the `app-config.yaml`. The SCM integrations API
+is the registry of these integrations. A plugin asks it which kind of host a URL belongs to,
+and how that host writes the URL of a file. The about card of the catalog picks the icon of
+its **View Source** link with it, and the repository pickers of the scaffolder look up the
+type of a host with it.
 
 <ApiFacts post="scm-integrations-api" />
 
-This post is not written yet.
+The app of this post has a plugin with one page. The page lists the integrations of the app,
+and has a form that asks the registry about the URL of a file:
+
+<AppFrame>
+  <ScmIntegrationsApiApp />
+</AppFrame>
+
+- Click **Resolve**. The URL belongs to the GitHub integration of the company. The edit URL
+  has `edit` in place of `blob`, and the path is resolved next to the file.
+- Enter `/README.md` as the path, and `12` as the line. A path with a slash at the start
+  begins at the root of the repository, not at the root of the host.
+- Change the URL to `https://gitlab.example.com/acme/shop/-/blob/main/catalog-info.yaml`.
+  GitLab writes its URLs in another way, and the integration knows it.
+- Change the host of the URL to `git.example.org`. There is no integration for it, and the
+  edit URL is the URL itself.
+
+## The config of the app
+
+The integrations come from the config. This is what the app of this post has:
+
+<Code code={toYaml(integrationsConfig)} lang="yaml" themes={codeThemes} />
+
+The list in the app is longer. The public hosts `github.com`, `gitlab.com`, `bitbucket.org`,
+`dev.azure.com` and three hosts of file storages are integrations by default, as long as the
+config has no entry for the same host.
+
+## Asking the registry
+
+`useApi(scmIntegrationsApiRef)` returns the registry. The ref is in
+`@backstage/integration-react`, the type `ScmIntegrationRegistry` in `@backstage/integration`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+| Method                                  | Returns                                                        |
+| :-------------------------------------- | :------------------------------------------------------------- |
+| `list()`                                | All integrations                                               |
+| `byUrl(url)`                            | The integration with the host of the URL, or `undefined`       |
+| `byHost(host)`                          | The integration of a host, or `undefined`                      |
+| `resolveUrl({ url, base, lineNumber })` | The URL of a path, seen from the file at `base`                |
+| `resolveEditUrl(url)`                   | Where the web interface of the host edits the file at this URL |
+
+An integration has a `type` like `github` and a `title`, which is its host by default. The
+registry has a group for every type, like `github` and `gitlab`, with `list`, `byUrl` and
+`byHost` for the integrations of that type only. They return a typed integration, which also
+has its part of the config: `scmIntegrations.github.byHost('github.com')?.config.apiBaseUrl`
+is the address of the API of GitHub.
+
+The form of the page calls three methods with what the reader enters:
+
+<Code code={describeSource} lang="ts" themes={codeThemes} />
+
+## Replacing the API
+
+The `app` plugin provides the API, as the extension `api:app/scm-integrations`. An app rarely
+replaces it, the config is the place to add a host. A module could do it to add an
+integration that has no type in `@backstage/integration`:
+
+```ts
+import { ApiBlueprint, coreApis, createFrontendModule } from '@backstage/frontend-plugin-api';
+import { ScmIntegrationsApi, scmIntegrationsApiRef } from '@backstage/integration-react';
+
+export const scmIntegrationsModule = createFrontendModule({
+  pluginId: 'app',
+  extensions: [
+    ApiBlueprint.make({
+      name: 'scm-integrations',
+      params: (defineParams) =>
+        defineParams({
+          api: scmIntegrationsApiRef,
+          deps: { config: coreApis.config },
+          // This is what the default does. A wrapper around the registry goes here.
+          factory: ({ config }) => ScmIntegrationsApi.fromConfig(config),
+        }),
+    }),
+  ],
+});
+```
+
+In a test, the same call creates a registry from an object:
+`ScmIntegrationsApi.fromConfig(new ConfigReader({ integrations: { … } }))`.
+`@backstage/frontend-test-utils` has no mock for this API.
+
+## Things to know
+
+- The registry answers from the config and makes no requests. It doesn't know if a
+  repository or a file exists.
+- The browser gets the hosts and the base URLs of the integrations, but not their tokens:
+  the schema of the config marks them as secrets. To call the API of a host as the user, a
+  plugin asks the [SCM auth API](../scm-auth-api/) for a token.
+- `byUrl` and `byHost` compare the host exactly, with its port. `byUrl` returns `undefined`
+  for a text that is no URL. `resolveUrl` throws for a `base` that is no URL when the path
+  starts with a slash.
+- Without an integration for the `base`, `resolveUrl` still resolves the path, with the
+  rules that fit the URLs of GitHub. `resolveEditUrl` returns its URL unchanged then, and
+  also for a host type that has no edit page.
+- `resolveUrl` of the GitHub integration returns a `tree` URL, also for a file. GitHub
+  redirects it to the `blob` URL.
+- `ScmIntegrationIcon` of `@backstage/integration-react` renders the icon of a type. The
+  list of the app uses it.
+- The backend reads the same key of the config, with the tokens. One entry under
+  `integrations` works for both sides. [The config of an app](../app-config/) is about the
+  file.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
