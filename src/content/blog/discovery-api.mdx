@@ -1,14 +1,120 @@
 ---
-title: 'DiscoveryApi: TODO'
-description: TODO
+title: 'DiscoveryApi: find the backend of a plugin'
+description: The discovery API gives a plugin the base URL of its backend. An app asks it for several plugins, with the default, with discovery.endpoints in the config, and with a module that replaces the API.
 pubDate: 2026-12-18T12:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import { toYaml } from '../../backstage/embedded/toYaml.ts';
+import DiscoveryApiApp from '../../backstage/discovery-api/DiscoveryApiApp.astro';
+import { discoveryConfig } from '../../backstage/discovery-api/discoveryConfig.ts';
+import clientSource from '../../backstage/discovery-api/weatherApi.ts?raw';
+import pluginSource from '../../backstage/discovery-api/weatherPlugin.tsx?raw';
+import gatewaySource from '../../backstage/discovery-api/gatewayDiscovery.ts?raw';
+import moduleSource from '../../backstage/discovery-api/gatewayDiscoveryModule.ts?raw';
+
+A frontend plugin does not know where its backend is. One company runs all backend
+plugins in one process, another one has the catalog on a host of its own. The discovery
+API keeps that out of the plugins: a plugin asks for the base URL of a plugin ID, and adds
+its path to the answer. Every client of a backend uses it, the ones of the catalog and of
+the search too.
 
 <ApiFacts post="discovery-api" />
 
-This post is not written yet.
+The app of this post has a `weather` plugin. Its page asks the discovery API for the base
+URLs of five plugins, and has a client that sends a request to the weather backend. The
+buttons above the app choose where the answers come from:
+
+<AppFrame>
+  <DiscoveryApiApp />
+</AppFrame>
+
+- Read the list with **No config**: all plugins are at the same host.
+- Choose **discovery.endpoints**, and compare the list with the config above the app.
+- Press **Load the forecast** with each of the three buttons. The backend of this post
+  answers with the URL that the request went to.
+- Enter any plugin ID and press **Get the base URL**. The API does not check that a plugin
+  with this ID exists.
+
+## One method
+
+The API has one method, `getBaseUrl(pluginId)`. It returns a promise with a URL that has
+no slash at the end. The client of a plugin adds the path:
+
+<Code code={clientSource} lang="ts" themes={codeThemes} />
+
+The client calls `getBaseUrl` before every request, and does not keep the answer. This is
+a rule of the API: an implementation may give another answer later, for example after it
+asked a service for the address.
+
+The plugin creates the client with the discovery API and the
+[fetch API](../fetch-api/) of the app. The page uses the discovery API directly for its
+list:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## The default: `backend.baseUrl`
+
+Without more config, the base URL of a plugin is `backend.baseUrl` of the
+[config](../config-api/), then `/api/`, then the plugin ID. In a real app the value is
+something like `https://backstage.example.com`. The apps of this blog set it to the
+address of the blog, that is the host in the list.
+
+`proxy` is the ID of the proxy backend, which sends requests on to other services. A
+plugin without a backend of its own asks for `proxy` and adds the path of the proxy
+config.
+
+## `discovery.endpoints`
+
+The config can send plugins to other addresses:
+
+<Code code={toYaml(discoveryConfig)} lang="yaml" themes={codeThemes} />
+
+| Field     | What it is                                                                       |
+| :-------- | :------------------------------------------------------------------------------- |
+| `target`  | The base URL. `{{pluginId}}` in it is replaced by the plugin ID                  |
+|           | Or an object with `internal` and `external`. The frontend reads `external`       |
+| `plugins` | The plugin IDs that the target is for. `'*'` is for all plugins without an entry |
+
+A plugin ID without an entry, and without a `'*'` entry, gets the default. A target must
+not end with a slash, and must not have a query or a hash: the discovery API throws for
+such a target when the app creates it.
+
+## Replace the API
+
+The discovery API is an interface, and an app can bring its own implementation. This one
+is for a gateway with another layout of the paths:
+
+<Code code={gatewaySource} lang="ts" themes={codeThemes} />
+
+A module for the `app` plugin puts it in the place of the default, see
+[ApiBlueprint](../api-blueprint/):
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+Choose **A module** above the app: the client of the weather plugin did not change, and its
+request goes to the gateway.
+
+## Things to know
+
+- The fetch API uses the discovery API too. A request to `plugin://weather/forecast` goes
+  to the base URL of `weather`, so a client can skip the call of `getBaseUrl`. See the
+  post about the [fetch API](../fetch-api/).
+- The fetch API adds the token of the user to requests to `backend.baseUrl` and to the
+  targets of `discovery.endpoints`. It reads them from the config, and does not ask the
+  discovery API. Requests to the addresses of a replaced discovery API, like the gateway
+  of this post, get no token from the default fetch API: replace the fetch API as well.
+- The backend has a discovery service of its own, which reads the same
+  `discovery.endpoints`. That is what `internal` is for.
+- In a test, `mockApis.discovery()` of `@backstage/frontend-test-utils` answers with
+  `http://example.com/api/<pluginId>`. `mockApis.discovery({ baseUrl })` takes another
+  host.
+- The default implementation is `FrontendHostDiscovery` of `@backstage/core-app-api`. The
+  same package has `UrlPatternDiscovery.compile('https://…/{{pluginId}}')`, for one
+  pattern without the config.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
