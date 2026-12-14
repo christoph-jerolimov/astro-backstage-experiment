@@ -1,14 +1,121 @@
 ---
-title: 'AppLifecycleApi: TODO'
-description: TODO
+title: 'AppLifecycleApi: know when the app has finished its startup'
+description: The app lifecycle API tells whether the app is finalized, which it is after the sign-in. An app shows the state before and after, and the hook that a plugin uses in its place.
 pubDate: 2026-12-18T17:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AppLifecycleApiApp from '../../backstage/app-lifecycle-api/AppLifecycleApiApp.astro';
+import appSource from '../../backstage/app-lifecycle-api/AppLifecycleApiApp.tsx?raw';
+import logSource from '../../backstage/app-lifecycle-api/startupLog.ts?raw';
+import pluginSource from '../../backstage/app-lifecycle-api/startupPlugin.tsx?raw';
+
+A Backstage app starts in two steps. First it renders a small part of itself: the root of the
+app with its elements, and the sign-in page. The pages, the navigation and the routes come
+after the sign-in. Then the app is _finalized_. The app lifecycle API tells in which of the two
+steps the app is.
+
+The API is one of the internal core APIs, `coreApis.internal`. They exist for the framework
+and for code that integrates with it. The framework uses this one in the `useRouteRef` hook,
+and that hook is what a plugin uses.
 
 <ApiFacts post="app-lifecycle-api" />
 
-This post is not written yet.
+The app of this post has a sign-in page, so that the first step takes as long as the reader
+wants. The line above the sign-in page is an element at the root of the app:
+
+<AppFrame>
+  <AppLifecycleApiApp />
+</AppFrame>
+
+- Read the line at the top: the app is starting, and there is no route to the ships.
+- Enter a name and click **Sign in**. The line changes: the app is finalized.
+- Read the log of the **Log** page: it has the state before the sign-in, and the listener ran
+  once.
+- Click **Go to the ships**. The link exists since the app is finalized.
+
+## The two methods
+
+| Method                | Returns                               | What it does                                  |
+| :-------------------- | :------------------------------------ | :-------------------------------------------- |
+| `isFinalized()`       | `true` or `false`                     | Tells whether the app is finalized            |
+| `subscribe(listener)` | A function that ends the subscription | Calls the listener when the lifecycle changes |
+
+The listener gets no arguments, it calls `isFinalized()` for the state.
+
+The two methods have the shape that `useSyncExternalStore` of React expects, the element at
+the root of the app passes them to it:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The app turns the sign-in page on, the other apps of this blog have none:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## What a plugin uses
+
+Most code of a plugin never sees an app that is not finalized. Pages, navigation items, cards
+and all other extensions below the layout of the app are created after the sign-in. The page
+of the app above reads `isFinalized()` while it renders, and the answer is always `true`.
+
+Three kinds of code run earlier: elements at the root of the app (see
+[AppRootElementBlueprint](../app-root-element-blueprint/)), the sign-in page (see
+[SignInPageBlueprint](../sign-in-page-blueprint/)), and the utility APIs that they use.
+
+For that code the hooks of the framework are enough. `useRouteRef` returns `undefined` while
+the route of a page doesn't exist, as it does for an external route that is not bound. The hook
+subscribes to the lifecycle and resolves the route again when the app is finalized. The
+element of the app renders a link when it has one, and needs no lifecycle API for it.
+
+## In the factory of a utility API
+
+A utility API can't use hooks. It asks for the lifecycle in the `deps` of its factory. The log
+of the app is such an API, it writes down what the lifecycle says:
+
+<Code code={logSource} lang="ts" themes={codeThemes} />
+
+The app creates a utility API when it is used first. The element at the root of the app uses
+the log, so the log starts before the sign-in and has both states. A log that only the page
+uses would start in a finalized app, and its listener would never run.
+
+## In a test
+
+`mockApis.appLifecycle()` from `@backstage/frontend-test-utils` creates a lifecycle in memory.
+It is finalized by default, `setFinalized` changes the state and calls the listeners:
+
+```tsx
+const lifecycleApi = mockApis.appLifecycle({ finalized: false });
+
+render(
+  <TestApiProvider apis={[lifecycleApi]}>
+    <StartupStatus />
+  </TestApiProvider>,
+);
+expect(screen.getByRole('status')).toHaveTextContent('The app is starting.');
+
+act(() => lifecycleApi.setFinalized(true));
+expect(screen.getByRole('status')).toHaveTextContent('The app is finalized.');
+```
+
+The mock works with `TestApiProvider`. `renderInTestApp` creates a complete app with a
+lifecycle of its own, which wins over the one in its `apis` option. A component in that app
+always sees a finalized app.
+
+## Things to know
+
+- An app can't replace this API. The framework creates it before the extensions, and its
+  instance wins over an `ApiBlueprint` with the same API ref.
+- An app without a sign-in page goes through the same two steps, with no wait in between.
+- The listener runs once, in the installed version of the framework. A finalized app never
+  goes back.
+- The route resolution API knows no pages before the app is finalized, see
+  [the route resolution API](../route-resolution-api/). That is why `useRouteRef` asks the
+  lifecycle.
+- A wrapper at the root of the app wraps the pages, so it renders after the sign-in, see
+  [AppRootWrapperBlueprint](../app-root-wrapper-blueprint/).
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
