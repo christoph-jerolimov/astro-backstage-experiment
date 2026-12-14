@@ -1,0 +1,17 @@
+# An API with a type that the API docs plugin does not know.
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: order-events
+  title: Order events
+  description: What the shop tells other services about an order.
+spec:
+  type: events
+  lifecycle: production
+  owner: team-backend
+  system: shop
+  definition: |
+    # The name of an event, and when the shop sends it.
+    order.created: A customer placed an order.
+    order.paid: The payment of an order arrived.
+    order.shipped: The parcel of an order left the warehouse.
