@@ -1,14 +1,134 @@
 ---
-title: 'AppHistoryApi: TODO'
-description: TODO
+title: 'AppHistoryApi: the location of the app, and navigation'
+description: The app history API has the location of a Backstage app and navigates to another one. An app reads the snapshot of the history, pushes and replaces entries, goes back and forward, and logs every navigation.
 pubDate: 2026-12-18T09:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AppHistoryApiApp from '../../backstage/app-history-api/AppHistoryApiApp.astro';
+import panelSource from '../../backstage/app-history-api/HistoryPanel.tsx?raw';
+import pluginSource from '../../backstage/app-history-api/roomsPlugin.tsx?raw';
+import logSource from '../../backstage/app-history-api/navigationLog.ts?raw';
+import logApiSource from '../../backstage/app-history-api/navigationLogApi.ts?raw';
+import testSource from '../../backstage/app-history-api/navigationLog.test.ts?raw';
+import moduleSource from '../../backstage/embedded/embeddedAppModule.tsx?raw';
+
+export const historyOverride = moduleSource.slice(
+  moduleSource.indexOf('/**\n * Keeps the location'),
+  moduleSource.indexOf('function EmbeddedLayout'),
+);
+
+The app history API has the location of a Backstage app: the path, the query and the hash
+that decide which page the app shows. It also changes the location, which is what a
+navigation is. The app itself, its links and the hooks for the location all use this API, so
+a page needs no router of its own to read the location or to navigate.
 
 <ApiFacts post="app-history-api" />
 
-This post is not written yet.
+By default the API works on the history of the browser. The apps of this blog replace it
+with a history in memory, because they don't own the address bar of the page. The API is the
+same. The app of this post shows the current state of the history, and has buttons that
+navigate:
+
+<AppFrame>
+  <AppHistoryApiApp />
+</AppFrame>
+
+- Click **Push**. The app shows the page at `/rooms`, the history has two entries, and the
+  list has a second line.
+- Click **Back** and **Forward**. The action is `POP`, the entries keep their keys.
+- Enter `#map` and click **Replace**. The path stays, the query goes, and the history keeps
+  its length.
+- Enter `rooms`, without the slash, and click **Push**. The API rejects a relative path.
+- Click **Go up** on the rooms page, and the links **Start** and **Rooms** at the top of the
+  app. They all navigate with the same history.
+
+## Reading and navigating
+
+`getSnapshot` returns the current state of the history, and `subscribe` tells when there is
+a new one. `navigate` takes a target, or a number of entries to move:
+
+<Code code={panelSource} lang="tsx" themes={codeThemes} />
+
+| Method                  | What it does                                                             |
+| :---------------------- | :----------------------------------------------------------------------- |
+| `getSnapshot()`         | Returns the location, the last action, the current entry and the length  |
+| `subscribe(listener)`   | Calls the listener after every navigation, returns a function that stops |
+| `navigate(to, options)` | Pushes an entry, or replaces the current one with `replace: true`        |
+| `navigate(delta)`       | Moves back for a negative and forward for a positive number              |
+| `createHref(to)`        | Returns the `href` for a target, with the base path of the app in front  |
+
+A target is a path that starts with `/`, without the base path that the app is deployed at.
+A target that starts with `?` or `#` keeps the current path, and only the path: `#map` drops
+the query. An external URL like
+`https://backstage.io` is also allowed, the browser opens it.
+
+## The hooks
+
+A component rarely needs the API itself. The hooks of `@backstage/frontend-plugin-api` use
+it, and render the component again when the location changes:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+| Hook                   | Returns                                                     |
+| :--------------------- | :---------------------------------------------------------- |
+| `useAppLocation()`     | The location: `pathname`, `search`, `hash` and `state`      |
+| `useAppNavigate()`     | The `navigate` function                                     |
+| `useAppHref(to)`       | The result of `createHref`                                  |
+| `useAppSearchParams()` | The query as `URLSearchParams`, and a function that sets it |
+
+For a link to a page, a route ref and `useRouteRef` are the better way: the plugin doesn't
+need to know the path. The post about the
+[route resolution API](../route-resolution-api/) has more about that.
+
+## Listening outside of React
+
+Code that is not a component gets the API as a dependency. The plugin of the app has a
+utility API that keeps a line for every navigation:
+
+<Code code={logSource} lang="ts" themes={codeThemes} />
+
+<Code code={logApiSource} lang="ts" themes={codeThemes} />
+
+## Replacing the history
+
+An app replaces the API like every other one, with an `ApiBlueprint` in a module for the
+`app` plugin. This is the extension that all apps of this blog have:
+
+<Code code={historyOverride} lang="tsx" themes={codeThemes} />
+
+The implementation, `createMemoryAppHistory`, is a list of entries and an index. The same
+idea helps an app that runs inside of another page, or in a place without a browser history.
+
+## Testing
+
+`mockApis.appHistory()` from `@backstage/frontend-test-utils` is an app history in memory. It
+navigates like the real one, and keeps the calls of `navigate`:
+
+<Code code={testSource} lang="ts" themes={codeThemes} />
+
+`renderInTestApp` uses such a history as well, its option `initialRouteEntries` sets the
+first location.
+
+## Things to know
+
+- `navigate` with a target updates the snapshot and calls the listeners before it returns.
+  `navigate` with a number may finish later, the listeners tell when.
+- A listener is not called when it subscribes. Read `getSnapshot()` for the first value.
+- `action` is `undefined` until the first navigation. `entry` and `length` are optional, an
+  implementation that doesn't know them leaves them out.
+- The state of `navigate` is on `location.state` of the new entry. It comes back with the
+  entry when the user goes back.
+- Relative paths like `details` or `../edit` belong to the router of a page, see
+  [Choose a Router for a Page](https://backstage.io/docs/frontend-system/building-plugins/page-routers).
+  The API and the hooks throw for them.
+- A target with the scheme `javascript:`, `data:` or `vbscript:` is replaced with
+  `about:blank`.
+- The extension that replaces the API must not have an `if` condition. The app decides on
+  its history before it can evaluate conditions, and fails with an error that says so.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
