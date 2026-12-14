@@ -99,6 +99,10 @@ These APIs are exported by `@backstage/plugin-techdocs-react`. The package
 
 ## Utility APIs of other plugins
 
+Every plugin exports its API ref, with one exception: `@backstage/plugin-devtools` keeps
+`devToolsApiRef` to itself. Another plugin can only reach that API by its ID, which the post
+about it shows.
+
 <ApiTable group="plugins" />
 
 ## What is not in the list

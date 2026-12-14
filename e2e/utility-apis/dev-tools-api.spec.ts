@@ -1,39 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { backstageAppsLoaded } from '../helpers';
-import { navigate, openApp, OVERVIEW } from './helpers';
+import { navigate, openApp, testPost } from './helpers';
 
 const POST = 'dev-tools-api';
-const SOURCE =
-  'https://github.com/backstage/backstage/blob/master/plugins/devtools/src/api/DevToolsApi.ts';
 
 test.describe('DevToolsApi', () => {
-  // What `testPost` of the helpers tests, without the link to the API docs: the plugin does
-  // not export the API, and backstage.io has no page for it. The first link is the source.
-  test(`${POST} loads without errors and links back to the overview`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(String(error)));
-    page.on('console', (message) => {
-      // The blog has no favicon, the browser logs the failed request as an error.
-      const isFavicon = message.location().url.endsWith('/favicon.ico');
-      if (message.type() === 'error' && !isFavicon) errors.push(message.text());
-    });
-
-    await page.goto(`/blog/${POST}/`);
-    await backstageAppsLoaded(page);
-    await expect(page.locator('pre.astro-code').first()).toBeVisible();
-    expect(errors).toEqual([]);
-
-    const table = page.getByRole('table', { name: 'Facts about the API' });
-    await expect(table).toContainText('devToolsApiRef');
-    await expect(table).toContainText('plugin.devtools.service');
-    await expect(table.getByRole('link').first()).toHaveAttribute('href', SOURCE);
-
-    await page
-      .getByRole('article')
-      .getByRole('link', { name: 'the utility APIs of Backstage' })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/blog/${OVERVIEW}/$`));
-  });
+  testPost(POST, { ref: 'devToolsApiRef', id: 'plugin.devtools.service' });
 
   test('reads the backend from memory, on the own page and on the DevTools page', async ({
     page,
