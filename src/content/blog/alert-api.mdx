@@ -1,14 +1,101 @@
 ---
-title: 'AlertApi: TODO'
-description: TODO
+title: 'AlertApi (deprecated): messages for the user, and the way to the toast API'
+description: The alert API is the older API for short messages to the user. An app posts alerts and observes them, and shows the same messages with the toast API that replaces it.
 pubDate: 2026-12-18T19:30:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AlertApiApp from '../../backstage/alert-api/AlertApiApp.astro';
+import pluginSource from '../../backstage/alert-api/messagesPlugin.tsx?raw';
+import toToastSource from '../../backstage/alert-api/alertToToast.ts?raw';
+
+The alert API shows a short message to the user: a plugin posts an alert, the app displays
+it. It comes from the old frontend system and is deprecated. New code uses the
+[toast API](../toast-api/), which has a title and a description, links, a timeout for every
+message, and a way to close a message again. The alert API still works, and many plugins
+still use it.
 
 <ApiFacts post="alert-api" />
 
-This post is not written yet.
+The app of this post has a page that posts a message with both APIs:
+
+<AppFrame>
+  <AlertApiApp />
+</AppFrame>
+
+- Press **Post an alert**. The app shows the alert as a toast, and the list of the page has
+  the alert.
+- Press **Post a toast**. The message looks the same, and the list doesn't change.
+- Choose the severity `error` and the display `transient`. The line below the buttons has
+  the call of the toast API for the same message.
+- Press **Post an error**. The error API of the app posts an alert for it.
+
+## Posting and observing alerts
+
+The API has two methods:
+
+| Method        | What it does                                          |
+| :------------ | :---------------------------------------------------- |
+| `post(alert)` | Posts an alert. It returns nothing                    |
+| `alert$()`    | Returns an observable with the alerts that are posted |
+
+An alert has three fields:
+
+| Field      | Value                                                                       |
+| :--------- | :-------------------------------------------------------------------------- |
+| `message`  | The text                                                                    |
+| `severity` | `success`, `info`, `warning` or `error`. The app takes `success` without it |
+| `display`  | `permanent` or `transient`. Without it, the alert stays                     |
+
+The page gets the API with `useApi(alertApiRef)`. `coreApis` has no entry for it:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+A plugin has no reason to call `alert$()`. The `app` plugin does: its extension
+`app-root-element:app/alert-display` observes the alerts and the toasts, and shows both in
+the same place. A transient alert goes away after 5 seconds, or after the number of
+milliseconds that the config of this extension has as `transientTimeoutMs`.
+
+## Moving to the toast API
+
+The two calls differ in the names of the fields:
+
+| Alert API              | Toast API                          |
+| :--------------------- | :--------------------------------- |
+| `message`              | `title`                            |
+| `severity: 'error'`    | `status: 'danger'`                 |
+| Any other `severity`   | The same value as `status`         |
+| `display: 'transient'` | `timeout: 5000`, or another number |
+| `display: 'permanent'` | No `timeout`                       |
+| `useApi(alertApiRef)`  | `useApi(coreApis.toast)`           |
+
+The app of this post has a function for it:
+
+<Code code={toToastSource} lang="ts" themes={codeThemes} />
+
+A plugin doesn't need such a function. It changes its calls from
+`alertApi.post({ message: 'Saved', severity: 'success', display: 'transient' })` to
+`toastApi.post({ title: 'Saved', status: 'success', timeout: 5000 })`.
+
+## Things to know
+
+- The alert API of the app writes a warning about the deprecation to the console of the
+  browser, once, when the first alert is posted.
+- The alert API keeps the last 10 alerts. Every new subscriber of `alert$()` gets them first,
+  also the ones that the user has closed.
+- The error API of the app posts an alert with the severity `error` for every error that is
+  not posted with `hidden: true`, see [Errors in a plugin](../plugin-errors/). That alert is
+  permanent.
+- Code that only posts toasts is not seen by `alert$()`. A part of an app that observes the
+  alerts to do something else with them misses these messages.
+- `@backstage/core-plugin-api`, the package of the old frontend system, exports the same
+  ref. A plugin for either system posts to the same API.
+- In a test, `mockApis.alert.mock()` from `@backstage/frontend-test-utils` creates an alert
+  API with mock functions, and `mockApis.toast()` creates a toast API that collects the
+  toasts.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
