@@ -1,14 +1,109 @@
 ---
-title: 'FeatureFlagsApi: TODO'
-description: TODO
+title: 'FeatureFlagsApi: register flags, read them and save them'
+description: The feature flags API knows the flags of all plugins and which of them a user turned on. An app lists the flags, saves them with and without merge, registers one more, and replaces the API with one that keeps the flags in memory.
 pubDate: 2026-12-18T13:00:00Z
 tags: [backstage, frontend-system, developers]
 ---
 
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
 import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import FeatureFlagsApiApp from '../../backstage/feature-flags-api/FeatureFlagsApiApp.astro';
+import pluginSource from '../../backstage/feature-flags-api/labsPlugin.tsx?raw';
+import memorySource from '../../backstage/feature-flags-api/MemoryFeatureFlags.ts?raw';
+import moduleSource from '../../backstage/feature-flags-api/memoryFlagsModule.ts?raw';
+import testSource from '../../backstage/feature-flags-api/labsPage.test.tsx?raw';
+
+A feature flag is a name with a switch, and every user has their own switches. The post
+[Feature flags](../feature-flags/) shows them from the side of a user, and
+[Conditional extensions](../conditional-extensions/) shows extensions that the app only
+creates when a flag is on. Behind both is the feature flags API. It has two lists: the flags
+that the plugins of the app declare, and the flags that this user turned on. Plugins ask it
+for a flag, the settings page of Backstage uses it for its switches, and the app asks it
+when it checks the conditions of extensions.
 
 <ApiFacts post="feature-flags-api" />
 
-This post is not written yet.
+The app of this post has two plugins with three flags, and a page that calls all four
+methods of the API:
+
+<AppFrame>
+  <FeatureFlagsApiApp />
+</AppFrame>
+
+- Turn on `labs-greeting`, then `labs-stats`. The text at the top of the page changes. Each
+  switch saves one flag and keeps the others.
+- Press **Only the greeting**: `labs-stats` is off again, the page did not name it. **All
+  off** saves no states at all.
+- Press **Register**: the list has a fourth flag, `labs-beta`. Then try the names `ab` and
+  `Labs_Beta`. The API throws, and the page shows the message.
+
+## The methods
+
+| Method                 | What it does                                                         |
+| :--------------------- | :------------------------------------------------------------------- |
+| `registerFlag(flag)`   | Adds a flag to the list: a `name`, a `pluginId`, and a `description` |
+| `getRegisteredFlags()` | Returns the list of the flags                                        |
+| `isActive(name)`       | Tells if the user turned the flag on                                 |
+| `save(options)`        | Stores the choice of the user                                        |
+
+`save` takes an object with `states` and `merge`. The `states` have a
+`FeatureFlagState` for each name: `FeatureFlagState.Active`, which is `1`, or
+`FeatureFlagState.None`, which is `0`. With `merge: true` the flags that the `states` don't
+name stay as they are. Without `merge`, all of them are off after the call.
+
+## A plugin that uses the API
+
+A plugin declares its flags with the option `featureFlags` of `createFrontendPlugin`. A
+module does the same with `createFrontendModule`. The app calls `registerFlag` for each of
+them when it creates the API, with the ID of the plugin. The components of the page get the
+API with `useApi(coreApis.featureFlags)`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Replacing the API
+
+The default implementation stores the flags that are on in the local storage of the
+browser, under the key `featureFlags`. All Backstage apps of a site share that key. The app
+of this post must not leave anything in the browser of its reader, so it has an
+implementation that keeps the flags in memory:
+
+<Code code={memorySource} lang="ts" themes={codeThemes} />
+
+A module for the `app` plugin provides it, see [ApiBlueprint](../api-blueprint/). This is
+also the place for an implementation that stores the flags of a user in a backend, or that
+gets them from a service for feature flags:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+## In a test
+
+`mockApis.featureFlags` from `@backstage/frontend-test-utils` creates an API with the states
+that a test needs. It has three more methods for the test: `getState`, `setState` and
+`clearState`.
+
+<Code code={testSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- The API has no event for a change. A component that calls `isActive` gets the new value
+  when it renders the next time, for another reason. The page of this post renders itself
+  again after every call of `save`.
+- The app checks the conditions of extensions once, when it starts. A flag in the `if` of an
+  extension needs a reload of the page. That is why the settings page of Backstage asks its
+  users to refresh after a change.
+- `isActive` is `false` for a name that nobody registered or saved. `save` takes any name,
+  also one that is not registered.
+- The default implementation checks the name in `registerFlag`: 3 to 150 characters,
+  lowercase letters, numbers and hyphens, with a letter first. It does not check if the
+  name is in the list already.
+- The default implementation only writes the flags that are on, as an object like
+  `{"labs-greeting":1}`. It reads the local storage once, with the first call of `isActive`
+  or `save`.
+- A feature flag is not a protection, every user can turn every flag on. What only some
+  users may do needs the [permission API](../permission-api/).
+- With [the storage API](../storage-api/) a plugin keeps other choices of a user. The flags
+  don't use it.
 
 This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
