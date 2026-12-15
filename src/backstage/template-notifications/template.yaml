@@ -1,0 +1,89 @@
+apiVersion: scaffolder.backstage.io/v1beta3
+kind: Template
+metadata:
+  name: new-service
+  title: New service
+  description: A service with a repository, and a notification for its owners.
+  tags:
+    - recommended
+spec:
+  type: service
+  owner: team-backend
+
+  parameters:
+    - title: About the service
+      required:
+        - name
+        - owner
+      properties:
+        name:
+          title: Name
+          type: string
+          description: The name of the repository and of the component.
+          pattern: ^[a-z][a-z0-9-]*$
+        owner:
+          title: Owner
+          type: string
+          enum:
+            - team-web
+            - team-backend
+          default: team-backend
+        announce:
+          title: Tell everyone
+          type: boolean
+          default: false
+
+  steps:
+    - id: fetch
+      name: Copy the skeleton
+      action: fetch:template
+      input:
+        url: ./skeleton
+        values:
+          name: ${{ parameters.name }}
+          description: The service ${{ parameters.name }}
+          owner: ${{ parameters.owner }}
+          language: go
+    - id: publish
+      name: Create the repository
+      action: publish:github
+      input:
+        repoUrl: github.com?owner=example&repo=${{ parameters.name }}
+    - id: register
+      name: Register in the catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: /catalog-info.yaml
+
+    # The team that owns the new service gets a notification, with a link to it.
+    - id: notify
+      name: Tell the owners
+      action: notification:send
+      input:
+        recipients: entity
+        entityRefs:
+          - group:default/${{ parameters.owner }}
+        title: The service ${{ parameters.name }} is ready
+        info: It has a repository and an entry in the catalog.
+        link: /catalog/default/component/${{ parameters.name }}
+        topic: new-services
+        optional: true
+
+    # Only when the form says so, and without `optional`.
+    - id: announce
+      name: Tell everyone
+      if: ${{ parameters.announce }}
+      action: notification:send
+      input:
+        recipients: broadcast
+        title: There is a new service, ${{ parameters.name }}
+        info: It belongs to ${{ parameters.owner }}.
+        severity: low
+        topic: new-services
+
+  output:
+    links:
+      - title: Open in the catalog
+        icon: catalog
+        entityRef: ${{ steps.register.output.entityRef }}

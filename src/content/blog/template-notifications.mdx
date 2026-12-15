@@ -1,0 +1,169 @@
+---
+title: 'Notifications from templates: a task tells the team'
+description: A step of a Software Template of Backstage sends a notification, to the owners of a new service or to everyone. The action for it is notification:send.
+pubDate: 2026-12-17T06:45:00Z
+tags: [backstage, getting-started, scaffolder, users]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TemplateNotificationsApp from '../../backstage/template-notifications/TemplateNotificationsApp.astro';
+import template from '../../backstage/template-notifications/template.yaml?raw';
+
+A [Software Template](../software-templates/) makes a repository and an entry in the
+catalog. The person who filled in the form sees that on the page of the task. The team
+that owns the new service was not there.
+
+A [notification](../notifications-and-signals/) tells them. A template sends one with a
+step, like everything else that it does. The action of the step is `notification:send`.
+
+<AppFrame>
+  <TemplateNotificationsApp />
+</AppFrame>
+
+You are the guest of this app, and a member of Team Backend.
+
+- **Choose** the template, give the service a name like `orders-export`, go on to the
+  review and **Create** it. The log has a step **Tell the owners**.
+- Open **Notifications**. The service is ready, says the scaffolder. The title leads to the
+  new component in the catalog.
+- The panel above the app lists what the template has sent, and who got it: Grace, Linus
+  and you.
+- Go back to **Create** and run the template for `team-web`, with another name. The panel
+  has a second notification, for Ada. Your page has nothing new.
+- Run it with **Tell everyone**. One more step runs, and its notification is for all
+  users.
+- Turn off **The notifications backend is up** and run the template. The step for the
+  owners has an error in its log, and the task is done all the same.
+- With the backend still down, run it with **Tell everyone**. Now the task fails, at its
+  last step. The repository and the component are there.
+
+## The step
+
+This is the template of the app. Its first three steps are the ones of the post about
+templates, the last two send notifications:
+
+<Code code={template} lang="yaml" themes={codeThemes} />
+
+The input of `notification:send`:
+
+| Input        | What it is for                                                        |
+| :----------- | :-------------------------------------------------------------------- |
+| `recipients` | `entity` or `broadcast`. The step needs it                            |
+| `entityRefs` | A list of entities of the catalog, for the recipients `entity`        |
+| `title`      | The one line that every notification has. The step needs it           |
+| `info`       | More text, below the title                                            |
+| `link`       | Where the title leads: a path of the app, or an address               |
+| `severity`   | `critical`, `high`, `normal` or `low`                                 |
+| `topic`      | A word to filter by                                                   |
+| `scope`      | What it is about. A new notification with the same scope replaces one |
+| `optional`   | With `true`, the step does not fail when the notification is not sent |
+
+A notification has a `description`. The action calls it `info`. The other names are the
+ones of the notification.
+
+All of them take expressions with `${{ }}`. The link of the step above is a path with the
+name from the form, and the title has it too.
+
+## Who gets it
+
+`entityRefs` names entities, not e-mail addresses. The notifications backend asks the
+catalog for the users behind them, by the rules of the
+[post about notifications](../notifications-and-signals/). A template has more than one
+way to name them:
+
+| The entity reference                    | Who gets it                         |
+| :-------------------------------------- | :---------------------------------- |
+| `group:default/${{ parameters.owner }}` | The members of the team of the form |
+| `component:default/shop-api`            | The owners of a component           |
+| `${{ user.ref }}`                       | The person who started the task     |
+| `user:default/ada`                      | Always the same user                |
+
+The person who started the task gets nothing without such a step. A task can run for
+minutes, and people close its page. This step calls them back:
+
+```yaml
+- id: done
+  name: Tell me when it is done
+  action: notification:send
+  input:
+    recipients: entity
+    entityRefs:
+      - ${{ user.ref }}
+    title: Your service ${{ parameters.name }} is ready
+    link: /catalog/default/component/${{ parameters.name }}
+```
+
+A user who is in the list twice, as a person and as a member of a team, gets one
+notification.
+
+## A step that may fail
+
+A step that fails ends its task. For most steps that is right: without a repository,
+there is nothing to register. A notification is different. It comes last, and the work is
+done when it runs.
+
+Without `optional`, a notifications backend that does not answer makes a failed task out
+of a service that exists. The person sees a red page, runs the template again, and the
+second run fails earlier: the repository is already there.
+
+With `optional: true` the step writes the error to its log, and the task goes on. Use it
+for every notification that is not the reason for the template.
+
+## The backend
+
+The action is not in the scaffolder backend itself. It is a module of it:
+
+```ts
+backend.add(import('@backstage/plugin-scaffolder-backend'));
+backend.add(import('@backstage/plugin-scaffolder-backend-module-notifications'));
+backend.add(import('@backstage/plugin-notifications-backend'));
+backend.add(import('@backstage/plugin-signals-backend'));
+```
+
+The module needs no config. It sends with the notification service of the backend, as
+every backend plugin does. The origin of all its notifications is `plugin:scaffolder`,
+whatever template sent them.
+
+## Things to know
+
+- The page **Installed actions** of a portal, at `/create/actions`, has `notification:send`
+  with its input and examples, when the module is installed.
+- All templates share the origin. A user can turn off the notifications of an origin, and
+  of a topic in it. Give the steps a `topic`, so that a user who has enough of new services
+  still hears of the rest.
+- A `scope` keeps a list short. With `scope: service-${{ parameters.name }}`, a later
+  notification about the same service takes the place of the earlier one.
+- The template editor, at `/create/edit`, tries a template without its effects. It leaves
+  this action out, nobody gets a notification from a try.
+- Name the team of a new component, not the component. The catalog reads the file of a new
+  component a moment after the step that registers it. A notification for its owners can
+  be too early, and then it is for nobody.
+- A team that the catalog does not have is no error. Nobody gets the notification, and the
+  step is done.
+- A step with the recipients `entity` and without `entityRefs` fails. With `optional`, it
+  sends nothing, and its log does not say so.
+- A notification of a template can leave the portal like every other one: the processors
+  for e-mail and Slack get it too.
+
+## What is real in this post
+
+The app has the scaffolder plugin, the catalog plugin, the notifications plugin and the
+signals plugin. There is no backend:
+
+- The action `notification:send` runs in the browser. It has the input of the real one,
+  and writes the same lines to the log.
+- A class in the browser plays the notifications backend, the one of the
+  [post about notifications](../notifications-and-signals/). It finds the users of a team
+  in the catalog of the app, and stores what is for you.
+- The checkbox above the app makes this class refuse every notification, with the error of
+  a backend that is down.
+- The repository of a task is not shown here. It is made as in the
+  [post about templates](../software-templates/).
+
+## The series
+
+This post belongs to the series for people who are new to Backstage. It starts with
+[What is Backstage?](../what-is-backstage/). The next post is about
+[TechDocs](../techdocs/).
