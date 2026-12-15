@@ -23,7 +23,8 @@ export interface ActionContext {
   input: JsonObject;
   /** The files of the task, by their path. All steps of a task share them. */
   workspace: Map<string, string>;
-  log: (message: string) => void;
+  /** Writes a line to the log of the step. An error in the log does not fail the step. */
+  log: (message: string, level?: 'info' | 'error') => void;
 }
 
 /** An action that does something in the browser. What it returns is the output of its step. */
@@ -113,7 +114,7 @@ export class InMemoryScaffolderApi implements ScaffolderApi {
           const output = await action({
             input,
             workspace,
-            log: (message) => log(`info: ${message}`, step.id),
+            log: (message, level = 'info') => log(`${level}: ${message}`, step.id),
           });
           outputs[step.id] = { output: output ?? {} };
         } catch (error) {

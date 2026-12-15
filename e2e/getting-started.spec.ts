@@ -898,6 +898,117 @@ test.describe('notifications and signals', () => {
   });
 });
 
+test.describe('notifications from templates', () => {
+  const open = (page: Page) =>
+    openApp(page, 'template-notifications', 'Template notifications app');
+
+  /** The lines of the log of a task. */
+  const log = (app: Locator) => app.getByText(/^\d{4}-\d{2}-\d{2}T\S+ /);
+  /** The notifications that the template has sent, in the panel above the app. */
+  const sent = (page: Page) =>
+    page.getByRole('list', { name: /^Notifications that the template/ }).getByRole('listitem');
+  const unread = (app: Locator, count: number) =>
+    app.getByRole('heading', { name: `Unread notifications (${count})` });
+  const row = (app: Locator, title: string) => app.getByRole('row').filter({ hasText: title });
+
+  /** Fills in the form of the template of the post, and creates the service. */
+  async function create(
+    page: Page,
+    app: Locator,
+    name: string,
+    options: { owner?: string; announce?: boolean } = {},
+  ) {
+    await navigate(app, 'Create');
+    await app.getByRole('button', { name: 'Choose' }).click();
+    await app.getByLabel('Name').fill(name);
+    if (options.owner) {
+      await app.getByLabel('Owner').click();
+      await page.getByRole('option', { name: options.owner }).click();
+    }
+    if (options.announce) {
+      await app.getByText('Tell everyone').click();
+    }
+    await app.getByRole('button', { name: 'Review' }).click();
+    await app.getByRole('button', { name: 'Create' }).click();
+    await expect(app.getByRole('button', { name: 'Start Over' })).toBeVisible();
+  }
+
+  test('a step of the template tells the team of the new service', async ({ page }) => {
+    const app = await open(page);
+    await expect(page.locator('#deliveries')).toHaveText(
+      'Notifications that the template has sent: 0',
+    );
+
+    await create(page, app, 'orders-export');
+    await expect(log(app).filter({ hasText: 'Sending notification to' })).toHaveText([
+      /info: Sending notification to entity$/,
+    ]);
+    await expect(log(app).filter({ hasText: 'Skipping step Tell everyone' })).toHaveCount(1);
+    await expect(sent(page)).toHaveText([
+      'The service orders-export is ready For group:default/team-backend: grace, linus, you. ' +
+        'It is on your page.',
+    ]);
+
+    // The origin is the scaffolder, whatever template sent the notification.
+    await navigate(app, 'Notifications');
+    await expect(unread(app, 1)).toBeVisible();
+    await expect(row(app, 'The service orders-export is ready')).toContainText(
+      'It has a repository and an entry in the catalog.plugin:scaffolder•new-services',
+    );
+
+    // The link of the notification is the component that the task has registered.
+    await app.getByRole('link', { name: 'The service orders-export is ready' }).click();
+    await expect(entityTitle(app)).toHaveText('orders-export');
+  });
+
+  test('another team gets its notification, and a broadcast is for everyone', async ({ page }) => {
+    const app = await open(page);
+
+    await create(page, app, 'shop-banner', { owner: 'team-web', announce: true });
+    await expect(log(app).filter({ hasText: 'Sending notification to' })).toHaveText([
+      /Sending notification to entity$/,
+      /Sending notification to broadcast$/,
+    ]);
+    await expect(sent(page)).toHaveText([
+      'The service shop-banner is ready For group:default/team-web: ada. ' +
+        'You are not one of them, your page has nothing new.',
+      'There is a new service, shop-banner A broadcast, for everyone. It is on your page.',
+    ]);
+
+    await navigate(app, 'Notifications');
+    await expect(unread(app, 1)).toBeVisible();
+    await expect(row(app, 'There is a new service, shop-banner')).toContainText(
+      'It belongs to team-web.',
+    );
+    await expect(row(app, 'The service shop-banner is ready')).toHaveCount(0);
+  });
+
+  test('an optional step that fails does not fail the task, another one does', async ({ page }) => {
+    const app = await open(page);
+    await page.getByRole('checkbox', { name: 'The notifications backend is up' }).uncheck();
+    const errors = log(app).filter({ hasText: 'error: Failed to send notification' });
+
+    await create(page, app, 'orders-export');
+    await expect(errors).toHaveCount(1);
+    await expect(log(app).filter({ hasText: 'Finished step Tell the owners' })).toHaveCount(1);
+    await expect(app.getByRole('link', { name: 'Open in the catalog' })).toBeVisible();
+
+    // The step for everyone has no `optional`: the task fails, after it made the component.
+    await create(page, app, 'orders-import', { announce: true });
+    await expect(log(app).filter({ hasText: 'Beginning step Tell everyone' })).toHaveCount(1);
+    await expect(log(app).filter({ hasText: 'Finished step Tell everyone' })).toHaveCount(0);
+    await expect(app.getByRole('link', { name: 'Open in the catalog' })).toHaveCount(0);
+    await navigate(app, 'Catalog');
+    await expect(app.getByRole('link', { name: 'orders-import' })).toBeVisible();
+
+    await expect(page.locator('#deliveries')).toHaveText(
+      'Notifications that the template has sent: 0',
+    );
+    await navigate(app, 'Notifications');
+    await expect(unread(app, 0)).toBeVisible();
+  });
+});
+
 test.describe('TechDocs', () => {
   const post = 'techdocs';
   const open = async (page: Page, title = 'Docs app') => {

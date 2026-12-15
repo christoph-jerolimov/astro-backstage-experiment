@@ -429,6 +429,8 @@ plugins of Backstage and without a backend. Its parts are in `src/backstage/port
 |                             |                                      | editor for the parameters of a template with a live form     |
 | `notifications-and-signals` | NotificationsIntroApp, SignalsApp    | The notifications page with backend plugins that send to     |
 |                             |                                      | users, owners and everyone, and a plugin that hears signals  |
+| `template-notifications`    | TemplateNotificationsApp             | A template with steps that send notifications, the page of   |
+|                             |                                      | the notifications, and who got each of them above the app    |
 | `techdocs`                  | TechDocsIntroApp, TechDocsEditorApp  | The reader of TechDocs with documentation that is built from |
 |                             |                                      | Markdown files, and an editor for these files with a build   |
 | `sign-in-and-identity`      | IdentityIntroApp                     | A sign-in page with accounts of a provider, four configs of  |

@@ -164,8 +164,8 @@ export default createBackendPlugin({
 ## Things to know
 
 - Some plugins of Backstage send notifications already. The scaffolder has the action
-  `notification:send` for the steps of a
-  [template](../software-templates/), in a module of its own.
+  `notification:send` for the steps of a template, in a module of its own. The
+  [next post](../template-notifications/) is about it.
 - A system outside of the portal can send too: the notifications backend has a REST API
   for it, and wants a token for services.
 - A notification can leave the portal. **Processors** are modules of the notifications
@@ -200,4 +200,5 @@ the page with its list and filters is theirs. There is no backend:
 
 This post belongs to the series for people who are new to Backstage. It starts with
 [What is Backstage?](../what-is-backstage/). The next post is about
-[TechDocs](../techdocs/).
+[notifications from templates](../template-notifications/): a task that tells the team what
+it made.
