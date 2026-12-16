@@ -1,0 +1,100 @@
+---
+title: 'PluginWrapperApi: the wrapper around the extensions of a plugin'
+description: The plugin wrapper API returns the component that wraps every extension of a plugin. A page of another plugin asks for the wrapper and renders a component in it, the way ExtensionBoundary does for every extension.
+pubDate: 2026-12-15T16:40:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import PluginWrapperApiApp from '../../backstage/plugin-wrapper-api/PluginWrapperApiApp.astro';
+import counterSource from '../../backstage/plugin-wrapper-api/counterPlugin.tsx?raw';
+import describeSource from '../../backstage/plugin-wrapper-api/describeWrappers.ts?raw';
+import labSource from '../../backstage/plugin-wrapper-api/labPlugin.tsx?raw';
+
+A plugin wrapper is a React component around every extension of a plugin, for example the
+provider of a context. The plugin wrapper API is where the app keeps the wrappers. It returns
+the wrapper of a plugin by the ID of the plugin.
+
+The API is one of the internal core APIs, `coreApis.internal`. Its own documentation says
+that it is only for the frontend system itself. Two parts of the framework use it:
+`PluginWrapperBlueprint` puts wrappers in, and `ExtensionBoundary`, the component around every
+extension, takes the wrapper of its plugin out. A plugin uses these two.
+
+<ApiFacts post="plugin-wrapper-api" />
+
+The app of this post has two plugins. The counter plugin has a wrapper with a count. The lab
+plugin has a page that renders a component of the counter plugin, and asks the API for the
+wrapper:
+
+<AppFrame>
+  <PluginWrapperApiApp />
+</AppFrame>
+
+- Click **Add one** on the **Counter** page. The page is an extension of the counter plugin,
+  it has the wrapper.
+- Go to **Lab**. The same panel has no counter there: the page belongs to another plugin.
+- Turn on **Use the wrapper of the counter plugin**. The panel has the count of the first
+  page, and **Add one** changes it for both pages.
+
+## What a plugin uses
+
+A plugin creates a wrapper with `PluginWrapperBlueprint`, see
+[the post about the blueprint](../plugin-wrapper-blueprint/). The counter plugin has one, with
+a hook that keeps the count:
+
+<Code code={counterSource} lang="tsx" themes={codeThemes} />
+
+The plugin never asks for its wrapper. All blueprints of the framework render their content
+in an `ExtensionBoundary`, and that component adds the wrapper of the plugin. An extension
+that is created with `createExtension` does the same with
+`<ExtensionBoundary node={node}>`, see
+[your own extension blueprint](../custom-extension-blueprint/).
+
+## The two methods
+
+| Method                       | Returns                                                                   |
+| :--------------------------- | :------------------------------------------------------------------------ |
+| `getPluginWrapper(pluginId)` | A component with `children`, or `undefined` for a plugin without wrappers |
+| `getRootWrapper()`           | A component with `children` that the app renders once, around its content |
+
+The page of the lab plugin calls `getPluginWrapper` with the ID of another plugin, and
+renders the component around the panel:
+
+<Code code={labSource} lang="tsx" themes={codeThemes} />
+
+The list at the top of the page comes from this function:
+
+<Code code={describeSource} lang="ts" themes={codeThemes} />
+
+A plugin can have several wrappers, also from modules. `getPluginWrapper` returns one
+component that renders all of them.
+
+## The root wrapper
+
+The count is the same on both pages, although every page renders its own wrapper. That is the
+work of the root wrapper. The `app/root` extension renders it once, around the layout of the
+app. It calls the `useWrapperValue` hook of every wrapper in one place, and the wrappers
+of the plugins get the value from there.
+
+Only the app renders the root wrapper. Code that calls `getPluginWrapper` must render the
+result somewhere below it, which is true for every page and every other extension below
+`app/root`.
+
+## Things to know
+
+- The API is the extension `api:app/plugin-wrapper` of the `app` plugin. The extensions of
+  `PluginWrapperBlueprint` are attached to its `wrappers` input.
+- The wrapper of a plugin loads its parts with the loaders of the blueprint. It renders
+  nothing until they are loaded.
+- The hook of a wrapper is not called before the first wrapper of its plugin is rendered.
+- A wrapper with a `useWrapperValue` hook throws when there is no root wrapper above it.
+- To render a component of a plugin in another place, prefer an extension of that plugin over
+  a call of this API. A [swappable component](../swappable-component-blueprint/) or an
+  extension input keeps the plugins apart, see [an extensible plugin](../extensible-plugin/).
+- In a test, `mockApis.pluginWrapper.mock()` from `@backstage/frontend-test-utils` creates
+  the API with mock functions for both methods.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

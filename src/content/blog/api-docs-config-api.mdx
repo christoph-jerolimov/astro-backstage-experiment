@@ -1,0 +1,113 @@
+---
+title: 'ApiDocsConfig: add a widget for a custom API type'
+description: The config API of the API docs plugin picks the widget that renders the definition of an API entity. An app lists the widgets of its APIs, and a module adds one for a type that the plugin does not know.
+pubDate: 2026-12-15T22:40:00Z
+tags: [backstage, api-docs, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import ApiDocsConfigApiApp from '../../backstage/api-docs-config-api/ApiDocsConfigApiApp.astro';
+import moduleSource from '../../backstage/api-docs-config-api/apiDocsConfigModule.tsx?raw';
+import widgetSource from '../../backstage/api-docs-config-api/EventsDefinitionWidget.tsx?raw';
+import parseSource from '../../backstage/api-docs-config-api/parseEvents.ts?raw';
+import pluginSource from '../../backstage/api-docs-config-api/widgetsPlugin.tsx?raw';
+import eventsYaml from '../../backstage/api-docs-config-api/catalog/order-events.yaml?raw';
+
+An API entity of the catalog has a `spec.type` and a `spec.definition`. The
+[API docs plugin](../api-docs/) shows the definition with a widget: a component for one
+type, like Swagger UI for `openapi`. The plugin asks a utility API which widget belongs to
+an entity. The API is small, and it is the place where an app adds a widget for a type of
+its own.
+
+<ApiFacts post="api-docs-config-api" />
+
+The catalog of the app has three APIs. The Order events have the type `events`, which the
+plugin does not know. The page **Widgets** asks the API for the widget of every entity,
+the pages **Catalog** and **APIs** are the ones of the catalog and the API docs plugin:
+
+<AppFrame>
+  <ApiDocsConfigApiApp />
+</AppFrame>
+
+- Press **Show** for the Order events. The type has no widget, the page shows the text of
+  the definition.
+- Click **The API of the module**, and press **Show** for the Order events again. The row
+  has a widget now, and the page renders the events as a list.
+- Open **APIs**, then **Order events** and its tab **Definition**. The card has the tabs
+  **Events** and **Raw**.
+- Go back to **The API of the plugin** and open the same tab. The card has one tab with
+  the name of the type, `events`.
+
+## One method
+
+| Method                              | Returns                                  |
+| :---------------------------------- | :--------------------------------------- |
+| `getApiDefinitionWidget(apiEntity)` | An `ApiDefinitionWidget`, or `undefined` |
+
+A widget is an object with four fields:
+
+| Field         | Type                                   | Used for                                        |
+| :------------ | :------------------------------------- | :---------------------------------------------- |
+| `type`        | `string`                               | The `spec.type` that the widget is for          |
+| `title`       | `string`                               | The name of the type in the portal              |
+| `component`   | `(definition: string) => ReactElement` | Renders the definition                          |
+| `rawLanguage` | `string`, optional                     | The language of the tab **Raw**, for the colors |
+
+The API of the plugin has the list of `defaultDefinitionWidgets()` and finds the widget
+with the `type` of the entity. The list has widgets for `openapi`, `asyncapi`, `graphql`,
+`grpc` and `trpc`.
+
+The plugin calls the method in three places: the card of the tab **Definition**, the dialog
+with the definition, and `ApiTypeTitle`, the name of the type in the cards with the APIs of
+a component. Without a widget the card shows the definition as text, and the cards show the
+`spec.type`. The list of the page **APIs** always shows the `spec.type`.
+
+The page of the app does the same with `useApi(apiDocsConfigRef)`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## An API with a type of its own
+
+This is the entity. The definition has an event in every line:
+
+<Code code={eventsYaml} lang="yaml" themes={codeThemes} />
+
+A function reads the lines, and a component renders them:
+
+<Code code={parseSource} lang="ts" themes={codeThemes} />
+
+<Code code={widgetSource} lang="tsx" themes={codeThemes} />
+
+## Replacing the API
+
+A module for the `api-docs` plugin creates the API with the
+[ApiBlueprint](../api-blueprint/). Its list starts with the widgets of the plugin, so the
+other types keep theirs:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The extension of the plugin has the ID `api:api-docs/config`. The `name: 'config'` of the
+module gives its extension the same ID, and so it replaces the one of the plugin.
+
+## Things to know
+
+- The method gets the whole entity. An implementation can pick a widget by more than the
+  type, for example by an annotation or by the owner.
+- The same API changes a widget of the plugin. Map over `defaultDefinitionWidgets()` and
+  replace the `component` of one type: `OpenApiDefinitionWidget` takes a
+  `requestInterceptor` and `supportedSubmitMethods`, `AsyncApiDefinitionWidget` takes
+  `resolvers` for external references.
+- The widgets of the plugin load their libraries when they render. A list of widgets does
+  not load Swagger UI.
+- `component` is a function, not a component type. The card calls it with
+  `entity.spec.definition` and renders what it returns.
+- Without `rawLanguage`, the tab **Raw** uses the `spec.type` as the language of the code.
+- The name of this API is a config, but it has nothing to do with the `app-config.yaml`.
+  That is the [config API](../config-api/).
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes an object with
+  the method for `apiDocsConfigRef`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

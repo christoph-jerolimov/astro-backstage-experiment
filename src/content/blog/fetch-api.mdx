@@ -1,0 +1,123 @@
+---
+title: 'FetchApi: requests to the backend, with the token of the user'
+description: The fetch API is the fetch of the browser with two additions. It resolves plugin:// URLs with the discovery API, and it adds the token of the user to requests to the backend. An app shows both, with a network from memory.
+pubDate: 2026-12-15T11:40:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import { toYaml } from '../../backstage/embedded/toYaml.ts';
+import FetchApiApp from '../../backstage/fetch-api/FetchApiApp.astro';
+import { fetchConfig } from '../../backstage/fetch-api/fetchConfig.ts';
+import pluginSource from '../../backstage/fetch-api/requestsPlugin.tsx?raw';
+import moduleSource from '../../backstage/fetch-api/memoryFetchModule.ts?raw';
+import networkSource from '../../backstage/fetch-api/memoryNetwork.ts?raw';
+import signInSource from '../../backstage/fetch-api/signedInModule.tsx?raw';
+import appSource from '../../backstage/fetch-api/FetchApiApp.tsx?raw';
+
+The fetch API has one method, `fetch`, with the signature of the `fetch` of the browser. A
+plugin uses it for every request to a backend of Backstage. The one of the app does two
+things that the `fetch` of the browser doesn't do: it knows where the backend of a plugin
+is, and it tells the backend who asks. The clients of the plugins of Backstage use it too,
+the catalog client for example takes it as an option.
+
+<ApiFacts post="fetch-api" />
+
+The app of this post has a page that passes a URL to the fetch API. No request leaves the
+browser: a module replaces the network with a function that answers with the request that
+it got.
+
+<AppFrame>
+  <FetchApiApp />
+</AppFrame>
+
+- Press **Fetch**. The URL `plugin://echo/hello?name=ada` arrives as a URL below `/api/echo`
+  of this site, which is the backend in the config of the app. The request has the token of
+  Ada.
+- Fetch `plugin://reports/list`. The config has another host for this plugin. The request
+  goes there, with the token.
+- Fetch `https://example.com/data.json`. The URL stays as it is, and the request has no
+  token. The token is only for the backend.
+- Fetch `plugin://echo/missing`. The answer has the status 404, and nothing throws.
+- Choose **Guest** above the app and press **Fetch**. Without a token there is no header.
+
+## A plugin that uses the API
+
+`useApi(coreApis.fetch)` returns the fetch API. The page has no address of a backend and no
+token in its code:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## What the API does with a request
+
+The implementation of the app is a chain of middlewares around a `fetch` function. The
+package `@backstage/core-app-api` has `createFetchApi` to build one, and three middlewares
+in `FetchMiddlewares`:
+
+| Middleware              | What it does                                                         | In the default |
+| :---------------------- | :------------------------------------------------------------------- | :------------- |
+| `resolvePluginProtocol` | Replaces `plugin://<plugin ID>` with the answer of the discovery API | Yes            |
+| `injectIdentityAuth`    | Adds `Authorization: Bearer <token>` to requests to the backend      | Yes            |
+| `clarifyFailures`       | Adds the method and the URL to the error `Failed to fetch`           | No             |
+
+The [discovery API](../discovery-api/) answers with `backend.baseUrl` and `/api/<plugin ID>`,
+or with the target of an entry of `discovery.endpoints`. This is the config of the app:
+
+<Code code={toYaml(fetchConfig)} lang="yaml" themes={codeThemes} />
+
+The token comes from `getCredentials` of the [identity API](../identity-api/), for every
+request. The middleware leaves a request alone in three cases: the request has the header
+already, the user has no token, or the URL is not one of the backend. With the option
+`config`, the URLs of the backend are the ones that start with `backend.baseUrl` or with a
+target of `discovery.endpoints`.
+
+## Replacing the API
+
+This module builds the fetch API the way the `app` plugin does. The option
+`baseImplementation` is what it changes:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+An app that needs more writes a middleware of its own. A middleware is an object with one
+method, `apply`, that takes the next `fetch` function and returns a new one. This is the
+function at the end of the chain of this app:
+
+<Code code={networkSource} lang="ts" themes={codeThemes} />
+
+## The user of the app
+
+The apps of this blog have no sign-in page, and a guest has no token. For the viewer
+**Signed in**, the app has a sign-in page that signs in at once:
+
+<Code code={signInSource} lang="tsx" themes={codeThemes} />
+
+The buttons above the app choose the features and the config of the app:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- A `plugin://` URL keeps its path and its query. The host is the ID of the
+  plugin, and the discovery API is asked for every request.
+- `fetch` only throws when no answer arrives. For a status like 404 or 500 the plugin
+  checks `response.ok`. `ResponseError.fromResponse` from `@backstage/errors` makes an
+  error from such a response, with the message of the backend.
+- The identity API answers after the sign-in. A request that is sent earlier waits for it,
+  also one to another host. A sign-in page uses the `fetch` of the browser.
+- `injectIdentityAuth` has more options: `urlPrefixAllowlist` and `allowUrl` choose the
+  URLs in the place of the config, and `header` sets another name and value for the header.
+- The first middleware of the list gets the request first. The plugin protocol has to be
+  resolved before the check of the URL, so `resolvePluginProtocol` comes first.
+- A client for a backend should take the fetch API as a dependency and not call the global
+  `fetch`. Then an app, and a test, can replace what is behind it.
+- In a test, `mockApis.fetch()` from `@backstage/frontend-test-utils` creates a fetch API.
+  Its option `baseImplementation` takes a function like the one above, or `'none'` for
+  empty answers. `resolvePluginProtocol` takes a discovery API, and `injectIdentityAuth` a
+  token or an identity API. The mock adds the token to requests to every host.
+- The post [User identity in a plugin](../user-identity/) shows a backend that reads the
+  user from the token.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

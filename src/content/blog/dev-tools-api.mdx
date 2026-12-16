@@ -1,0 +1,110 @@
+---
+title: 'DevToolsApi: what the DevTools plugin asks the backend'
+description: The DevTools API has the versions, the config, the external dependencies and the scheduled tasks of a running Backstage backend. An app replaces it with answers from memory, shows the pages of the DevTools plugin, and reads it on a page of its own.
+pubDate: 2026-12-15T23:40:00Z
+tags: [backstage, devtools, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import DevToolsApiApp from '../../backstage/dev-tools-api/DevToolsApiApp.astro';
+import appSource from '../../backstage/dev-tools-api/DevToolsApiApp.tsx?raw';
+import memorySource from '../../backstage/dev-tools-api/MemoryDevToolsApi.ts?raw';
+import dataSource from '../../backstage/dev-tools-api/backendData.ts?raw';
+import apiSource from '../../backstage/dev-tools-api/devToolsApi.ts?raw';
+import moduleSource from '../../backstage/dev-tools-api/devToolsModule.tsx?raw';
+import statusSource from '../../backstage/dev-tools-api/statusPlugin.tsx?raw';
+
+The DevTools plugin shows the people who run a portal what their backend looks like right
+now: the versions, the config, and more. All of it comes from the DevTools API, which is
+the client of the DevTools backend. The API is an internal part of
+`@backstage/plugin-devtools`. The package exports neither the ref nor the type, so this post
+is also about what an app can still do with such an API.
+
+<ApiFacts post="dev-tools-api" />
+
+The app of this post has the real DevTools plugin, and a module that replaces the API with
+one that answers from memory. **Status** is a page of a small plugin that reads the same API:
+
+<AppFrame>
+  <DevToolsApiApp />
+</AppFrame>
+
+- Press **Run** next to `import-users`. The task is running.
+- Open **DevTools**, then the tab **Scheduled Tasks**. The page of the plugin has the same
+  task, with the same status. Cancel it there, and look at **Status** again.
+- Open the tabs **Info** and **Config**. The password of the database is `<secret>`.
+- Open **External Dependencies**. The plugin has the content of this tab, the app adds the tab.
+
+## The methods of the API
+
+| Method                                 | Returns                                                                |
+| :------------------------------------- | :--------------------------------------------------------------------- |
+| `getInfo()`                            | The operating system, the versions of Node.js and Backstage, packages  |
+| `getConfig()`                          | The config of the backend, and the error if the config is not valid    |
+| `getExternalDependencies()`            | The endpoints of `devTools.externalDependencies`, healthy or unhealthy |
+| `getScheduledTasksByPlugin(plugin)`    | The scheduled tasks of one backend plugin, with their state            |
+| `triggerScheduledTask(plugin, taskId)` | Nothing useful. The task starts now                                    |
+| `cancelScheduledTask(plugin, taskId)`  | Nothing. The running task stops                                        |
+
+All methods return a promise. The first three ask the DevTools backend, at `/info`, `/config`
+and `/external-dependencies`. The last three ask the backend plugin that they get, at
+`/.backstage/scheduler/v1/tasks`: every backend plugin has these routes for its own tasks.
+
+## A ref of its own
+
+An app finds the implementation of a utility API by the ID of the ref. A ref with the same
+ID stands for the same API. The app of this post has such a ref, and a copy of the type:
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+The types of the answers are public, in `@backstage/plugin-devtools-common`. Only the
+interface and the ref are missing. This works, but nobody promises that it keeps working: the
+plugin can change the methods in every release.
+
+## Replacing the API
+
+The plugin creates the API in the extension `api:devtools`. A module for the plugin has an
+extension with the same ID, which takes its place. The same module adds a tab:
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+The implementation keeps the tasks in memory, and changes them as a backend does:
+
+<Code code={memorySource} lang="ts" themes={codeThemes} />
+
+The data is what the backend of a small portal could answer:
+
+<Code code={dataSource} lang="ts" themes={codeThemes} />
+
+## Reading the API in a plugin
+
+The page of the status plugin calls three methods at once, and two more for the buttons:
+
+<Code code={statusSource} lang="tsx" themes={codeThemes} />
+
+The app has both plugins and the module. The list of backend plugins for the tab with the
+scheduled tasks is config of the app:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- A real portal needs `@backstage/plugin-devtools-backend` for the first three methods. The
+  scheduled tasks need no extra backend plugin.
+- The backend replaces the values of the keys that have the visibility `secret` in their
+  schema. A secret in a key without a schema is in the answer of `getConfig`, see
+  [the config schema API](../config-schema-api/).
+- Every tab of the plugin asks the [permission API](../permission-api/) first. The
+  permissions are in `@backstage/plugin-devtools-common`. Without the permission system
+  everybody may see every tab, so turn it on before the plugin goes into a portal for all.
+- The real client throws a `ResponseError` when the backend does not answer with a success.
+- The tab **Scheduled Tasks** formats its times with the language and time zone of the
+  browser. The API has them as ISO strings.
+- `@backstage/frontend-test-utils` has no mock for this API. A test of a component that
+  reads it passes an object with the methods it needs to `TestApiProvider`, with the ref of
+  this post.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

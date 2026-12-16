@@ -1,0 +1,102 @@
+---
+title: 'SwappableComponentsApi: find the implementation of a swappable component'
+description: The swappable components API returns the component that the app uses for a swappable component. An app shows what the API returns with and without a replacement, and what a plugin uses in its place.
+pubDate: 2026-12-15T17:10:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import SwappableComponentsApiApp from '../../backstage/swappable-components-api/SwappableComponentsApiApp.astro';
+import priceTagSource from '../../backstage/swappable-components-api/PriceTag.tsx?raw';
+import moduleSource from '../../backstage/swappable-components-api/priceTagModule.tsx?raw';
+import pluginSource from '../../backstage/swappable-components-api/bakeryPlugin.tsx?raw';
+import inspectSource from '../../backstage/swappable-components-api/inspectComponent.ts?raw';
+
+A swappable component is a component that a plugin renders and an app can replace, like the
+progress indicator or the message for an error. The swappable components API is the part of
+the app that knows the replacements: it takes the ref of a swappable component and returns
+the implementation to render. The framework calls it. A plugin has no reason to, it renders
+the swappable component.
+
+<ApiFacts post="swappable-components-api" />
+
+The app of this post has a bakery plugin with a swappable component for a price, and a module
+that replaces it. The buttons above the app turn the extension of the module off and on:
+
+<AppFrame>
+  <SwappableComponentsApiApp />
+</AppFrame>
+
+- Choose **Replaced by the app**. The price that the plugin renders and the price from the
+  API change together: both come from the same call.
+- Choose `Progress` and `ErrorDisplay` for **Component from getComponent**. The API returns
+  the components of the framework in the same way.
+- Look at the list. The API returns the same function for every call with the same ref.
+
+## A swappable component
+
+`createSwappableComponent` returns a component with a ref. The `loader` has the default
+implementation. `transformProps` is optional: it turns the props that the plugin passes into
+the props that an implementation gets.
+
+<Code code={priceTagSource} lang="tsx" themes={codeThemes} />
+
+The module of the app replaces the implementation with `SwappableComponentBlueprint`, see
+[its post](../swappable-component-blueprint/):
+
+<Code code={moduleSource} lang="tsx" themes={codeThemes} />
+
+## What the API does
+
+The API has one method:
+
+| Method              | Returns                                                                                  |
+| :------------------ | :--------------------------------------------------------------------------------------- |
+| `getComponent(ref)` | A component that renders the replacement of the app, or the default one if there is none |
+
+The `app` plugin has the implementation, as the extension `api:app/swappable-components`. The
+extensions that are made with `SwappableComponentBlueprint` are its input. It finds the
+replacement by the ID of the ref.
+
+The page of the plugin uses the API in two ways. It renders `<PriceTag />`, which calls
+`getComponent` with its own ref. And it calls `getComponent` itself, to show what comes back:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+<Code code={inspectSource} lang="ts" themes={codeThemes} />
+
+## What a plugin uses
+
+The ref of the API is in `coreApis.internal`, with the APIs for the framework. A plugin uses
+these parts:
+
+| To                              | Use                                                           |
+| :------------------------------ | :------------------------------------------------------------ |
+| Offer a component to replace    | `createSwappableComponent`, and export the component          |
+| Render a swappable component    | The component, like `<PriceTag cents={240} />`                |
+| Replace a component, in the app | `SwappableComponentBlueprint` in a module of the `app` plugin |
+
+## Things to know
+
+- The component of `createSwappableComponent` also works without the API, for example in a
+  test that renders it alone. It then renders the default implementation.
+- A ref without a `loader` has an empty `div` as its default. `Progress` and
+  `NotFoundErrorPage` are such refs, the `app` plugin has extensions with their
+  implementations.
+- The replacement and the default implementation are loaded when they are rendered first,
+  with `React.lazy`. A parent with a `Suspense` boundary shows its fallback until then, every
+  extension has one.
+- The API keeps one component for every ref. A component that changes between two renders
+  would lose its state and the state of its children.
+- The type of `getComponent` says that the returned component takes the props of the
+  implementation. The API of the `app` plugin calls `transformProps` itself, so the component
+  takes the props of the plugin. The two only differ for a ref with `transformProps`.
+- The IDs of the refs have no common form: `core-progress`, `core-error-display` and
+  `core-not-found-error-page`, but `core.page-layout`.
+- In a test, `mockApis.swappableComponents.mock()` from `@backstage/frontend-test-utils`
+  creates the API with mock functions.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

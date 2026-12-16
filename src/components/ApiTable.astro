@@ -1,0 +1,77 @@
+---
+// The utility APIs of one group, for the overview post: a link to the post of every API, its
+// API ref, ID and type, and links to its API docs, source code and documentation.
+import {
+  API_DOCS_URL,
+  DOCS_URL,
+  SOURCE_URL,
+  utilityApisOf,
+  type UtilityApiGroup,
+} from '../utility-apis';
+
+interface Props {
+  group: UtilityApiGroup;
+  /** The posts to list, when the table is not for all APIs of the group. */
+  posts?: string[];
+}
+
+const { group, posts } = Astro.props;
+const apis = utilityApisOf(group).filter((api) => !posts || posts.includes(api.post));
+---
+
+<table>
+  <thead>
+    <tr>
+      <th>API</th>
+      <th>API ref and ID</th>
+      <th>What it is for</th>
+      <th>Links</th>
+    </tr>
+  </thead>
+  <tbody>
+    {apis.map((api) => (
+      <tr>
+        <td>
+          <a href={`../${api.post}/`}>{api.type}</a>
+        </td>
+        <td>
+          {api.refs.length === 1 ? (
+            <Fragment>
+              <code>{api.refs[0].name}</code>
+              <br />
+              <code>{api.refs[0].id}</code>
+            </Fragment>
+          ) : (
+            <Fragment>
+              {api.refs.length} API refs, like <code>{api.refs[1].name}</code>
+              <br />
+              <code>{api.refs[1].id}</code>
+            </Fragment>
+          )}
+        </td>
+        <td>{api.summary}</td>
+        <td>
+          {api.typeDocs && (
+            <Fragment>
+              <a href={API_DOCS_URL + api.typeDocs} aria-label={`API docs of ${api.type}`}>
+                API&nbsp;docs
+              </a>
+              <br />
+            </Fragment>
+          )}
+          <a href={SOURCE_URL + api.source} aria-label={`Source of ${api.type}`}>
+            Source
+          </a>
+          {api.docs && (
+            <Fragment>
+              <br />
+              <a href={DOCS_URL + api.docs.path} aria-label={`Documentation: ${api.docs.title}`}>
+                Docs
+              </a>
+            </Fragment>
+          )}
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>

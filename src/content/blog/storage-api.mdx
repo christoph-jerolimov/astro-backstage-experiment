@@ -1,0 +1,114 @@
+---
+title: 'StorageApi: keep the settings of a user'
+description: The storage API keeps values of a user in buckets, and tells the app when one changes. An app writes, removes and observes values, with a storage in memory in place of the default one.
+pubDate: 2026-12-15T13:40:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import StorageApiApp from '../../backstage/storage-api/StorageApiApp.astro';
+import pluginSource from '../../backstage/storage-api/readerPlugin.tsx?raw';
+import hookSource from '../../backstage/storage-api/useStoredValue.ts?raw';
+import testSource from '../../backstage/storage-api/useStoredValue.test.ts?raw';
+import moduleSource from '../../backstage/storage-api/memoryStorageModule.ts?raw';
+import appSource from '../../backstage/storage-api/StorageApiApp.tsx?raw';
+
+The storage API is a store of keys and values for what a user changes in the app: the
+layout of the [home page](../home-page/), the [starred entities](../starred-entities-api/)
+of the catalog, a filter that should still be set tomorrow. A plugin writes a value, and
+every component that observes the key gets the new value.
+
+<ApiFacts post="storage-api" />
+
+The app of this post has a plugin with one page. A form writes to the storage, and the two
+lines above it read from it. The panel below the app is a part of this blog. It shows what
+the storage has:
+
+<AppFrame>
+  <StorageApiApp />
+</AppFrame>
+
+- Enter a name and press **Save**. The greeting changes, and the storage has two values:
+  the name in the bucket `reader`, and a count in the bucket `reader/stats`.
+- Choose a **Text size**. The select writes on every change.
+- Press **Forget the name**: the key is `absent` again, and the count stays.
+- Press **Empty the storage** below the app. The panel is not a part of the plugin, and the
+  page follows all the same.
+
+## Buckets, and the methods of a bucket
+
+A bucket is a namespace for keys. `forBucket` returns one, and the bucket is a storage API
+again: with the methods for the values, and with `forBucket` for a bucket inside of it.
+
+| Method            | What it does                                                      |
+| :---------------- | :---------------------------------------------------------------- |
+| `forBucket(name)` | Returns the bucket with this name, below the current one          |
+| `set(key, data)`  | Stores a JSON value, and tells the observers of the key           |
+| `remove(key)`     | Removes the value, and tells the observers of the key             |
+| `snapshot(key)`   | Returns what the storage knows about the key right now            |
+| `observe$(key)`   | Returns an observable with a snapshot for every change of the key |
+
+`set` and `remove` return a promise. A snapshot has the `key`, a `presence`, and with the
+presence `present` also the `value`:
+
+| `presence` | Meaning                                                               |
+| :--------- | :-------------------------------------------------------------------- |
+| `present`  | The key has a value                                                   |
+| `absent`   | The key has no value                                                  |
+| `unknown`  | The storage has to ask a backend first. The observable has the answer |
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+## Snapshot and observe together
+
+Neither of the two is enough alone. With the default storage, the observable only has the
+changes, a new subscriber waits until the next one. A storage with a backend can't answer
+`snapshot` at once. A hook that uses both works with every storage:
+
+<Code code={hookSource} lang="ts" themes={codeThemes} />
+
+## Another storage for the app
+
+The default storage API is an extension of the `app` plugin, `api:app/storage`. It writes to
+the `localStorage` of the browser, with keys like `/reader/name` and the value as JSON. The
+apps of this blog must not do that: all apps of all posts would share the values, and a
+post would look different on the second visit. A module for the `app` plugin replaces the
+extension:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+The app creates the storage, and gives the same one to the module and to the panel:
+
+<Code code={appSource} lang="tsx" themes={codeThemes} />
+
+A real app does the same to keep the values on a server. `UserSettingsStorage` from
+`@backstage/plugin-user-settings` is a storage API that sends the values of a signed-in user
+to the user settings backend. With it, the settings follow the user to another browser.
+
+## In a test
+
+`mockApis.storage` from `@backstage/frontend-test-utils` creates a storage in memory. Its
+`data` is the content at the start, with an object for every bucket:
+
+<Code code={testSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- Choose a name for the bucket that no other plugin has, like the ID of the plugin. Buckets
+  don't belong to anybody: two plugins that ask for the same name share the values.
+- Values are JSON. A `Date` or a `Map` doesn't come back as it went in. The default storage
+  freezes the objects that it returns, so make a copy to change one.
+- The default storage reads `localStorage` in `snapshot`, so its presence is never
+  `unknown`. `UserSettingsStorage` always answers `unknown`, and sends the value to every
+  new subscriber of the observable. Code that only uses `snapshot` breaks when an app
+  changes its storage.
+- The default storage also reports changes from other tabs of the browser. It belongs to
+  the browser and not to the user: two users of one browser share it, and one user with two
+  browsers has two.
+- The storage is for settings. The config of the app is in the
+  [config API](../config-api/), and data that others should see belongs to a backend.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

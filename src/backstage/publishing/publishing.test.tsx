@@ -25,7 +25,11 @@ const publishedPlugins: PackageJson[] = readdirSync(join(process.cwd(), 'node_mo
         ),
       ) as PackageJson,
   )
-  .filter((packageJson) => packageJson.backstage?.role === 'frontend-plugin');
+  // A plugin for the old frontend system only, like the config schema plugin, has no features.
+  .filter(
+    (packageJson) =>
+      packageJson.backstage?.role === 'frontend-plugin' && packageJson.backstage.features,
+  );
 
 describe('the published frontend plugins of Backstage', () => {
   it('are many enough for the claims of the post', () => {

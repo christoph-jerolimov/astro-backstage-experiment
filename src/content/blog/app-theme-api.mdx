@@ -1,0 +1,99 @@
+---
+title: 'AppThemeApi: the themes of the app, and the selected one'
+description: The app theme API lists the themes that are installed in a Backstage app and holds the one that the user selected. An app selects a theme, clears the selection, and picks colors by the variant of the theme in use.
+pubDate: 2026-12-15T08:10:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AppThemeApiApp from '../../backstage/app-theme-api/AppThemeApiApp.astro';
+import pageSource from '../../backstage/app-theme-api/AppearancePage.tsx?raw';
+import resolveSource from '../../backstage/app-theme-api/resolveTheme.ts?raw';
+import testSource from '../../backstage/app-theme-api/resolveTheme.test.tsx?raw';
+
+The app theme API knows two things: the themes that are installed in a Backstage app, and
+the ID of the theme that the user selected. The app reads it to render the right theme, and
+the settings page of Backstage calls it when the user picks one. A plugin needs it for a
+theme switch of its own, or for content that CSS can't style, like the colors of a chart on
+a canvas.
+
+<ApiFacts post="app-theme-api" />
+
+The app of this post has the two themes that every Backstage app starts with. Its page
+selects a theme with the API:
+
+<AppFrame>
+  <AppThemeApiApp />
+</AppFrame>
+
+- Select **Dark Theme**. The app gets dark, the chart colors get lighter, and the blog
+  follows the app.
+- Select **No selection**. The ID is `undefined`, and the app uses the theme that fits the
+  color scheme of your system.
+- Select a theme and load the page again. The selection is still there.
+
+## Reading and selecting the theme
+
+| Method                       | What it does                                                       |
+| :--------------------------- | :----------------------------------------------------------------- |
+| `getInstalledThemes()`       | Returns the themes of the app, as `AppTheme` objects               |
+| `getActiveThemeId()`         | Returns the ID of the selected theme, `undefined` without one      |
+| `setActiveThemeId(themeId?)` | Selects a theme, `undefined` clears the selection                  |
+| `activeThemeId$()`           | Returns an observable of the ID, for the current and the next ones |
+
+An `AppTheme` has an `id`, a `title`, a `variant` that is `light` or `dark`, an optional
+`icon` and a `Provider`, the component that the app renders around itself.
+
+The page lists the themes as buttons, and keeps the selected ID in a state:
+
+<Code code={pageSource} lang="tsx" themes={codeThemes} />
+
+## The selection is not the theme in use
+
+`getActiveThemeId()` returns what the user selected, and that can be nothing. The app then
+looks at the color scheme of the system. A plugin that wants to know which theme is rendered
+applies the same rule:
+
+<Code code={resolveSource} lang="ts" themes={codeThemes} />
+
+Most components don't need this. The components of Backstage UI and of Material UI get their
+colors from the provider of the theme. The variant is for everything else: a chart on a
+canvas, an image with a light and a dark version, an embedded page.
+
+## Where the themes and the selection come from
+
+The `app` plugin creates the API with the extension `api:app/app-theme`. Its themes are
+extensions as well: `theme:app/light` and `theme:app/dark` by default, and every theme that
+an app adds with the [ThemeBlueprint](../theme-blueprint/). The post about the blueprint
+shows an app with its own themes.
+
+The default implementation keeps the selected ID in the `localStorage` of the browser, with
+the key `theme`. It reads the key when the app starts, and follows a change from another tab.
+This blog stores the choice of its theme toggle under the same key, that is why the apps of
+all posts have the theme of the blog. The app of this post adds a small module that tells
+the blog about a selection in the app.
+
+## Testing
+
+`mockApis.appTheme()` from `@backstage/frontend-test-utils` creates an app theme API in
+memory, with the themes and the selection that a test gives it. The test of the rule from
+above uses it:
+
+<Code code={testSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- `setActiveThemeId` doesn't check the ID. With an ID that no theme has, the app renders
+  the theme for the color scheme of the system, and `getActiveThemeId()` still returns the ID.
+- Without a selection and without a dark theme, the app takes the first light theme. Without
+  a light one it takes the first theme of the list.
+- The observable sends the current ID to a new subscriber at once.
+- Don't call `Provider` of a theme in a plugin. The app renders the provider of the theme in
+  use around all extensions.
+- The settings page of `@backstage/plugin-user-settings` has a theme switch that uses this
+  API, see the post about [user settings](../user-settings/).
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

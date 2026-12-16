@@ -1,0 +1,86 @@
+---
+title: 'ConfigApi: read the config of the app'
+description: The config API gives a plugin the values of the app-config.yaml. An app reads required and optional values, lists of objects, and shows what a missing key and a wrong type do.
+pubDate: 2026-12-15T09:10:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import { toYaml } from '../../backstage/embedded/toYaml.ts';
+import ConfigApiApp from '../../backstage/config-api/ConfigApiApp.astro';
+import { shopConfig } from '../../backstage/config-api/shopConfig.ts';
+import readSource from '../../backstage/config-api/readConfig.ts?raw';
+import pluginSource from '../../backstage/config-api/shopPlugin.tsx?raw';
+
+The config API has the static configuration of a Backstage app: the values of its
+`app-config.yaml`, as far as the browser may see them. A plugin reads its settings with it,
+and so does the framework: the title of the app, the address of the backend and the list of
+extensions all come from the config.
+
+<ApiFacts post="config-api" />
+
+The app of this post has a plugin with one page. The page reads the config of a shop, and
+has a form that calls a method of the API with any key:
+
+<AppFrame>
+  <ConfigApiApp />
+</AppFrame>
+
+- Read `shop.name` with **getString**, then with **getNumber**: the value is there, with
+  another type.
+- Read `shop.owner` with **getString** and with **getOptionalString**: the key is missing.
+- Read `shop` with **keys**, and `app.title` with **getString**: the config of the app
+  belongs to all plugins.
+
+## The config of the app
+
+This is the part of the `app-config.yaml` that the plugin reads:
+
+<Code code={toYaml(shopConfig)} lang="yaml" themes={codeThemes} />
+
+## Reading values
+
+`useApi(coreApis.config)` returns the config API. Its methods take a key, with dots between
+the levels of the file:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The methods come in pairs, and the name says what happens for a missing key:
+
+| Method                                      | Returns                   | For a missing key |
+| :------------------------------------------ | :------------------------ | :---------------- |
+| `getString`, `getNumber`, `getBoolean`      | The value                 | Throws            |
+| `getOptionalString`, `getOptionalNumber`, … | The value                 | `undefined`       |
+| `getStringArray`, `getOptionalStringArray`  | A list of strings         | As above          |
+| `getConfig`, `getOptionalConfig`            | A config                  | As above          |
+| `getConfigArray`, `getOptionalConfigArray`  | A list of configs         | As above          |
+| `get`, `getOptional`                        | Any JSON value            | As above          |
+| `has`                                       | `true` or `false`         | `false`           |
+| `keys`, without a key                       | The keys of the top level | –                 |
+
+All of them throw for a value of another type, the optional ones too. A number that is
+written as a string in the file, like `'12'`, is accepted by `getNumber`.
+
+The form of the page calls the methods by their name, and catches what they throw:
+
+<Code code={readSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- The browser doesn't get the whole file. A key needs a schema with
+  `@visibility frontend`, see [Config in a plugin](../plugin-config/). Without one, the key
+  is missing and `getString` throws.
+- The config is static. It is loaded before the app starts and doesn't change after that,
+  so a component can read it while it renders. For settings that a user changes, use the
+  [storage API](../storage-api/).
+- An error has the key and the file in its message, like `Missing required config value at
+'shop.owner' in 'app-config.yaml'`. Let it reach the error boundary of the extension,
+  or catch it and say what to add to the config.
+- A factory of another utility API gets the config with `deps: { config: coreApis.config }`.
+- In a test, `mockApis.config({ data: { … } })` from `@backstage/frontend-test-utils` creates
+  a config API from an object.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

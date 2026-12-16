@@ -1,0 +1,109 @@
+---
+title: 'CatalogGraphApi: teach the catalog graph a custom relation'
+description: The catalog graph API has the relations that the catalog graph knows, their pairs, and the ones that a graph follows by default. An app lists them, and a module adds a pair for a relation of its own.
+pubDate: 2026-12-15T21:10:00Z
+tags: [backstage, catalog, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import CatalogGraphApiApp from '../../backstage/catalog-graph-api/CatalogGraphApiApp.astro';
+import apiSource from '../../backstage/catalog-graph-api/graphApi.ts?raw';
+import moduleSource from '../../backstage/catalog-graph-api/graphApiModule.ts?raw';
+import pluginSource from '../../backstage/catalog-graph-api/relationsPlugin.tsx?raw';
+import reviewsSource from '../../backstage/catalog-graph-api/reviewRelations.ts?raw';
+
+The [catalog graph](../catalog-graph/) draws the relations between the entities of the
+catalog. The catalog graph API tells it which relations exist. The graph page and the
+**Relations** card of an entity page read it, a plugin with its own graph can read it too.
+An app replaces it when its catalog has relations that the catalog model does not have.
+
+<ApiFacts post="catalog-graph-api" />
+
+The catalog of this app has a relation of its own: Team Web reviews the changes of the
+Shop API. The relation has the names `reviewerOf` and `reviewedBy`. The page **Relations**
+lists what the API says, the page **Catalog Graph** is the one of the plugin and starts at
+Team Web:
+
+<AppFrame>
+  <CatalogGraphApiApp />
+</AppFrame>
+
+- Open **Catalog Graph**. The team owns the Shop frontend and has the member Ada. The
+  review is not in the picture, the graph does not know the relation.
+- Click **The API of the module**. The page **Relations** has a pair more, and
+  `hasMember` is not followed by default.
+- Open **Catalog Graph** again. A line `reviewerOf / reviewedBy` leads to the Shop API, and
+  Ada is gone.
+- Open the filter **Relations** of the graph page and select `hasMember`. Ada is back: the
+  filter starts with the default relations and offers all known ones.
+
+## Three lists
+
+The API has no methods. It is an object with three lists:
+
+| Property             | Type                 | What the graph does with it                                        |
+| :------------------- | :------------------- | :----------------------------------------------------------------- |
+| `knownRelations`     | `string[]`           | The options of the filter **Relations**                            |
+| `knownRelationPairs` | `[string, string][]` | Draws both names of a pair as one line, from the first name's side |
+| `defaultRelations`   | `string[]`           | Follows these relations as long as no relations are selected       |
+
+The page of the app reads the API with `useApi` and renders the lists as a table:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The plugin creates the API with `new DefaultCatalogGraphApi()`. Without options it knows
+the 14 relations of the catalog model in 7 pairs, and follows all of them. The package
+exports the two lists as `ALL_RELATIONS` and `ALL_RELATION_PAIRS`.
+
+## A relation of its own
+
+A relation is an entry in the `relations` of an entity, with a `type` and a `targetRef`.
+The catalog backend adds the relations when it processes an entity. For a relation that the
+catalog model does not have, a company writes a processor for the backend. This app has no
+backend, a function adds the two directions to the entities:
+
+<Code code={reviewsSource} lang="ts" themes={codeThemes} />
+
+The entities have the relation now, but the graph leaves it out. It only follows a relation
+that is in `defaultRelations`, or that is selected, and both come from `knownRelations`.
+
+## Replacing the API
+
+`DefaultCatalogGraphApi` takes the three lists as options. The app adds its pair to the
+lists of the package:
+
+<Code code={apiSource} lang="ts" themes={codeThemes} />
+
+`defaultRelationTypes` is either `{ exclude: [...] }`, all known relations without these,
+or `{ include: [...] }`, only these. Relations that are not in `knownRelations` are dropped
+from an `include` list.
+
+A module for the `catalog-graph` plugin creates the API with the
+[ApiBlueprint](../api-blueprint/). Its extension has the ID `api:catalog-graph`, like the
+one of the plugin, and replaces it:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- Pass `defaultRelationTypes` whenever you pass options. In the installed version 0.6.10 the
+  constructor reads it without a check: `new DefaultCatalogGraphApi({ knownRelations })`
+  throws a `TypeError`. `{ exclude: [] }` follows everything.
+- The first name of a pair is the primary one. A merged line goes from the entity that has
+  this relation to the other entity.
+- The API has the defaults, the config of an extension wins. `selectedRelations` of
+  `page:catalog-graph` and `relations` of `entity-card:catalog-graph/relations` take the
+  place of `defaultRelations`, and `relationPairs` of both takes the place of
+  `knownRelationPairs`. So the config can show a custom relation without a module, but the
+  filter **Relations** does not offer it then.
+- A relation without a pair is fine. The graph draws it with one name, in the direction
+  that the entity has it.
+- The API only changes what the graph shows. The entity pages of the catalog, like the
+  cards with the dependencies, don't read it.
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes
+  `new DefaultCatalogGraphApi()` for `catalogGraphApiRef`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

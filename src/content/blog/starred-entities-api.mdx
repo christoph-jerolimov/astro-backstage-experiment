@@ -1,0 +1,120 @@
+---
+title: 'StarredEntitiesApi: the entities that a user has starred'
+description: The starred entities API keeps the entities that a user marks with a star. An app toggles stars with the hook and with the API, shares them with the catalog plugin, and shows where the default implementation stores them.
+pubDate: 2026-12-15T20:40:00Z
+tags: [backstage, catalog, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import StarredEntitiesApiApp from '../../backstage/starred-entities-api/StarredEntitiesApiApp.astro';
+import pluginSource from '../../backstage/starred-entities-api/starsPlugin.tsx?raw';
+import starsSource from '../../backstage/starred-entities-api/stars.ts?raw';
+import moduleSource from '../../backstage/starred-entities-api/memoryStorageModule.ts?raw';
+
+A user of Backstage marks the entities that matter to them with a star. The catalog has a
+star in every row of its table and a filter **Starred**, and the home page has a widget
+with the starred entities. All of them use the starred entities API, which the catalog
+plugin provides. A plugin that shows entities can use it too.
+
+<ApiFacts post="starred-entities-api" />
+
+The app of this post has the catalog plugin, with a catalog in memory, and a plugin with the
+page **Stars**. One entity has a star already:
+
+<AppFrame>
+  <StarredEntitiesApiApp />
+</AppFrame>
+
+- Click **Star** next to two entities. The number of stars and the value in the storage
+  change with every click.
+- Open **Catalog**. The filter **Starred** counts the starred components. Select it, the
+  table shows only them.
+- Scroll the table to the right and click the star at the end of a row, then go back to
+  **Stars**. The star of the catalog plugin is there.
+- Click **Remove all stars**.
+
+## The hook
+
+`useStarredEntities` of `@backstage/plugin-catalog-react` is what a component needs. It
+subscribes to the API and returns the set of starred refs, a function that checks one
+entity and a function that toggles its star:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+`isStarredEntity` and `toggleStarredEntity` take an entity, or a ref as a string or as an
+object. `useStarredEntity(entityOrRef)` is the same for one entity, with `isStarredEntity`
+as a boolean. The component `FavoriteEntity` renders a star button for an entity.
+
+## The API itself
+
+The API is small:
+
+| Method                     | Returns                                                                |
+| :------------------------- | :--------------------------------------------------------------------- |
+| `toggleStarred(entityRef)` | A promise. The entity gets a star, or loses the one it has             |
+| `starredEntitie$()`        | An observable with the set of the starred refs, after every change too |
+
+The name `starredEntitie$` is not a typo of this post: the `$` at the end marks an
+observable, and takes the place of the `s`. There is no method that sets or removes a star.
+The button **Remove all stars** reads the set and toggles every entity in it:
+
+<Code code={starsSource} lang="ts" themes={codeThemes} />
+
+The refs are strings like `component:default/shop-api`, in lower case, as
+`stringifyEntityRef` of `@backstage/catalog-model` writes them. The API doesn't check that
+an entity with the ref exists.
+
+## Where the stars are kept
+
+The catalog plugin provides the API as the extension `api:catalog/starred-entities`. Its
+implementation, `DefaultStarredEntitiesApi` of `@backstage/plugin-catalog`, has no backend.
+It writes the list of refs to the [storage API](../storage-api/), with the key `entityRefs`
+in the bucket `starredEntities`. The last line of the page shows that value.
+
+So the storage API of the app decides where the stars are. By default that is the
+`localStorage` of the browser: the stars stay on one device. An app with the user settings
+backend and its storage API has the same stars on every device of a user.
+
+The app of this post keeps the default starred entities API and replaces the storage API
+below it. Its storage is in memory, starts with one star, and forgets the others when the
+page is loaded again:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+An app with another place for the stars, like a backend of its own, replaces the starred
+entities API itself: a module for the `catalog` plugin with an `ApiBlueprint` named
+`starred-entities` and an object with the two methods.
+
+## In a test
+
+`@backstage/plugin-catalog-react` has `MockStarredEntitiesApi`, an implementation that keeps
+the stars in memory. `TestApiProvider` of `@backstage/frontend-test-utils` gives it to the
+components of a test:
+
+```tsx
+const starredEntitiesApi = new MockStarredEntitiesApi();
+await starredEntitiesApi.toggleStarred('component:default/shop-api');
+
+render(
+  <TestApiProvider apis={[[starredEntitiesApiRef, starredEntitiesApi]]}>
+    <StarsPage />
+  </TestApiProvider>,
+);
+```
+
+## Things to know
+
+- The observable sends the current set to every new subscriber, and a new set after every
+  change. The sets are copies, a component can keep one.
+- The default implementation listens to the storage. A change of the stored value reaches
+  all subscribers.
+- `toggleStarred` resolves when the storage has the new list.
+- A star of an entity that was removed from the catalog stays in the list. The filter of
+  the catalog only shows entities that exist.
+- The first value of `useStarredEntities` is an empty set, the stars arrive with the first
+  value of the observable.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

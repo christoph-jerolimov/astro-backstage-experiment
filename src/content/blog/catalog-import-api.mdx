@@ -1,0 +1,120 @@
+---
+title: 'CatalogImportApi: analyze an address and open a pull request'
+description: The catalog import API is behind the page "Register an existing component". An app calls its three methods step by step, and a module replaces the API with one for a code host in the browser.
+pubDate: 2026-12-15T21:40:00Z
+tags: [backstage, catalog, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import CatalogImportApiApp from '../../backstage/catalog-import-api/CatalogImportApiApp.astro';
+import moduleSource from '../../backstage/catalog-import-api/importApiModule.ts?raw';
+import pluginSource from '../../backstage/catalog-import-api/importPlugin.tsx?raw';
+import stepsSource from '../../backstage/catalog-import-api/importSteps.ts?raw';
+import fakeSource from '../../backstage/import-intro/fakeImportApi.ts?raw';
+
+The catalog import plugin has the page **Register Existing Component**: a viewer enters
+the address of a `catalog-info.yaml` or of a repository, and the page adds its entities to
+the catalog. The post about [registering a service](../registering-a-service/) shows the
+page from the side of a user. The catalog import API does the work behind the page: it
+finds out what is at an address, and opens a pull request for a repository without a
+catalog file.
+
+<ApiFacts post="catalog-import-api" />
+
+The app has two pages with the same API. **Import API** calls its methods one by one and
+shows what they return. **Register Existing Component** is the page of the plugin. The
+code host of the app is an object in the browser, so nothing leaves the page:
+
+<AppFrame>
+  <CatalogImportApiApp />
+</AppFrame>
+
+- Press **Analyze** with the first address. The result has the type `locations`, with the
+  two entities of the file.
+- Select the address that ends with `newsletter/blob/main/catalog-info.yaml`, and the one
+  that ends with `nothing`. The API throws, for a file with a mistake and for an address
+  that it does not know.
+- Select the address that ends with `recommendations`, and press **Analyze**. The result
+  has the type `repository`. Press **Prepare pull request** and **Open pull request**.
+- Open **Register Existing Component** and enter the same address,
+  `https://git.example.com/shop/recommendations`. The page of the plugin does the same
+  steps, with a form for the pull request.
+
+## Three methods
+
+| Method                       | Returns              | The import page calls it                         |
+| :--------------------------- | :------------------- | :----------------------------------------------- |
+| `analyzeUrl(url)`            | An `AnalyzeResult`   | For **Analyze**                                  |
+| `preparePullRequest()`       | `{ title, body }`    | To fill the form of a pull request with defaults |
+| `submitPullRequest(options)` | `{ link, location }` | For **Create PR**, with the file from the form   |
+
+An `AnalyzeResult` has one of two types:
+
+| `type`       | Fields                                        | Meaning                                               |
+| :----------- | :-------------------------------------------- | :---------------------------------------------------- |
+| `locations`  | `locations`: `target`, `exists`, `entities`   | Catalog files, and the refs of their entities         |
+| `repository` | `url`, `integrationType`, `generatedEntities` | A repository without a catalog file, and a suggestion |
+
+`exists` says that the catalog reads this file already. The options of `submitPullRequest`
+are `repositoryUrl`, `fileContent`, `title` and `body`. In its answer, `link` is the
+address of the pull request, and `location` is where the file is after the merge.
+
+The page of the app calls the methods with `useApi(catalogImportApiRef)`:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The API takes the content of the file as a string. The page builds it from the suggested
+entities, as the import page does:
+
+<Code code={stepsSource} lang="ts" themes={codeThemes} />
+
+## What the client of the plugin does
+
+The plugin creates a `CatalogImportClient`. It needs a backend and a code host:
+
+- `analyzeUrl` with the address of a `.yaml` or `.yml` file asks the
+  [catalog API](../catalog-api/) to add the location with `dryRun: true`. The catalog reads
+  and checks the file, and saves nothing.
+- `analyzeUrl` with another address needs a GitHub or Azure DevOps integration for the host
+  in the config. It sends the address to the catalog backend, to `/analyze-location`. The
+  backend answers with the catalog files of the repository, or with a suggested entity.
+- `submitPullRequest` validates every entity of the file with the catalog API. Then it
+  talks to the code host from the browser, with a token of the user from the
+  [SCM auth API](../scm-auth-api/): it creates a branch, commits the file and opens the
+  pull request.
+
+## An API from memory
+
+The app has no backend and no GitHub. A class implements the three methods for a code host
+that lives in the browser. It keeps the rules of the client: a dry run for a file, a
+suggestion for a repository, and the validation before a pull request.
+
+<Code code={fakeSource} lang="ts" themes={codeThemes} />
+
+A module for the `catalog-import` plugin replaces the API with the
+[ApiBlueprint](../api-blueprint/). The factory gets the catalog API and the
+[config API](../config-api/) as dependencies, like the factory of the plugin:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- The API does not register anything. After the analysis, the import page adds the location
+  with `catalogApi.addLocation`. That is why the page **Import API** of the app has no
+  button for it.
+- After a pull request, the review step of the import page registers the `location` of the
+  answer, for a file that is not on the main branch yet.
+- `preparePullRequest` is optional. With an API without it, the import page does not offer
+  pull requests: a repository without a catalog file is an error on its first step.
+- The client reads two keys of the config: `catalog.import.entityFilename` is the name of
+  the file, `catalog-info.yaml` by default. `catalog.import.pullRequestBranchName` is the
+  branch of the pull request, `backstage-integration` by default.
+- An error of `analyzeUrl` is shown below the field of the import page. Throw an `Error`
+  with a message that tells the viewer what to enter.
+- `@backstage/frontend-test-utils` has no mock for this API. A test passes an object with
+  the three methods for `catalogImportApiRef`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

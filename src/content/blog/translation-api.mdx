@@ -1,0 +1,131 @@
+---
+title: 'TranslationApi: messages in the language of the user'
+description: The translation API gives a plugin its messages in the language of the user. An app uses it with the hook useTranslationRef, and directly in code outside of components.
+pubDate: 2026-12-15T14:40:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import TranslationApiApp from '../../backstage/translation-api/TranslationApiApp.astro';
+import refSource from '../../backstage/translation-api/bakeryTranslationRef.ts?raw';
+import germanSource from '../../backstage/translation-api/bakeryMessages.de.ts?raw';
+import pluginSource from '../../backstage/translation-api/bakeryPlugin.tsx?raw';
+import receiptSource from '../../backstage/translation-api/receipt.ts?raw';
+import testSource from '../../backstage/translation-api/receipt.test.ts?raw';
+import languageSource from '../../backstage/translation-api/memoryLanguageModule.ts?raw';
+
+A plugin of Backstage has its text in a translation ref: a list of messages in English,
+each with a key. The translation API takes a translation ref and returns a function that
+makes the text for a key, in the language of the user. Components use the API through the
+hook `useTranslationRef`. Code outside of components calls it directly.
+
+<ApiFacts post="translation-api" />
+
+The app of this post has a plugin with one page, in two languages:
+
+<AppFrame>
+  <TranslationApiApp />
+</AppFrame>
+
+- Press **One more** a few times. The message has a singular and a plural, and the price is
+  written the English way.
+- Choose **Deutsch**. All messages of the page change, the title in the header and in the
+  navigation too, and the price is written the German way.
+- Press **Receipt now**. The receipt is English, and not ready: nobody has loaded its German
+  messages yet.
+- Press **Receipt when ready**, and then **Receipt now** again. Both are German now.
+
+## The messages
+
+A translation ref has an ID and the messages. Groups of messages keep the keys apart:
+
+<Code code={refSource} lang="ts" themes={codeThemes} />
+
+The German messages are a file of their own, with the same keys:
+
+<Code code={germanSource} lang="ts" themes={codeThemes} />
+
+A plugin doesn't need to bring other languages. An app can add them, and replace single
+messages, see the [TranslationBlueprint](../translation-blueprint/).
+
+## In a component: useTranslationRef
+
+The hook returns `t`, the translation function. TypeScript knows the keys of the ref, and
+which values a message needs:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+| The message has            | The call                                  | The result                             |
+| :------------------------- | :---------------------------------------- | :------------------------------------- |
+| `{{name}}`                 | `t('page.greeting', { name: 'Ada' })`     | The text with the value                |
+| `_one` and `_other`        | `t('basket.rolls', { count: 2 })`         | The form that the count needs          |
+| `{{total, currency(EUR)}}` | `t('basket.total', { total: 1.6 })`       | A number in the format of the language |
+| `$t(basket.hint)`          | `t('basket.empty')`                       | The text with the other message in it  |
+| `{{link}}`                 | `t('basket.terms', { link: <Link … /> })` | A React element                        |
+
+The hook does three things with the API. It gets the current messages. It suspends the
+component while the messages of the language are loaded. And it renders the component again when the language changes.
+
+## Outside of a component: the API
+
+The API has two methods. Both take a translation ref:
+
+| Method                | Returns                                                                    |
+| :-------------------- | :------------------------------------------------------------------------- |
+| `getTranslation(ref)` | A snapshot `{ t, ready }`, at once                                         |
+| `translation$(ref)`   | An observable with a new snapshot when the messages or the language change |
+
+`ready` is `false` while the messages of the current language are not loaded. `t` works all
+the same, and returns the English messages of the ref. `getTranslation` doesn't load
+anything. A subscription to `translation$` does, and the observable only has snapshots that
+are ready. The receipt of the app is made both ways:
+
+<Code code={receiptSource} lang="ts" themes={codeThemes} />
+
+## The language
+
+The translation API has no method to change the language. It follows the language API,
+`coreApis.appLanguage`. The switch of the page calls `setLanguage` there. The default
+language API stores the language in the `localStorage` of the browser, so this app has
+another one, with the two languages that a user can choose:
+
+<Code code={languageSource} lang="ts" themes={codeThemes} />
+
+A real app keeps the default and configures it:
+
+```yaml
+app:
+  extensions:
+    - api:app/app-language:
+        config:
+          availableLanguages: [en, de]
+```
+
+## In a test
+
+`mockApis.translation()` from `@backstage/frontend-test-utils` has the default messages of
+every translation ref, and is always ready. It is for code that takes the API as an
+argument. A component in `renderInTestApp` needs no mock: the test app has a translation
+API, and the test finds the English text. A test of the loading needs a fake of its own:
+
+<Code code={testSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- The default translation API is the extension `api:app/translations` of the `app` plugin.
+  It uses the library i18next. The extensions of the
+  [TranslationBlueprint](../translation-blueprint/) are attached to it.
+- A message that a language doesn't have falls back to the English message of the ref.
+- A language that is not in `availableLanguages` is never used, also when a plugin has
+  messages for it.
+- The messages of a language are loaded once, when the first component or subscriber needs
+  them. The ID of the translation ref is the name of the messages: two refs need two IDs.
+- The title of a page, a sub-page or a tab can be a message: `bakeryTranslationRef('page.title')`.
+  The app translates it, see [Translated titles](../translated-titles/).
+- Values are not escaped, React does that for text. Don't put a translated message into
+  `dangerouslySetInnerHTML`.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

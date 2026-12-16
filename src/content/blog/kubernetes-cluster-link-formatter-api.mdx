@@ -1,0 +1,121 @@
+---
+title: 'KubernetesClusterLinkFormatterApi: links to the dashboard of a cluster'
+description: The cluster link formatter API makes the link from an object in the Kubernetes plugin to the same object in the dashboard of its cluster. An app shows the links of all built-in formatters, and a module that replaces one and adds one.
+pubDate: 2026-12-16T01:40:00Z
+tags: [backstage, kubernetes, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import LinkFormatterApp from '../../backstage/kubernetes-cluster-link-formatter-api/KubernetesClusterLinkFormatterApiApp.astro';
+import pluginSource from '../../backstage/kubernetes-cluster-link-formatter-api/linksPlugin.tsx?raw';
+import formatSource from '../../backstage/kubernetes-cluster-link-formatter-api/formatLinks.ts?raw';
+import clustersSource from '../../backstage/kubernetes-cluster-link-formatter-api/clusters.ts?raw';
+import formattersSource from '../../backstage/kubernetes-cluster-link-formatter-api/customFormatters.ts?raw';
+import moduleSource from '../../backstage/kubernetes-cluster-link-formatter-api/linkFormatterModule.ts?raw';
+
+A cluster often has a dashboard: a web app that shows its objects, like the Kubernetes
+Dashboard, the console of OpenShift or the console of a cloud. The
+[Kubernetes plugin](../kubernetes/) links to it from the panel of an object. Every dashboard
+has its own addresses, so the link comes from an API: the cluster link formatter API. It
+picks a formatter by the name of the dashboard app and lets it build the link.
+
+<ApiFacts post="kubernetes-cluster-link-formatter-api" />
+
+The app of this post has nine clusters, one for every dashboard app, and asks the API for
+the link to one object on each of them. The dashboards don't exist, so the links are text:
+
+<AppFrame>
+  <LinkFormatterApp />
+</AppFrame>
+
+- Choose **Pod shop-api-7c9d8b6f5-k2xqv** as the object. Most links lead to the pod.
+- Choose **ReplicaSet shop-api-7c9d8b6f5**. Headlamp and AKS have a link to it. The other
+  formatters link to the workloads of the namespace, or to the cluster.
+- Look at **amazon** and **office**. The formatter for EKS throws an error, and Backstage
+  has no formatter with the name `shopview`.
+- Choose **With the formatters of the app** above the app. A module replaces the first one
+  and adds the second one.
+
+## The method
+
+The API has one method, `formatClusterLink(options)`. It returns a promise of the link as a
+string, or of `undefined`:
+
+| Option                | Content                                                    |
+| :-------------------- | :--------------------------------------------------------- |
+| `dashboardApp`        | The name of the formatter, `standard` if it is missing     |
+| `dashboardUrl`        | The address of the dashboard of the cluster                |
+| `dashboardParameters` | More values for the formatter, like the project of a cloud |
+| `object`              | The object of Kubernetes, as the cluster has it            |
+| `kind`                | The kind of the object, like `Deployment`                  |
+
+The first three options are fields of a cluster in the answer of the
+[Kubernetes API](../kubernetes-api/). They come from the config of the Kubernetes backend,
+where every cluster can have a `dashboardApp`, a `dashboardUrl` and `dashboardParameters`.
+These are the clusters of the app:
+
+<Code code={clustersSource} lang="ts" themes={codeThemes} />
+
+## Asking for links
+
+`useApi(kubernetesClusterLinkFormatterApiRef)` returns the API:
+
+<Code code={pluginSource} lang="tsx" themes={codeThemes} />
+
+The function that calls it keeps the three possible results apart: a link, no link, and an
+error:
+
+<Code code={formatSource} lang="ts" themes={codeThemes} />
+
+## The formatters of Backstage
+
+The Kubernetes plugin provides the API with the class `KubernetesClusterLinkFormatter` and
+the formatters of `getDefaultFormatters`:
+
+| Name        | Needs                                                           | Has a page for                                         |
+| :---------- | :-------------------------------------------------------------- | :----------------------------------------------------- |
+| `standard`  | `dashboardUrl`                                                  | Deployments, pods, services, ingresses, stateful sets  |
+| `openshift` | `dashboardUrl`                                                  | Deployments, services, ingresses, autoscalers, volumes |
+| `rancher`   | `dashboardUrl`                                                  | Deployments, services, ingresses, autoscalers          |
+| `headlamp`  | `dashboardUrl`, or the parameter `internal`                     | 25 kinds, an error for all others                      |
+| `gke`       | The parameters `projectId`, `region`, `clusterName`             | Deployments, pods, services, ingresses                 |
+| `aks`       | The parameters `subscriptionId`, `resourceGroup`, `clusterName` | Every object                                           |
+| `eks`       | Nothing                                                         | Nothing, it always throws an error                     |
+
+The formatters `standard` and `gke` link an autoscaler to its deployment. For a kind
+without a page, a formatter links to a page above it, as the app shows for the replica set.
+The formatter for GKE asks the [Google auth API](../auth-provider-apis/) for the profile of
+the user, and adds the email address as `authuser` if the user is signed in with Google.
+
+## A module with other formatters
+
+A formatter is a class with one method. It gets the options of the API, with the address as
+a `URL`, and returns a `URL`:
+
+<Code code={formattersSource} lang="ts" themes={codeThemes} />
+
+A module for the Kubernetes plugin replaces the API. It creates the same class as the
+plugin, with a longer list of formatters:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+## Things to know
+
+- The result is `undefined` for a cluster that has no `dashboardUrl` and no
+  `dashboardParameters`. The Kubernetes plugin shows no link then.
+- With a `dashboardUrl` and without an `object`, the API returns the address as it is and
+  asks no formatter.
+- The promise rejects for an unknown `dashboardApp`, with
+  `Could not find Kubernetes dashboard app named '…'`, and when a formatter misses a value.
+- The extension of the plugin has the ID `api:kubernetes/cluster-link-formatter`. An
+  extension of a module needs the name `cluster-link-formatter` to replace it.
+- The docs of Backstage and the comments of `ClusterAttributes` still name a dictionary
+  `clusterLinksFormatters` to add a formatter. The installed version of
+  `@backstage/plugin-kubernetes` doesn't export it. The module above is the way.
+- `@backstage/frontend-test-utils` has no mock for this API. In a test, create a
+  `KubernetesClusterLinkFormatter` with the formatters that the test needs.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).

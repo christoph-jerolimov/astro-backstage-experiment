@@ -1,0 +1,111 @@
+---
+title: 'AppLanguageApi: the language of the app'
+description: The app language API has the languages of a Backstage app and the one that is selected. An app selects a language, formats a price and a date with it, and replaces the API with one that keeps the language in memory.
+pubDate: 2026-12-15T07:40:00Z
+tags: [backstage, frontend-system, developers]
+---
+
+import { Code } from 'astro:components';
+import { codeThemes } from '../../code-themes.ts';
+import ApiFacts from '../../components/ApiFacts.astro';
+import AppFrame from '../../backstage/embedded/AppFrame.astro';
+import AppLanguageApiApp from '../../backstage/app-language-api/AppLanguageApiApp.astro';
+import pageSource from '../../backstage/app-language-api/LunchPage.tsx?raw';
+import memorySource from '../../backstage/app-language-api/createMemoryAppLanguage.ts?raw';
+import moduleSource from '../../backstage/app-language-api/lunchAppModule.ts?raw';
+import testSource from '../../backstage/app-language-api/LunchPage.test.tsx?raw';
+
+The app language API knows the languages that a Backstage app offers, and the one that the
+user selected. The translation API uses it to pick the messages, and the settings page of
+Backstage uses it for its language select. A plugin needs it when it does more with the
+language than to show translated messages: to format a number or a date, or to ask a backend
+for content in the right language.
+
+<ApiFacts post="app-language-api" />
+
+The app of this post has three languages. Its page shows a dish with translated messages,
+and formats the price and the day with the selected language:
+
+<AppFrame>
+  <AppLanguageApiApp />
+</AppFrame>
+
+- Select **German** and **French**. The messages change, and so do the price, the date, the
+  names of the languages and the title of the page.
+- Click **Italian**. The app doesn't offer this language, the API throws.
+- Click **setLanguage()**. Without a language the API selects English.
+
+## Reading and selecting the language
+
+A language is a string like `en`, `de` or `pt-BR`. The API has four methods:
+
+| Method                    | What it does                                                               |
+| :------------------------ | :------------------------------------------------------------------------- |
+| `getAvailableLanguages()` | Returns `{ languages }`, the list of the languages of the app              |
+| `getLanguage()`           | Returns `{ language }`, the selected language                              |
+| `setLanguage(language?)`  | Selects a language, throws when the language is not in the list            |
+| `language$()`             | Returns an observable of `{ language }`, for the current and the next ones |
+
+The page keeps the language in a state, so that it renders again when the language changes:
+
+<Code code={pageSource} lang="tsx" themes={codeThemes} />
+
+The page never passes the language to `t`. The [translation API](../translation-api/)
+listens to the app language API, and `useTranslationRef` renders the component again with
+the messages of the new language. The post about the
+[TranslationBlueprint](../translation-blueprint/) shows how an app adds the messages of a
+language.
+
+## Languages in the config
+
+The `app` plugin creates the API with the extension `api:app/app-language`. Without config
+the app has one language, `en`. An app adds languages in its `app-config.yaml`:
+
+```yaml
+app:
+  extensions:
+    - api:app/app-language:
+        config:
+          availableLanguages: [en, de, fr]
+          defaultLanguage: en
+```
+
+The default implementation writes the selected language to the `localStorage` of the
+browser, with the key `language`, and reads it from there when the app starts. Another tab
+with the app follows a change.
+
+## Replacing the API
+
+The apps of this blog should not write to the storage of the reader. So the app of this post
+replaces the API with an implementation that keeps the language in a variable:
+
+<Code code={memorySource} lang="ts" themes={codeThemes} />
+
+A module for the `app` plugin installs it, together with the translations of the plugin:
+
+<Code code={moduleSource} lang="ts" themes={codeThemes} />
+
+A real app could have other reasons for its own implementation, like a language that comes
+from the profile of the user.
+
+## Testing
+
+`mockApis.appLanguage()` from `@backstage/frontend-test-utils` creates an app language API in
+memory. A test gives it the languages and the one to start with:
+
+<Code code={testSource} lang="tsx" themes={codeThemes} />
+
+## Things to know
+
+- `setLanguage()` without a language selects `en`, not the `defaultLanguage` of the config.
+  It throws when `en` is not one of the available languages.
+- With `availableLanguages` in the config, the `defaultLanguage` must be in the list. It is
+  `en` when the config doesn't set it, so a list without `en` needs a `defaultLanguage`.
+- The API doesn't know if messages exist for a language. A message without a translation is
+  shown in the language of the translation ref.
+- The observable sends the current language to a new subscriber at once. A component that
+  starts with `getLanguage()` and then subscribes gets the same value twice.
+- The settings page of `@backstage/plugin-user-settings` shows its language select when the
+  API has more than one language.
+
+This post is part of a series about [the utility APIs of Backstage](../utility-apis/).
